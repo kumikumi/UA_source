@@ -26,7 +26,7 @@ namespace World
 //        changed of the view, then the messages shown (Recorder)
 //   'Y'  you: u32 the player the watcher plays as from the next step on, 0
 //        when they only watch (Net::ViewServer)
-//   'U'  your unit, after a step, to a watcher who plays and controls a
+//   'U'  your unit, after a step, to a watcher who plays and drives a
 //        unit: the unit as ControlledUnit has it, u32 the step, i32 the
 //        time, u32 the controls, u8 the kind, u32 the id, then its fields,
 //        u32 their size and their bytes
@@ -48,8 +48,9 @@ namespace ViewStream
     constexpr uint16_t Format = 3;
 }
 
-// The unit a watcher controls as the game had it after a step, for the
-// watcher's machine to drive on from as they steer it (World::Prediction)
+// The unit a watcher drives (World::Player::Driven) as the game had it after
+// a step, for the watcher's machine to drive on from as they steer it
+// (World::Prediction)
 struct ControlledUnit
 {
     uint32_t Step = 0;
@@ -59,7 +60,8 @@ struct ControlledUnit
                            // for none yet
     uint8_t Kind = 0;      // State::KIND_UNIT and its type
     uint32_t Id = 0;
-    std::string Fields;    // All of them, as State::Visitor writes them
+    std::string Fields;    // All of them, as State::Visitor writes them, at
+                           // Time
 };
 
 namespace ViewStream

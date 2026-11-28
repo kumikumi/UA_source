@@ -265,25 +265,26 @@ static void StreamStep()
     streamedStep = ypaworld->_recorder.Step();
     viewServer.Step(ypaworld->_levelInfo.LevelID, ypaworld->_levelDescription, ypaworld->_recorder);
 
-    // To each watcher who plays, the unit they control and look from as the
-    // step left it, all of it, and the controls it went by: their machine
-    // drives it on from there
+    // To each watcher who plays, the unit they drive as the step left it,
+    // all of it, and the controls it went by: their machine drives it on
+    // from there
     for ( const auto &it : remotePlayers )
     {
         World::Player *player = ypaworld->FindPlayer(it.second.Player);
+        NC_STACK_ypabact *driven = player ? player->Driven() : NULL;
 
-        if ( !player || !player->Controls || player->Controls != player->Unit || player->Controls->_status == BACT_STATUS_DEAD )
+        if ( !driven )
             continue;
 
         World::State::Visitor v(World::State::Visitor::WRITE, ypaworld, World::State::PART_ALL);
-        player->Controls->VisitState(v);
+        driven->VisitState(v);
 
         World::ControlledUnit unit;
         unit.Step = streamedStep;
-        unit.Time = ypaworld->_timeStamp;
+        unit.Time = v.Time();
         unit.Controls = it.second.Controls;
-        unit.Kind = World::State::KIND_UNIT + player->Controls->_bact_type;
-        unit.Id = player->Controls->_gid;
+        unit.Kind = World::State::KIND_UNIT + driven->_bact_type;
+        unit.Id = driven->_gid;
         unit.Fields = std::move(v.Out());
 
         viewServer.SendUnit(it.first, unit);
@@ -2061,10 +2062,8 @@ int main(int argc, char *argv[])
                 return 1;
             }
 
-            // What those who play read the units they control with
-            World::State::Schema unitSchema = World::State::MakeSchema(ypaworld, World::State::PART_ALL);
-            unitSchema.erase(unitSchema.begin(), unitSchema.lower_bound(World::State::KIND_UNIT));
-            viewServer.SetUnitSchema(unitSchema);
+            // What those who play read the units they drive with
+            viewServer.SetUnitSchema(World::State::MakeUnitSchema(ypaworld));
 
             if ( headless )
             {

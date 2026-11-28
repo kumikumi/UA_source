@@ -269,6 +269,11 @@ void Visitor::Units(const char *name, std::vector<NC_STACK_ypabact *> &v, Role r
     }
 }
 
+int32_t Visitor::Time() const
+{
+    return _timeSet ? _time : _world->_timeStamp;
+}
+
 uint32_t Visitor::UnitId(const NC_STACK_ypabact *unit) const
 {
     return unit ? unit->_gid : 0;
@@ -982,6 +987,13 @@ Schema MakeSchema(NC_STACK_ypaworld *world, Part part)
             it++;
     }
 
+    return schema;
+}
+
+Schema MakeUnitSchema(NC_STACK_ypaworld *world)
+{
+    Schema schema = MakeSchema(world, PART_ALL);
+    schema.erase(schema.begin(), schema.lower_bound(KIND_UNIT));
     return schema;
 }
 

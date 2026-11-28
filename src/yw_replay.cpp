@@ -140,6 +140,9 @@ bool NC_STACK_ypaworld::StartViewer(std::unique_ptr<World::FrameSource> source, 
         return false;
     }
 
+    // Shown as it happened, or happens, elsewhere
+    _decides = false;
+
     _replayPosition = std::min(std::max(startStep, _replay->FirstStep()), _replay->LastStep());
     _replayLiveEnded = false;
     _replayPaused = false;
@@ -261,6 +264,7 @@ void NC_STACK_ypaworld::EndReplay()
 
     FreeLevel();
     _replay.reset();
+    _decides = true;
     _levelInfo.State = TLevelInfo::STATE_MENU;
 }
 
@@ -1236,9 +1240,7 @@ void NC_STACK_ypaworld::ReplayFrame(TUpdateArgs *arg)
 
     if ( drawn )
     {
-        // The unit the player drives where they drive it, ahead of the game,
-        // and its shots: before the drawings of units gone go, so that those
-        // of the shots stay
+        // The unit the player drives where they drive it, ahead of the game
         if ( _replayPlaying && _prediction )
             _prediction->Apply(frame, _replay->Player(), _playStepFraction);
 
@@ -1335,7 +1337,7 @@ void NC_STACK_ypaworld::StartPlaying()
     _playStepped = false;
     _levelInfo.State = TLevelInfo::STATE_PLAYING;
 
-    // The unit the player controls, driven here as they steer it
+    // The unit the player drives, driven here as they steer it
     if ( const World::State::Schema *unitSchema = _replay->UnitSchema() )
         _prediction.reset(new World::Prediction(this, *unitSchema));
 
@@ -1446,6 +1448,8 @@ void NC_STACK_ypaworld::PlayStep(TInputState *inpt)
 
     PlayInterfaceStep(inpt);
 
+    _timeStamp = gameTime;
+
     // The controls it left, to the game and to drive the unit here as the
     // game will
     World::PlayerControls controls = World::PlayerControls::Of(*inpt);
@@ -1459,12 +1463,10 @@ void NC_STACK_ypaworld::PlayStep(TInputState *inpt)
         if ( _replay->TakeControlledUnit(unit) )
             _prediction->FromGame(unit);
 
-        _prediction->Steer(controls, _replayFrame);
+        _prediction->Steer(controls, _replayFrame, _replay->Player());
     }
 
     _playStepped = true;
-
-    _timeStamp = gameTime;
 }
 
 // A step of the game's interface, as SimulationStep runs it, on the frame

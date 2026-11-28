@@ -165,6 +165,11 @@ public:
     // Reading: the units by id, to turn ids into units
     void SetUnits(const std::map<uint32_t, NC_STACK_ypabact *> *units) { _units = units; }
 
+    // The game time the state is of, which units' clocks are kept relative
+    // to: the world's, unless it's of another time
+    int32_t Time() const;
+    void SetTime(int32_t time) { _time = time; _timeSet = true; }
+
     void Field(const char *name, bool &v, Role role = INTERNAL);
     void Field(const char *name, int8_t &v, Role role = INTERNAL);
     void Field(const char *name, uint8_t &v, Role role = INTERNAL);
@@ -251,6 +256,9 @@ protected:
 
     std::vector<FieldInfo> _fields;
     const std::map<uint32_t, NC_STACK_ypabact *> *_units = NULL;
+
+    int32_t _time = 0;
+    bool _timeSet = false;
 };
 
 // Every object of a part of the state now, in the order of an Image, to a
@@ -265,6 +273,10 @@ Image Capture(NC_STACK_ypaworld *world, Part part = PART_ALL);
 
 // The fields of every kind of object in this build, in a part
 Schema MakeSchema(NC_STACK_ypaworld *world, Part part = PART_ALL);
+
+// Those of every kind of unit, all of them: what the game sends a player at
+// another machine the unit they drive with (ControlledUnit)
+Schema MakeUnitSchema(NC_STACK_ypaworld *world);
 
 // Sets up the level the images are of, as its description has it, in the
 // state they hold: the whole state, or its view and internal part. The

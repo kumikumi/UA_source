@@ -3,11 +3,8 @@
 
 #include <cstdint>
 #include <deque>
-#include <map>
-#include <vector>
 
 #include "../vectors.h"
-#include "../matrix.h"
 #include "frame.h"
 #include "playercontrols.h"
 #include "state.h"
@@ -15,7 +12,6 @@
 
 class NC_STACK_ypaworld;
 class NC_STACK_ypabact;
-class NC_STACK_ypamissile;
 
 namespace World
 {
@@ -23,23 +19,26 @@ namespace World
 // Driving a unit at this machine in a game that runs elsewhere (client-side
 // prediction). The game goes by the player's controls a while after they
 // make them, and what it makes of them comes back later still. So the unit
-// the player controls is stepped here as well, as the game steps it, by
-// their controls as they make them: it moves as soon as they steer. As the
-// game sends the unit as it had it after a step (ControlledUnit), with the
-// number of the controls it went by, the unit here starts over from there
-// and goes by the controls the game hadn't gone by yet again.
+// the player drives (Player::Driven) is stepped here as well, as the game
+// steps it, by their controls as they make them: it moves as soon as they
+// steer. As the game sends the unit as it had it after a step
+// (ControlledUnit), with the number of the controls it went by, the unit
+// here starts over from there and goes by the controls the game hadn't gone
+// by yet again.
 //
-// Only what the controls move is stepped, and the missiles they fire: those
-// fly here as they're fired, as the game's code flies them, and hit what's
-// drawn, but deal no damage. The game deals it, as its own missiles hit,
-// which aren't drawn as long as the ones fired here show them (as many of
-// them as were fired here). Machine guns' hits are the game's, and other
-// units and players are as the game shows them.
+// Only that unit is driven here, and only as far as the controls decide:
+// where it goes, where the player sees from and aims its gun, and its
+// weapons' reload and look as it fires. It's the only unit in this world,
+// which decides nothing (NC_STACK_ypaworld::_decides): it runs into no other
+// units, deals and takes no damage, says nothing, and what it fires is gone
+// as soon as it's fired. Everything else is drawn as the game sends it, its
+// shots included: they show a round trip after the player fires them, from
+// where the game had the unit then.
 class Prediction
 {
 public:
     // In the world of a game watched live, whose units' state has the
-    // fields of unitSchema in the game's build
+    // fields of unitSchema in the game's build (State::MakeUnitSchema)
     Prediction(NC_STACK_ypaworld *world, const State::Schema &unitSchema);
     ~Prediction();
 
@@ -51,33 +50,22 @@ public:
     void FromGame(const ControlledUnit &unit);
 
     // The player's controls of a step, as they're sent to the game: the
-    // unit goes by them, and its shots fly on, hitting units as the frame
-    // drawn last has them
-    void Steer(const PlayerControls &controls, const Frame &drawn);
+    // unit goes by them, while the frame drawn last has the player driving
+    // it
+    void Steer(const PlayerControls &controls, const Frame &drawn, uint32_t player);
 
     // The unit driven, 0 for none: none when the game hasn't sent it for a
-    // while, as when the player rides along or looks from a missile, nor
-    // once a frame drawn has it destroyed
+    // while, nor once a frame drawn has the player no longer driving it, as
+    // when it's destroyed or they look from a missile, until the game sends
+    // it again
     uint32_t UnitId() const;
 
     // A frame drawn as the player drives the unit: the unit where it is
     // fraction of the way from the step before the last to the last, the
-    // player's camera on it, and its shots as they fly here instead of the
-    // game's, but while the player looks from a missile
+    // player's camera on it, and its gun and weapons as the last left them
     void Apply(Frame &frame, uint32_t player, float fraction);
 
 protected:
-    // Where a unit is, and its camera and gun
-    struct Pose
-    {
-        vec3d Position;
-        mat3x3 Rotation;
-        vec3d CameraPosition;
-        mat3x3 CameraRotation;
-        float GunAngle = 0.0;
-        float GunLeftRight = 0.0;
-    };
-
     // Controls made, and where the unit was after going by them here, if
     // it was driven then
     struct Steered
@@ -87,45 +75,26 @@ protected:
         vec3d Position;
     };
 
-    // A shot fired here
-    struct Shot
-    {
-        NC_STACK_ypamissile *Missile = NULL;
-        uint32_t DrawnId = 0; // In frames, past the ids of the game's units
-        vec3d Before;         // Where it was a step before
-    };
-
-    // A step of the unit, and of its shots: kept only when the controls are
-    // gone by the first time, as they're made
-    void StepUnit(const PlayerControls &controls, bool shoot);
-    void StepShots(const Frame &drawn);
-    void ApplyShots(Frame &frame, float fraction);
-    Pose PoseOf(const NC_STACK_ypabact *unit) const;
+    void StepUnit(const PlayerControls &controls);
+    void MakeFrame(Frame &out) const;
     void Drop();
-    void DropShots();
-    void DeleteUnit(NC_STACK_ypabact *unit);
-    bool GoesOnIn(const Frame &frame) const;
 
     NC_STACK_ypaworld *_world;
     bool _possible = false;
+    FrameMaker _maker;             // Of this build's view
 
     NC_STACK_ypabact *_unit = NULL;
     uint8_t _kind = 0;
     uint32_t _id = 0;
     int32_t _time = 0;             // The game's time of the unit's state
     uint32_t _sinceGame = 0;       // Steps since the game sent it
-    bool _overInGame = false;      // A frame drawn had it destroyed
+    bool _overInGame = false;      // A frame drawn had the player no longer drive it
     std::deque<Steered> _steered;  // The last controls made, the oldest first
-    Pose _before, _now;            // After the step before the last, and the last
-    vec3d _correction;             // From where it's driven to where it's drawn
-    std::vector<Shot> _shots;
-    uint32_t _shotsFired = 0;
 
-    // The game's missiles of the unit as they came, whether each is drawn
-    // (by id), and how many came since none flew; while fewer came than
-    // were fired here, the ones fired here show them
-    std::map<uint32_t, bool> _gameShots;
-    uint32_t _gameShotsCame = 0, _shotsShowing = 0;
+    // The unit, and the camera on it, as frames have them after the step
+    // before the last and after the last
+    Frame _before, _now;
+    vec3d _correction;             // From where it's driven to where it's drawn
 
     // How far the game had the unit from where it was here after the same
     // controls: how well it was predicted

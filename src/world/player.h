@@ -10,6 +10,12 @@
 namespace World
 {
 
+// Whether a unit in this status (BACT_STATUS_*) goes on as its driver steers it
+inline bool Drivable(uint8_t status)
+{
+    return status == BACT_STATUS_NORMAL || status == BACT_STATUS_IDLE;
+}
+
 // Someone playing a faction. The world has the player at this machine (its
 // local player), whose view is what the screen shows.
 //
@@ -23,6 +29,11 @@ namespace World
 //
 // The players who play a faction are in the state's view, and so in saves
 // and recordings: replays can follow any of them.
+//
+// A player drives the unit they control while they look from it and it goes
+// on as they steer it (Drivable). A player at another machine than the
+// game's drives it there as well, ahead of the game, from where the game has
+// it after each step (World::Prediction).
 struct Player
 {
     uint32_t Id = 0;                      // Unique in the level, from 1
@@ -41,12 +52,20 @@ struct Player
     // squad one a step, the rest along with them
     std::deque<PlayerOrder> Pending;
 
+    // The unit they drive, NULL for none
+    NC_STACK_ypabact *Driven() const;
+
     // Where they see from, as the unit they look from places the camera
     vec3d CameraPosition;
     mat3x3 CameraRotation;
 
     static constexpr size_t NameLength = 24;
 };
+
+inline NC_STACK_ypabact *Player::Driven() const
+{
+    return Controls && Controls == Unit && Drivable(Controls->_status) ? Controls : NULL;
+}
 
 }
 

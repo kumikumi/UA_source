@@ -164,6 +164,10 @@ struct Frame
     const Player *FindPlayer(uint32_t id) const;
     const Player *ControllerOf(uint32_t unit) const; // NULL when no one controls it
 
+    // With details: the unit a player drives, as World::Player::Driven
+    // has it; 0 for none
+    uint32_t DrivenBy(uint32_t player) const;
+
     std::vector<Unit> Units;     // In the order of their ids
     std::vector<Extra> Extras;
 

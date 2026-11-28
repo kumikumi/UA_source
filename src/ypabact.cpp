@@ -551,11 +551,34 @@ void NC_STACK_ypabact::Update(update_msg *arg)
     SFXEngine::SFXe.UpdateSoundCarrier(&_soundcarrier);
 }
 
+// Update, for a unit a player drives (World::Player::Driven), comes to
+// User_layer through AI_layer1, AI_layer2 and UserUpdate, or a host
+// station's AI_layer1 and UserUpdate. Of what comes before, this keeps what
+// decides how it moves, aims and fires: the sector it's in, its clock, and
+// the air's drag set back to the prototype's, as AI_layer1 sets it before
+// every step (a helicopter's, a plane's, a tank's and a car's User_layer set
+// it back themselves; a UFO's, a gun's and a host station's count on it).
+// The rest is the game's:
+// - Update: a host station beaming out at an open gate, as the level is
+//   won; a unit out of energy dying; its missiles flying, and its kids'
+//   steps (neither is in the world it's predicted in); its sound following
+//   it.
+// - AI_layer1: the dead's timers and the dead cache; energy from sectors
+//   (EnergyInteract); its engine sound; and every 250 ms what an AI's unit
+//   does with its target, its squad and getting unstuck (a player's unit
+//   only loses a target its faction no longer sees).
+// - AI_layer2, every 250 ms: escaping, the enemies it finds and its
+//   faction's message about them, and its secondary target (which a
+//   player's unit only loses the same way).
+// - A host station's AI_layer1: its guns' owner, energy from sectors, and
+//   where its target is.
+// - UserUpdate: which player's controls it goes by; here they're given.
 void NC_STACK_ypabact::PredictStep(update_msg *arg)
 {
     TrackSector();
 
     _clock += arg->frameTime;
+    _airconst = _airconst_static;
 
     User_layer(arg);
 }
@@ -3463,6 +3486,9 @@ void NC_STACK_ypabact::ApplyImpulse(TImpulse *arg)
 
 void NC_STACK_ypabact::ModifyEnergy(TEnergyChange *arg)
 {
+    if ( _world && !_world->_decides )
+        return;
+
     if (_world && (_oflags & BACT_OFLAG_VIEWER))
     {
         if (_world->getYW_invulnerable() && arg->energy > -1000000)
@@ -4861,6 +4887,20 @@ NC_STACK_base *NC_STACK_ypabact::ModelByIndex(uint8_t index) const
     }
 }
 
+void NC_STACK_ypabact::CameraPose(vec3d &position, mat3x3 &rotation) const
+{
+    if ( getBACT_extraViewer() )
+    {
+        position = _position + _rotation.Transpose().Transform(_viewer_position);
+        rotation = _viewer_rotation;
+    }
+    else
+    {
+        position = _position;
+        rotation = _rotation;
+    }
+}
+
 void NC_STACK_ypabact::VisitState(World::State::Visitor &v)
 {
     VisitView(v);
@@ -4898,11 +4938,11 @@ void NC_STACK_ypabact::VisitView(World::State::Visitor &v)
     v.Field("shield", _shield, World::State::VIEW);
     v.Field("primaryPos", _primTpos, World::State::VIEW_ROUNDED);
 
-    int32_t clockStart = _world->_timeStamp - _clock;
+    int32_t clockStart = v.Time() - _clock;
     v.Field("clockStart", clockStart, World::State::VIEW);
 
     if ( v.Reads(World::State::VIEW) )
-        _clock = _world->_timeStamp - clockStart;
+        _clock = v.Time() - clockStart;
 
     v.Field("weaponTime", _weapon_time, World::State::VIEW);
     v.Field("salveCounter", _salve_counter, World::State::VIEW);

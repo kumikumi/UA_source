@@ -103,6 +103,11 @@ size_t NC_STACK_ypacar::SetParameters(IDVList &stak)
 
 void NC_STACK_ypacar::DoKamikaze()
 {
+    // Where what happens doesn't count, as where the car is driven ahead of
+    // the game, the game blows it up
+    if ( !_world->_decides )
+        return;
+
     float blastRadius;
 
     if ( _carBlast >= 10000 )

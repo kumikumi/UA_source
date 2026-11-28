@@ -2849,6 +2849,13 @@ public:
     uint32_t _vehicleTakenCommandId = 0;
 
     bool _invulnerable = false;
+
+    // Whether what happens to units in this world counts: their messages to
+    // the player, the energy they gain and lose, and with it their lives,
+    // and a car's kamikaze blast. Not in the world of a game watched, which
+    // happens elsewhere: a unit driven here ahead of the game
+    // (World::Prediction) only moves and fires.
+    bool _decides = true;
     
     int32_t _fontH = 0;
     int32_t _fontDefCloseW = 0;

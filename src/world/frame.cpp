@@ -63,6 +63,14 @@ const Frame::Player *Frame::ControllerOf(uint32_t unit) const
     return NULL;
 }
 
+uint32_t Frame::DrivenBy(uint32_t player) const
+{
+    const Player *p = FindPlayer(player);
+    const UnitInfo *info = p && p->Controls == p->Unit ? FindInfo(p->Controls) : NULL;
+
+    return info && Drivable(info->Status) ? p->Controls : 0;
+}
+
 void Frame::LookAs(uint32_t player)
 {
     const Player *p = FindPlayer(player);

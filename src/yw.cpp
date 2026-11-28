@@ -313,16 +313,7 @@ void UpdateViewerPosition(NC_STACK_ypaworld *yw)
         if ( !viewer )
             continue;
 
-        if ( viewer->getBACT_extraViewer() )
-        {
-            player->CameraPosition = viewer->_position + viewer->_rotation.Transpose().Transform(viewer->_viewer_position);
-            player->CameraRotation = viewer->_viewer_rotation;
-        }
-        else
-        {
-            player->CameraPosition = viewer->_position;
-            player->CameraRotation = viewer->_rotation;
-        }
+        viewer->CameraPose(player->CameraPosition, player->CameraRotation);
 
         if ( player.get() == yw->LocalPlayer() )
         {
@@ -7844,6 +7835,9 @@ static int ShouldPlaceMessage(NC_STACK_ypaworld *world, TRoboMessage *arg)
 
 int NC_STACK_ypaworld::PlaceMessage(TRoboMessage *arg)
 {
+    if ( !_decides )
+        return 0;
+
     if ( arg->unit && arg->unit->_bact_type == BACT_TYPES_GUN && arg->msgID != 7 && arg->msgID != 19 && arg->msgID != 6 )
         return 0;
 

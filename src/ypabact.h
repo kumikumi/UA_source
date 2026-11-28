@@ -368,9 +368,8 @@ public:
     virtual void Update(update_msg *arg);
 
     // A step of a unit that a player at this machine drives in a game run
-    // elsewhere, as far as their controls move it: what Update does for a
-    // unit a player controls, without its AI, its kids and its missiles
-    // (World::Prediction)
+    // elsewhere, as far as their controls decide: what Update does for a
+    // unit a player drives, without what the game decides (World::Prediction)
     void PredictStep(update_msg *arg);
     void TrackSector();
 
@@ -413,6 +412,10 @@ public:
     // models (_vp_fx_models)
     uint8_t ModelIndex(const NC_STACK_base *model) const;
     NC_STACK_base *ModelByIndex(uint8_t index) const;
+
+    // Where the camera of a player looking from it is: at its viewer's
+    // place on it, if it has one, else where it is
+    void CameraPose(vec3d &position, mat3x3 &rotation) const;
 
     virtual void HandBrake(update_msg *arg);
     virtual void CreationTimeUpdate(update_msg *arg);
