@@ -44,6 +44,7 @@
 #include "world/frame.h"
 #include "world/prediction.h"
 #include "world/playback.h"
+#include "world/framesounds.h"
 #include "locale/locale.h"
 
 
@@ -2999,6 +3000,7 @@ public:
     uint32_t ReplayUnitInWorld(const Common::Point &mouse, const World::Frame &frame) const;
     void FlyReplayCamera(TInputState *inpt);
     void PlaceReplayCamera(World::Frame &frame);
+    void HearReplayFrame(TUpdateArgs *arg, double rate, bool jumped, uint32_t driven);
     uint32_t ReplayViewedUnit(const World::Frame &frame) const;
     void UpdateReplayWindows(const World::Frame &frame);
     void DrawReplayWindows();
@@ -3016,6 +3018,8 @@ public:
                                    // game drops those it has had
     float _playStepFraction = 0.0;
     std::unique_ptr<World::Prediction> _prediction; // Of the unit driven
+    std::unique_ptr<World::FrameSounds> _frameSounds; // What's heard of the frames drawn
+    bool _replayCameraCut = false; // The camera was put elsewhere since the frame drawn last
     PlayMapScene _playScene;
     uint32_t _playUnit = 0;        // The player's unit in the frame before
     bool _playSelectNewSquad = false; // A squad was ordered: select it once it comes

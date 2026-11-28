@@ -364,6 +364,9 @@ FrameMaker::FrameMaker(const State::Schema &viewSchema, bool details)
         f.GunAngle = Find(_schema, kind, "gunAngleUser");
         f.GunLeftRight = Find(_schema, kind, "gunLeftRight");
         f.Emitter = Find(_schema, kind, "emitter");
+        f.SoundsOn = Find(_schema, kind, "soundsOn");
+        f.SoundStarts = Find(_schema, kind, "soundStarts");
+        f.EngineVolume = Find(_schema, kind, "engineVolume");
 
         f.Create = Find(_schema, kind, "energyLife");
         f.Beam = Find(_schema, kind, "energyMove");
@@ -569,6 +572,14 @@ void FrameMaker::Add(Frame &frame, std::vector<Frame::Sector> &sectors, uint8_t 
         get(f.GunAngle, &info.GunAngle, sizeof(info.GunAngle));
         get(f.GunLeftRight, &info.GunLeftRight, sizeof(info.GunLeftRight));
         get(f.Emitter, &info.Emitter, sizeof(info.Emitter));
+
+        if ( f.SoundsOn.Found && f.SoundStarts.Found )
+        {
+            info.HasSounds = true;
+            get(f.SoundsOn, &info.SoundsOn, sizeof(info.SoundsOn));
+            get(f.SoundStarts, info.SoundStarts.data(), info.SoundStarts.size());
+            get(f.EngineVolume, &info.EngineVolume, sizeof(info.EngineVolume));
+        }
 
         if ( f.Create.Found )
         {

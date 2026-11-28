@@ -66,6 +66,7 @@ set(SOURCES
 	wintimer.cpp
 	world/analyzer.cpp
 	world/frame.cpp
+	world/framesounds.cpp
 	world/history.cpp
 	world/parsers.cpp
 	world/nparticle.cpp

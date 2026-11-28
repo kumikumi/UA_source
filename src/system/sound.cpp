@@ -196,9 +196,29 @@ void SFXEngine::startSound(TSndCarrier *smpls, size_t id)
 {
     if (id >= smpls->Sounds.size())
         return;
-    
-    TSoundSource *result = &smpls->Sounds.at(id);
 
+    if ( id < TSndCarrier::DecidedSounds )
+    {
+        smpls->On |= 1 << id;
+        smpls->Starts[id]++;
+    }
+
+    EnableSource(&smpls->Sounds.at(id));
+}
+
+void SFXEngine::ResumeLoops(TSndCarrier *smpls)
+{
+    for (size_t id = 0; id < smpls->Sounds.size() && id < TSndCarrier::DecidedSounds; id++)
+    {
+        TSoundSource &snd = smpls->Sounds[id];
+
+        if ( (smpls->On & (1 << id)) && snd.IsLoop() && !snd.IsEnabled() )
+            EnableSource(&snd);
+    }
+}
+
+void SFXEngine::EnableSource(TSoundSource *result)
+{
     result->StartTime = currentTime;
 
     if ( result->IsFragmented() || result->PSample )
@@ -225,7 +245,10 @@ void SFXEngine::stopSound(TSndCarrier *smpls, size_t id)
 {
     if (id >= smpls->Sounds.size())
         return;
-    
+
+    if ( id < TSndCarrier::DecidedSounds )
+        smpls->On &= ~(1 << id);
+
     smpls->Sounds[id].SetShkEnable(false);
     smpls->Sounds[id].SetPFxEnable(false);
     smpls->Sounds[id].SetEnabled(false);
@@ -335,6 +358,8 @@ void SFXEngine::StopCarrier(TSndCarrier *carr)
         snd.SetPFxEnable(false);
         snd.SetEnabled(false);
     }
+
+    carr->On = 0;
 }
 
 void SFXEngine::StopSource(TSoundSource *snd)

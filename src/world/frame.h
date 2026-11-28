@@ -2,6 +2,7 @@
 #define WORLD_FRAME_H_INCLUDED
 
 #include <algorithm>
+#include <array>
 #include <cstdint>
 #include <deque>
 #include <memory>
@@ -109,6 +110,20 @@ struct Frame
         float GunAngle = 0.0;    // Where its driver aims its gun, up and down
         float GunLeftRight = 0.0; // and to the sides
         uint32_t Emitter = 0;    // A missile's: the unit that fired it
+
+        // What it sounds like, as the game decided (TSndCarrier): the sounds
+        // it has on, how many times it started each, counting round, and its
+        // engine's volume. Recordings made before don't have them.
+        bool HasSounds = false;
+        uint16_t SoundsOn = 0;
+        std::array<uint8_t, 12> SoundStarts = {};
+        int16_t EngineVolume = 0;
+
+        // Its engine's pitch where it's driven here (World::Prediction), as
+        // its class sets it; elsewhere it's worked out from how fast it's
+        // drawn going (World::FrameSounds)
+        bool HasEnginePitch = false;
+        int32_t EnginePitch = 0;
     };
 
     // A host station's batteries and what it takes in, as the energy panel
@@ -151,6 +166,11 @@ struct Frame
 
     uint32_t Step = 0;           // Steps since the level started
     int32_t Time = 0;            // Game time, in 1/1024 s
+
+    // The messages the game showed in the step, as the recording has them,
+    // and in the steps before it no frame was made of: what Between doesn't
+    // take from either frame
+    std::vector<StepMessage> Messages;
 
     // Whose view it's drawn from (LookAs): the unit they see from, their
     // host station, and their camera
@@ -258,6 +278,7 @@ protected:
         Field Owner, Status, Aggression, CommandId, Shield, Energy, EnergyMax, Parent;
         Field PrimaryType, Primary, PrimaryPos, SecondaryType, Secondary, GunFlags, ClockStart, WeaponTime, SalveCounter;
         Field GunAngle, GunLeftRight, Emitter;
+        Field SoundsOn, SoundStarts, EngineVolume;
         Field Create, Beam, BuildSpare, VehicleSpare, ReloadPS, FillMode, LoadFlags, LossFlags;
     };
 

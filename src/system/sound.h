@@ -221,15 +221,28 @@ struct TSoundSource
 
 struct TSndCarrier
 {
+    // The sounds the game's decisions are kept of: as many as a unit has
+    static constexpr size_t DecidedSounds = 12;
+
     vec3d Position;
     vec3d Vector;
     std::vector<TSoundSource> Sounds;
-    
+
+    // What the game decided of its sounds, apart from how they play here or
+    // whether anything plays at all: those it has on (started and not
+    // stopped since), and how many times it started each, counting round.
+    // A unit's view has them, so that a game watched elsewhere is heard as
+    // it was played.
+    uint16_t On = 0;
+    std::array<uint8_t, DecidedSounds> Starts = {};
+
     void Clear()
     {
         Position = vec3d();
         Vector = vec3d();
         Sounds.clear();
+        On = 0;
+        Starts = {};
     }
     
     void Resize(size_t sz)
@@ -261,6 +274,10 @@ public:
 
     void startSound(TSndCarrier *smpls, size_t id);
     void stopSound(TSndCarrier *smpls, size_t);
+
+    // Plays again the looping sounds the game has on, as after they were
+    // read back with the rest of a unit: none of those that play once
+    void ResumeLoops(TSndCarrier *smpls);
     void StopCarrier(TSndCarrier *smpls);
     void StopSource(TSoundSource *snd);
     void StopPlayingSounds();
@@ -286,6 +303,7 @@ public:
 protected:
 
     float audio_rnd();
+    void EnableSource(TSoundSource *smpl); // To play from now on
     void audio_InsertSoundSource(TSoundSource *smpl);
     int FindFragmentAt(TSoundSource *smpl, int elapsed, int *fragTime);
     void SoundCarrierProcessSounds(TSndCarrier *smpls, float distance);

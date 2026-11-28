@@ -291,6 +291,19 @@ protected:
 const char *ApplyViewChanges(ObjectsVersions &view, const KindLayouts &layouts, const char *p, const char *end,
                              ChangedObjects *changed);
 
+// A message the game showed in a step, as recordings have them
+struct StepMessage
+{
+    int32_t Id = 0;
+    int16_t Priority = 0;
+    uint32_t Unit = 0;   // The unit it's from, 0 for none
+    std::string Text;
+};
+
+// Reads the messages after a step's changes, up to the step's end. False
+// when they don't read.
+bool ReadStepMessages(const char *p, const char *end, std::vector<StepMessage> &out);
+
 // A recording read back. Only where its chunks are is read at first; the
 // rest when it's asked for.
 class Recording
@@ -384,10 +397,14 @@ public:
     // What the step changed; at a keyframe sought, every object
     const ChangedObjects &Changed() const { return _changed; }
 
+    // The messages shown in the step; at a keyframe sought, none
+    const std::vector<StepMessage> &Messages() const { return _messages; }
+
 protected:
     const Recording &_recording;
     ObjectsVersions _view;
     ChangedObjects _changed;
+    std::vector<StepMessage> _messages;
     uint32_t _step = 0;
     size_t _nextBlock = 0;
     std::string _block; // Unpacked

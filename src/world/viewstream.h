@@ -100,6 +100,9 @@ public:
     // What the last step changed; after an image, every object
     const ChangedObjects &Changed() const { return _changed; }
 
+    // The messages shown in the last step; after an image, none
+    const std::vector<StepMessage> &Messages() const { return _messages; }
+
     // The player the watcher plays as, 0 for none
     uint32_t Player() const { return _player; }
 
@@ -123,6 +126,7 @@ protected:
     uint32_t _step = 0;
     ObjectsVersions _view;
     ChangedObjects _changed;
+    std::vector<StepMessage> _messages;
 
     uint32_t _player = 0;
     ControlledUnit _unit;

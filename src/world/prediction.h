@@ -62,8 +62,9 @@ public:
 
     // A frame drawn as the player drives the unit: the unit where it is
     // fraction of the way from the step before the last to the last, the
-    // player's camera on it, and its gun and weapons as the last left them
-    void Apply(Frame &frame, uint32_t player, float fraction);
+    // player's camera on it, and its gun, weapons and sounds as the last
+    // left them. Returns the unit, 0 when it isn't driven in the frame.
+    uint32_t Apply(Frame &frame, uint32_t player, float fraction);
 
 protected:
     // Controls made, and where the unit was after going by them here, if

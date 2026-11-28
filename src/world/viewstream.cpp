@@ -157,6 +157,7 @@ uint8_t ViewStreamReader::Read(const uint8_t *data, size_t size)
 
         _view.clear();
         _changed.clear();
+        _messages.clear();
 
         for (uint32_t i = 0; i < count; i++)
         {
@@ -212,8 +213,14 @@ uint8_t ViewStreamReader::Read(const uint8_t *data, size_t size)
 
         _changed.clear();
 
-        if ( !ApplyViewChanges(_view, _layouts, (const char *)p, (const char *)end, &_changed) )
+        const char *messages = ApplyViewChanges(_view, _layouts, (const char *)p, (const char *)end, &_changed);
+
+        if ( !messages )
             return Fail("a step's changes");
+
+        // Messages that don't read are only not heard
+        if ( !ReadStepMessages(messages, (const char *)end, _messages) )
+            _messages.clear();
 
         _step = step;
         return ViewStream::STEP;

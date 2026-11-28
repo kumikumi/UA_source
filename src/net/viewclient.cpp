@@ -124,6 +124,7 @@ bool ViewClient::Take(const std::vector<uint8_t> &packed)
 
         Frame frame;
         _maker->FromView(_reader.View(), _reader.Step(), _frames.empty() ? NULL : &_frames.back(), frame);
+        frame.Messages = _reader.Messages();
         _frames.push_back(std::move(frame));
         _steps++;
 
@@ -270,6 +271,14 @@ bool ViewClient::FrameAt(double step, World::Frame &out)
     _jumped = _jumpPending;
     _jumpPending = false;
     return true;
+}
+
+const World::Frame *ViewClient::StepFrame(uint32_t step) const
+{
+    if ( _frames.empty() || step < FirstStep() || step > LastStep() )
+        return NULL;
+
+    return &_frames[step - FirstStep()];
 }
 
 uint64_t ViewClient::ViewHash() const

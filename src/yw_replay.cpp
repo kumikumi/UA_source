@@ -143,6 +143,10 @@ bool NC_STACK_ypaworld::StartViewer(std::unique_ptr<World::FrameSource> source, 
     // Shown as it happened, or happens, elsewhere
     _decides = false;
 
+    // And heard so, with the level's music
+    _frameSounds.reset(new World::FrameSounds(this));
+    PlayLevelMusic();
+
     _replayPosition = std::min(std::max(startStep, _replay->FirstStep()), _replay->LastStep());
     _replayLiveEnded = false;
     _replayPaused = false;
@@ -156,6 +160,7 @@ bool NC_STACK_ypaworld::StartViewer(std::unique_ptr<World::FrameSource> source, 
     _replayClock = 0;
     _cameraShake = mat3x3::Ident();
     _cameraOverridden = false;
+    _replayCameraCut = true;
     _particles.Clear();
 
     _replayPlaying = false;
@@ -262,6 +267,10 @@ void NC_STACK_ypaworld::EndReplay()
     _cameraOverridden = false;
     _replayFrame = World::Frame();
 
+    // Its sounds go before the prototypes they play
+    _frameSounds.reset();
+    SFXEngine::SFXe.StopMusicTrack();
+
     FreeLevel();
     _replay.reset();
     _decides = true;
@@ -320,6 +329,7 @@ void NC_STACK_ypaworld::FollowReplayPlayer(uint32_t player)
     _replayCamera.CameraMode = ReplayCamera::PLAYER;
     _replayCamera.Player = player;
     _replayCamera.Looking = false;
+    _replayCameraCut = true;
     _hud.switch_time = _replayClock;
 }
 
@@ -334,6 +344,7 @@ void NC_STACK_ypaworld::LookFromUnit(uint32_t unit)
     _replayCamera.CameraMode = ReplayCamera::MANUAL;
     _replayCamera.Unit = unit;
     _replayCamera.Looking = false;
+    _replayCameraCut = true;
     _hud.switch_time = _replayClock;
 }
 
@@ -436,6 +447,7 @@ void NC_STACK_ypaworld::SetReplayCameraMode(ReplayCamera::Mode mode, const World
 
     cam.CameraMode = mode;
     cam.Looking = false;
+    _replayCameraCut = true;
     _hud.switch_time = _replayClock;
 }
 
@@ -1175,10 +1187,6 @@ void NC_STACK_ypaworld::ReplayFrame(TUpdateArgs *arg)
     _frameTime = arg->DTime;
     _replayClock += arg->DTime;
 
-    // Nothing of it is heard
-    SFXEngine::SFXe.BeginSoundFrame(1, vec3d(0.0, 50000.0, 0.0), vec3d(0.0), mat3x3::Ident());
-    SFXEngine::SFXe.EndSoundFrame();
-
     // Playing it, the game's interface takes the controls. Once the game has
     // ended, or is lost, the viewer is back, which says so.
     bool play = _replay->Player() != 0 && !_replayLiveEnded;
@@ -1196,6 +1204,9 @@ void NC_STACK_ypaworld::ReplayFrame(TUpdateArgs *arg)
 
     bool playing = !_replayPaused && !_replayDragging;
 
+    // Steps it plays on by in a step of real time
+    double rate = playing ? ReplaySpeeds[_replaySpeed] : 0.0;
+
     if ( _replay->Live() )
     {
         // What came, shown a few steps behind the latest so that steps
@@ -1207,10 +1218,16 @@ void NC_STACK_ypaworld::ReplayFrame(TUpdateArgs *arg)
         double newest = (double)_replay->LastStep() - LiveLagSteps;
         double behind = newest - _replayPosition;
 
+        rate = 1.0 + std::max(0.0, behind / LiveCatchUpSteps);
+
         if ( behind > LiveJumpSteps )
             _replayPosition = newest;
         else
-            _replayPosition += (double)arg->DTime / World::CVStepTicks * (1.0 + std::max(0.0, behind / LiveCatchUpSteps));
+            _replayPosition += (double)arg->DTime / World::CVStepTicks * rate;
+
+        // Ended, it stays as it was left
+        if ( _replayLiveEnded && _replayPosition >= newest )
+            rate = 0.0;
 
         _replayPosition = std::min(_replayPosition, newest);
         _replayPosition = std::max(_replayPosition, (double)_replay->FirstStep());
@@ -1230,9 +1247,10 @@ void NC_STACK_ypaworld::ReplayFrame(TUpdateArgs *arg)
 
     World::Frame frame;
     bool drawn = _replay->FrameAt(_replayPosition, frame);
+    bool jumped = _replay->Jumped();
 
     // Gone elsewhere: what was drawn moving goes
-    if ( _replay->Jumped() )
+    if ( jumped )
     {
         _particles.Clear();
         FreeDrawings();
@@ -1241,8 +1259,10 @@ void NC_STACK_ypaworld::ReplayFrame(TUpdateArgs *arg)
     if ( drawn )
     {
         // The unit the player drives where they drive it, ahead of the game
+        uint32_t driven = 0;
+
         if ( _replayPlaying && _prediction )
-            _prediction->Apply(frame, _replay->Player(), _playStepFraction);
+            driven = _prediction->Apply(frame, _replay->Player(), _playStepFraction);
 
         for (auto it = _unitDrawings.begin(); it != _unitDrawings.end(); )
         {
@@ -1261,6 +1281,9 @@ void NC_STACK_ypaworld::ReplayFrame(TUpdateArgs *arg)
                          _replayHovered);
         _viewerPosition = _replayCamera.Position;
         _viewerRotation = _replayCamera.Rotation;
+
+        // Heard from there, shaking it as the game's sounds shake its camera
+        HearReplayFrame(arg, rate, jumped, driven);
 
         // Smoke and sparks come as it plays on, at speeds they keep up with
         GFX::Engine.SetAnimationTime(_replayFrame.Time);
@@ -1299,6 +1322,10 @@ void NC_STACK_ypaworld::ReplayFrame(TUpdateArgs *arg)
     {
         ypa_log_out("The replay can't be played on: leaving it\n");
         _replayLeave = true;
+
+        _frameSounds->Stop();
+        SFXEngine::SFXe.BeginSoundFrame(0, _replayCamera.Position, vec3d(0.0), _replayCamera.Rotation);
+        SFXEngine::SFXe.EndSoundFrame();
     }
 
     if ( !_replayPlaying )
@@ -1311,6 +1338,36 @@ void NC_STACK_ypaworld::ReplayFrame(TUpdateArgs *arg)
     HandleSnapshotKeys(this, arg->Input);
 }
 
+
+// What's heard of the frame drawn, as the game had it, from where it's seen
+void NC_STACK_ypaworld::HearReplayFrame(TUpdateArgs *arg, double rate, bool jumped, uint32_t driven)
+{
+    World::FrameSounds::Drawn heard;
+    heard.Jumped = jumped;
+    heard.Paused = rate <= 0.0;
+    heard.Rate = rate;
+    heard.RealTicks = arg->DTime;
+    heard.Position = _replayCamera.Position;
+    heard.Rotation = _replayCamera.Rotation;
+    heard.Cut = _replayCameraCut;
+    heard.Viewer = _replayFrame.Viewer;
+    heard.Driven = driven;
+    heard.Interface = _replayPlaying;
+
+    // The messages are those of the player at the machine that played it:
+    // one who plays too hears them in the same faction only
+    if ( _replayPlaying )
+    {
+        const World::Frame::Player *local = _replayFrame.FindPlayer(_replayFrame.LocalPlayer);
+        const World::Frame::Player *self = _replayFrame.FindPlayer(_replay->Player());
+        heard.Voices = local && self && local->Owner == self->Owner;
+    }
+
+    _replayCameraCut = false;
+    _cameraShake = _frameSounds->Play(_replayFrame, *_replay, heard);
+
+    OverrideCamera(_replayCamera.Position, _cameraShake * _replayCamera.Rotation);
+}
 
 // Playing a game watched live: the game's own interface instead of the
 // viewer's, following the player played as, its orders sent to the game

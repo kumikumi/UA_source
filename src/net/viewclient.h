@@ -42,6 +42,7 @@ public:
 
     bool FrameAt(double step, World::Frame &out) override;
     bool Jumped() const override { return _jumped; }
+    const World::Frame *StepFrame(uint32_t step) const override;
 
     bool Live() const override { return true; }
     bool Update() override;

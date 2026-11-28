@@ -38,6 +38,12 @@ public:
     // was drawn before then isn't what comes next
     virtual bool Jumped() const = 0;
 
+    // The frame of a step since the one before the last FrameAt's, for what
+    // happens in steps that are passed between frames drawn, as sounds
+    // starting. NULL when it isn't at hand: not made, as when played fast,
+    // or no longer kept.
+    virtual const Frame *StepFrame(uint32_t step) const = 0;
+
     // A game as it's played, whose steps come as it goes on (Update) and
     // which keeps only the latest
     virtual bool Live() const { return false; }
@@ -82,6 +88,8 @@ public:
     // Started from a keyframe
     bool Jumped() const override { return _jumped; }
 
+    const Frame *StepFrame(uint32_t step) const override;
+
 protected:
     // The frames of the steps from one to another, read on from the frames
     // kept or from the keyframe before
@@ -91,6 +99,9 @@ protected:
     std::unique_ptr<ViewReader> _reader; // Of _recording
     std::unique_ptr<FrameMaker> _maker;
     std::deque<Frame> _frames;           // One after the other, the last the reader's step
+    std::vector<StepMessage> _messages;  // Of the steps read since the last frame made
+    uint32_t _lastWhole = 0;             // The step the last frame was drawn after
+    bool _drawn = false;                 // Whether one was
     int32_t _duration = 0;
     bool _jumped = false;
 };

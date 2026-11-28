@@ -4988,6 +4988,24 @@ void NC_STACK_ypabact::VisitView(World::State::Visitor &v)
         if ( v.Reads(World::State::VIEW) )
             ex.model = ModelByIndex(model);
     }
+
+    // What it sounds like, as the game decided: the sounds it has on, how
+    // many times it started each, and its engine's volume. Its engine's
+    // pitch goes with how fast it goes (EnginePitch), as it's drawn going.
+    v.Field("soundsOn", _soundcarrier.On, World::State::VIEW);
+    v.Field("soundStarts", _soundcarrier.Starts.data(), _soundcarrier.Starts.size(), World::State::VIEW);
+
+    int16_t engineVolume = _soundcarrier.Sounds.empty() ? 0 : _soundcarrier.Sounds[0].Volume;
+    v.Field("engineVolume", engineVolume, World::State::VIEW);
+
+    if ( v.Reads(World::State::VIEW) )
+    {
+        if ( !_soundcarrier.Sounds.empty() )
+            _soundcarrier.Sounds[0].Volume = engineVolume;
+
+        // Read back, it sounds as it did: what plays once has played
+        SFXEngine::SFXe.ResumeLoops(&_soundcarrier);
+    }
 }
 
 void NC_STACK_ypabact::VisitInternal(World::State::Visitor &v)

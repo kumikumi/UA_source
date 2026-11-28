@@ -379,6 +379,42 @@ const char *ApplyViewChanges(ObjectsVersions &objects, const KindLayouts &layout
     return p;
 }
 
+bool ReadStepMessages(const char *p, const char *end, std::vector<StepMessage> &out)
+{
+    out.clear();
+
+    uint16_t count;
+    if ( p + 2 > end )
+        return false;
+
+    memcpy(&count, p, 2);
+    p += 2;
+
+    for (uint16_t i = 0; i < count; i++)
+    {
+        StepMessage msg;
+        uint16_t length;
+
+        if ( p + 12 > end )
+            return false;
+
+        memcpy(&msg.Id, p, 4);
+        memcpy(&msg.Priority, p + 4, 2);
+        memcpy(&msg.Unit, p + 6, 4);
+        memcpy(&length, p + 10, 2);
+        p += 12;
+
+        if ( p + length > end )
+            return false;
+
+        msg.Text.assign(p, length);
+        p += length;
+        out.push_back(std::move(msg));
+    }
+
+    return true;
+}
+
 
 // Recordings' files
 
@@ -1395,6 +1431,7 @@ bool ViewReader::Seek(uint32_t step)
 {
     _view.clear();
     _changed.clear();
+    _messages.clear();
     _block.clear();
     _at = 0;
 
@@ -1462,8 +1499,14 @@ bool ViewReader::Next()
     const char *end = p + stepSize;
 
     _changed.clear();
-    if ( !ApplyViewChanges(_view, _recording._viewLayouts, p, end, &_changed) )
+    p = ApplyViewChanges(_view, _recording._viewLayouts, p, end, &_changed);
+
+    if ( !p )
         return false;
+
+    // Messages that don't read are only not heard
+    if ( !ReadStepMessages(p, end, _messages) )
+        _messages.clear();
 
     _at += 4 + stepSize;
     _step++;

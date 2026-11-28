@@ -231,6 +231,13 @@ void Prediction::MakeFrame(Frame &out) const
     std::vector<Frame::Sector> sectors;
     _maker.Add(out, sectors, _kind, _id, v.Out());
 
+    // Its engine's pitch as it set it going
+    if ( !out.Infos.empty() && !_unit->_soundcarrier.Sounds.empty() )
+    {
+        out.Infos.front().HasEnginePitch = true;
+        out.Infos.front().EnginePitch = _unit->_soundcarrier.Sounds[0].Pitch;
+    }
+
     Frame::Player p;
     p.Unit = p.Controls = _id;
 
@@ -242,13 +249,13 @@ void Prediction::MakeFrame(Frame &out) const
     out.Players.push_back(p);
 }
 
-void Prediction::Apply(Frame &frame, uint32_t player, float fraction)
+uint32_t Prediction::Apply(Frame &frame, uint32_t player, float fraction)
 {
     uint32_t id = UnitId();
 
     // While the frame has the player driving it, as they drive it here
     if ( !id || frame.DrivenBy(player) != id || _now.Units.empty() || _now.Infos.empty() || _before.Units.empty() )
-        return;
+        return 0;
 
     auto u = std::lower_bound(frame.Units.begin(), frame.Units.end(), id, [](const Frame::Unit &u, uint32_t id) { return u.Id < id; });
     auto p = std::find_if(frame.Players.begin(), frame.Players.end(), [player](const Frame::Player &p) { return p.Id == player; });
@@ -274,6 +281,16 @@ void Prediction::Apply(Frame &frame, uint32_t player, float fraction)
     info.ClockStart = last.ClockStart + (frame.Time - _now.Time);
     info.WeaponTime = last.WeaponTime;
     info.SalveCounter = last.SalveCounter;
+
+    // What it sounds like as it's driven here
+    info.HasSounds = last.HasSounds;
+    info.SoundsOn = last.SoundsOn;
+    info.SoundStarts = last.SoundStarts;
+    info.EngineVolume = last.EngineVolume;
+    info.HasEnginePitch = last.HasEnginePitch;
+    info.EnginePitch = last.EnginePitch;
+
+    return id;
 }
 
 }
