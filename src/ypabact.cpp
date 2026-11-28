@@ -7584,7 +7584,10 @@ size_t NC_STACK_ypabact::PathFinder(TPathRequest *arg)
 
     // No way off the map
     if ( !target_pcell || !start_pcell )
+    {
+        arg->steps_cnt = 0;
         return 0;
+    }
 
     if ( target_pcell == start_pcell )
     {
