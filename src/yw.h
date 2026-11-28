@@ -2433,6 +2433,8 @@ public:
     NC_STACK_ypabact *yw_createUnit(int model_id);
     void SetVehicleAssets(NC_STACK_ypabact *unit, World::TVhclProto &vhcl);
     void SetWeaponAssets(NC_STACK_ypamissile *missile, World::TWeapProto &wproto);
+    static void SetVehicleSounds(TSndCarrier &carrier, World::TVhclProto &vhcl);
+    static void SetWeaponSounds(TSndCarrier &carrier, World::TWeapProto &wproto);
     void PlaceBuilding(const Common::Point &cellId, int ownerid2, int blg_id, int skipGuns);
     void SetupPowerStationInfo(cellArea *cell, int power);
     void ResetAccumMap();
@@ -2616,7 +2618,20 @@ public:
     void VoiceMessageUpdate();
     void VoiceMessagePlayFile(const std::string &flname, NC_STACK_ypabact *unit, int priority);
     void VoiceMessagePlayMsg(NC_STACK_ypabact *unit, int priority, int msgID);
+
+    // The file a message's voice is in, said by a unit of a vehicle, which
+    // the message named or not, and the priority it then has; empty when
+    // it isn't said
+    std::string VoiceMessageFile(int msgID, int vehicle, bool named, int &priority) const;
+
+    // The level's music, when music is on: from its start
+    void PlayLevelMusic();
     void VoiceMessageCalcPositionToUnit();
+
+    // Where a message's voice is heard from: close by the one who hears it,
+    // from the direction of the unit that says it, or where they are from
+    // their own host station
+    static vec3d VoicePosition(const vec3d &listener, const vec3d &unit, bool ownHostStation);
     
     bool ProtosInit();
     void ProtosFreeSounds();

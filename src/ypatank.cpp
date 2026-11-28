@@ -1100,24 +1100,31 @@ void NC_STACK_ypatank::Move(move_msg *arg)
 
     CorrectPositionInLevelBox(NULL);
 
-    _soundcarrier.Sounds[0].Pitch = _pitch;
+    _soundcarrier.Sounds[0].Pitch = EnginePitch(Engine(), _soundcarrier.Sounds[0].PSample, _fly_dir_length);
     _soundcarrier.Sounds[0].Volume = _volume;
+}
 
-    float speedRatio = fabs(_fly_dir_length) / (_force / _airconst_static);
+int NC_STACK_ypatank::EnginePitch(const EngineSpecs &engine, const TSampleData *sample, float speed)
+{
+    int pitch = engine.Pitch;
+
+    float speedRatio = fabs(speed) / (engine.Force / engine.AirConst);
     float maxPitch;
 
-    if ( _pitch_max <= -0.8 )
+    if ( engine.PitchMax <= -0.8 )
         maxPitch = 1.1;
     else
-        maxPitch = _pitch_max;
+        maxPitch = engine.PitchMax;
 
     float pitchShift = maxPitch * speedRatio;
 
     if ( pitchShift > maxPitch )
         pitchShift = maxPitch;
 
-    if ( _soundcarrier.Sounds[0].PSample )
-        _soundcarrier.Sounds[0].Pitch += (float)(_soundcarrier.Sounds[0].PSample->SampleRate + _soundcarrier.Sounds[0].Pitch) * pitchShift;
+    if ( sample )
+        pitch += (float)(sample->SampleRate + pitch) * pitchShift;
+
+    return pitch;
 }
 
 size_t NC_STACK_ypatank::SetPosition(TUnitPlacement *arg)

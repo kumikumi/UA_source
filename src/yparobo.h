@@ -62,6 +62,7 @@ public:
     virtual void AI_layer3(update_msg *arg);
     virtual void User_layer(update_msg *arg);
     virtual void Move(move_msg *arg);
+    static int EnginePitch(const EngineSpecs &engine, const TSampleData *sample, float speed);
     virtual void Die();
     virtual size_t SetPosition(TUnitPlacement *arg);
     virtual void EnergyInteract(update_msg *arg);

@@ -3697,21 +3697,23 @@ void NC_STACK_ypaworld::VoiceMessageCalcPositionToUnit()
     if ( !UserUnit() || !_voiceMessage.Unit )
         return;
 
-    if ( _voiceMessage.Unit == UserRobo() )
-    {
-        _voiceMessage.Carrier.Position = UserUnit()->_position;
-    }
-    else
-    {
-        vec3d tmp = _voiceMessage.Unit->_position - UserUnit()->_position;
+    _voiceMessage.Carrier.Position = VoicePosition(UserUnit()->_position, _voiceMessage.Unit->_position,
+                                                   _voiceMessage.Unit == UserRobo());
+}
 
-        float dist = tmp.length();
+vec3d NC_STACK_ypaworld::VoicePosition(const vec3d &listener, const vec3d &unit, bool ownHostStation)
+{
+    if ( ownHostStation )
+        return listener;
 
-        if ( dist > 0.0 )
-            tmp *= (100.0 / dist);
+    vec3d tmp = unit - listener;
 
-        _voiceMessage.Carrier.Position = UserUnit()->_position + tmp;
-    }
+    float dist = tmp.length();
+
+    if ( dist > 0.0 )
+        tmp *= (100.0 / dist);
+
+    return listener + tmp;
 }
 
 void NC_STACK_ypaworld::VoiceMessageUpdate()

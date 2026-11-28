@@ -888,27 +888,33 @@ void NC_STACK_ypaufo::Move(move_msg *arg)
 
     CorrectPositionInLevelBox(NULL);
 
-    _soundcarrier.Sounds[0].Pitch = _pitch;
+    _soundcarrier.Sounds[0].Pitch = EnginePitch(Engine(), _soundcarrier.Sounds[0].PSample, _fly_dir_length);
     _soundcarrier.Sounds[0].Volume = _volume;
+}
+
+int NC_STACK_ypaufo::EnginePitch(const EngineSpecs &engine, const TSampleData *sample, float speed)
+{
+    int pitch = engine.Pitch;
 
     float pitchMax;
 
-    if ( _pitch_max <= -0.8 )
+    if ( engine.PitchMax <= -0.8 )
         pitchMax = 1.2;
     else
-        pitchMax = _pitch_max;
+        pitchMax = engine.PitchMax;
 
-    float pitchShift = fabs(_fly_dir_length) / (_force / _airconst_static) * pitchMax;
+    float pitchShift = fabs(speed) / (engine.Force / engine.AirConst) * pitchMax;
 
     if ( pitchShift > pitchMax )
         pitchShift = pitchMax;
 
-    if ( _soundcarrier.Sounds[0].PSample )
+    if ( sample )
         // TODO(bug): Sets the pitch with =, where the flyer, tank and bact add with +=,
-        // so the base _pitch set above is replaced, not added to. In the first
-        // decompile too, and yparobo does the same.
-        _soundcarrier.Sounds[0].Pitch = (_soundcarrier.Sounds[0].PSample->SampleRate + _soundcarrier.Sounds[0].Pitch) * pitchShift;
+        // so the base pitch is replaced, not added to. In the first decompile
+        // too, and yparobo does the same.
+        pitch = (sample->SampleRate + pitch) * pitchShift;
 
+    return pitch;
 }
 
 size_t NC_STACK_ypaufo::SetPosition(TUnitPlacement *arg)

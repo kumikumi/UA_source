@@ -12,16 +12,12 @@ namespace World
 static_assert(sizeof(vec3f) == 12, "three floats");
 static_assert(sizeof(mat3x3f) == 36, "nine floats");
 
-// Units that move further than this in one step, as when beamed, are drawn
-// where they ended up instead of in between
-static const float MaxInterpolatedMove = 300.0;
-
 // Whether a unit or the camera changed too much in one step to draw it in
 // between: it moved too far, or turned more than about 30 degrees, as the
 // camera does when the player switches to another unit
 static bool IsStepJump(const vec3f &pos0, const mat3x3f &rot0, const vec3f &pos1, const mat3x3f &rot1)
 {
-    if ( (pos1 - pos0).length() > MaxInterpolatedMove )
+    if ( (pos1 - pos0).length() > Frame::MaxStepMove )
         return true;
 
     return (rot1.AxisY() - rot0.AxisY()).length() > 0.5 ||

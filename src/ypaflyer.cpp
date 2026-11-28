@@ -1077,24 +1077,31 @@ void NC_STACK_ypaflyer::Move(move_msg *arg)
 
     CorrectPositionInLevelBox(NULL);
 
-    _soundcarrier.Sounds[0].Pitch = _pitch;
+    _soundcarrier.Sounds[0].Pitch = EnginePitch(Engine(), _soundcarrier.Sounds[0].PSample, _fly_dir_length);
     _soundcarrier.Sounds[0].Volume = _volume;
+}
 
-    float speedRatio = fabs(_fly_dir_length) / (_force / _airconst_static);
+int NC_STACK_ypaflyer::EnginePitch(const EngineSpecs &engine, const TSampleData *sample, float speed)
+{
+    int pitch = engine.Pitch;
+
+    float speedRatio = fabs(speed) / (engine.Force / engine.AirConst);
     float pitchMax;
 
-    if ( _pitch_max <= -0.8 )
+    if ( engine.PitchMax <= -0.8 )
         pitchMax = 1.2;
     else
-        pitchMax = _pitch_max;
+        pitchMax = engine.PitchMax;
 
     float pitchShift = speedRatio * pitchMax;
 
     if ( pitchShift > pitchMax )
         pitchShift = pitchMax;
 
-    if ( _soundcarrier.Sounds[0].PSample )
-        _soundcarrier.Sounds[0].Pitch += (_soundcarrier.Sounds[0].PSample->SampleRate + _soundcarrier.Sounds[0].Pitch) * pitchShift;
+    if ( sample )
+        pitch += (sample->SampleRate + pitch) * pitchShift;
+
+    return pitch;
 }
 
 size_t NC_STACK_ypaflyer::SetPosition(TUnitPlacement *arg)

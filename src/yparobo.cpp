@@ -4328,13 +4328,20 @@ void NC_STACK_yparobo::Move(move_msg *arg)
         }
     }
 
-    _soundcarrier.Sounds[0].Pitch = _pitch;
+    _soundcarrier.Sounds[0].Pitch = EnginePitch(Engine(), _soundcarrier.Sounds[0].PSample, _fly_dir_length);
     _soundcarrier.Sounds[0].Volume = _volume;
+}
 
-    float pitchFactor = fabs(_fly_dir_length) / (_force / _airconst_static) * 1.4;
+int NC_STACK_yparobo::EnginePitch(const EngineSpecs &engine, const TSampleData *sample, float speed)
+{
+    int pitch = engine.Pitch;
 
-    if ( _soundcarrier.Sounds[0].PSample )
-        _soundcarrier.Sounds[0].Pitch = (_soundcarrier.Sounds[0].PSample->SampleRate + _soundcarrier.Sounds[0].Pitch) * pitchFactor;
+    float pitchFactor = fabs(speed) / (engine.Force / engine.AirConst) * 1.4;
+
+    if ( sample )
+        pitch = (sample->SampleRate + pitch) * pitchFactor;
+
+    return pitch;
 }
 
 void NC_STACK_yparobo::Die()

@@ -381,6 +381,24 @@ public:
     virtual void AddSubject(NC_STACK_ypabact *kid);
     virtual void SetNewMaster(newMaster_msg *arg);
     virtual void Move(move_msg *arg);
+
+    // What the pitch of its engine's sound goes by: its prototype's
+    // (NC_STACK_ypaworld::SetVehicleAssets)
+    struct EngineSpecs
+    {
+        int Pitch = 0;          // At rest, added to its sample's rate
+        float PitchMax = 0.0;   // How far up it goes; -0.8 or less for as
+                                // far as its class has it go
+        float Force = 0.0;
+        float Mass = 0.0;
+        float AirConst = 0.0;
+    };
+
+    EngineSpecs Engine() const { return EngineSpecs{_pitch, _pitch_max, _force, _mass, _airconst_static}; }
+
+    // That pitch with the unit going that fast (_fly_dir_length), as its
+    // class's Move sets it; each class that moves has its own
+    static int EnginePitch(const EngineSpecs &engine, const TSampleData *sample, float speed);
     virtual void FightWithBact(TFightTarget *arg);
     virtual void FightWithSect(TFightTarget *arg);
     virtual void Die();

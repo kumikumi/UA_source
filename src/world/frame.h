@@ -26,6 +26,10 @@ namespace World
 // frame between theirs (Between).
 struct Frame
 {
+    // Units that move further than this in one step, as when beamed, are
+    // drawn where they ended up instead of in between
+    static constexpr float MaxStepMove = 300.0;
+
     struct Unit
     {
         uint32_t Id = 0;

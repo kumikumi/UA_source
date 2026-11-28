@@ -1619,14 +1619,21 @@ void NC_STACK_ypaworld::SetVehicleAssets(NC_STACK_ypabact *unit, World::TVhclPro
     for (int i = 0; vhcl.scale_fx_pXX[ i ]; i++ )
         unit->_vp_fx_models[i] = _vhclModels.at( vhcl.scale_fx_pXX[ i ] );
 
-    unit->_soundcarrier.Resize(vhcl.sndFX.size());
+    SetVehicleSounds(unit->_soundcarrier, vhcl);
+}
+
+// A vehicle's sounds, from its prototype: for a unit, and for one drawn
+// from a frame (World::FrameSounds)
+void NC_STACK_ypaworld::SetVehicleSounds(TSndCarrier &carrier, World::TVhclProto &vhcl)
+{
+    carrier.Resize(vhcl.sndFX.size());
 
     for (World::TVhclSound &sfx : vhcl.sndFX)
         sfx.LoadSamples();
 
     for (size_t i = 0; i < vhcl.sndFX.size(); i++)
     {
-        TSoundSource *smpl_inf = &unit->_soundcarrier.Sounds[ i ];
+        TSoundSource *smpl_inf = &carrier.Sounds[ i ];
 
         smpl_inf->Volume = vhcl.sndFX[i].volume;
         smpl_inf->Pitch = vhcl.sndFX[i].pitch;
@@ -1684,14 +1691,19 @@ void NC_STACK_ypaworld::SetWeaponAssets(NC_STACK_ypamissile *missile, World::TWe
     missile->_destroyFX = wproto.dfx;
     missile->_extDestroyFX = wproto.ExtDestroyFX;
 
-    missile->_soundcarrier.Resize(wproto.sndFXes.size());
+    SetWeaponSounds(missile->_soundcarrier, wproto);
+}
+
+void NC_STACK_ypaworld::SetWeaponSounds(TSndCarrier &carrier, World::TWeapProto &wproto)
+{
+    carrier.Resize(wproto.sndFXes.size());
 
     for (World::TVhclSound &sfx : wproto.sndFXes)
         sfx.LoadSamples();
 
     for (size_t i = 0; i < wproto.sndFXes.size(); i++)
     {
-        TSoundSource *snd = &missile->_soundcarrier.Sounds[i];
+        TSoundSource *snd = &carrier.Sounds[i];
 
         snd->Volume = wproto.sndFXes[i].volume;
         snd->Pitch = wproto.sndFXes[i].pitch;

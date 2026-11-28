@@ -2127,29 +2127,36 @@ void NC_STACK_ypabact::Move(move_msg *arg)
 
     CorrectPositionInLevelBox(NULL);
 
-    _soundcarrier.Sounds[0].Pitch = _pitch;
+    _soundcarrier.Sounds[0].Pitch = EnginePitch(Engine(), _soundcarrier.Sounds[0].PSample, _fly_dir_length);
     _soundcarrier.Sounds[0].Volume = _volume;
+}
+
+int NC_STACK_ypabact::EnginePitch(const EngineSpecs &engine, const TSampleData *sample, float speed)
+{
+    int pitch = engine.Pitch;
 
     float maxPitch;
-    if ( _pitch_max <= -0.8 )
+    if ( engine.PitchMax <= -0.8 )
         maxPitch = 1.2;
     else
-        maxPitch = _pitch_max;
+        maxPitch = engine.PitchMax;
 
-    float scaledSpeed = fabs(_fly_dir_length) * maxPitch;
-    float sideForceSq = _force * _force - _mass * 100.0 * _mass;
+    float scaledSpeed = fabs(speed) * maxPitch;
+    float sideForceSq = engine.Force * engine.Force - engine.Mass * 100.0 * engine.Mass;
 
     // Too little force to fly: no pitch change, rather than a NaN that would
     // end up in the int Pitch.
     float pitchFactor = 0.0;
     if ( sideForceSq > 0.0 )
-        pitchFactor = scaledSpeed / (sqrt(sideForceSq) / _airconst_static);
+        pitchFactor = scaledSpeed / (sqrt(sideForceSq) / engine.AirConst);
 
     if ( pitchFactor > maxPitch )
         pitchFactor = maxPitch;
 
-    if ( _soundcarrier.Sounds[0].PSample )
-        _soundcarrier.Sounds[0].Pitch += (_soundcarrier.Sounds[0].PSample->SampleRate + _soundcarrier.Sounds[0].Pitch) * pitchFactor;
+    if ( sample )
+        pitch += (sample->SampleRate + pitch) * pitchFactor;
+
+    return pitch;
 }
 
 void NC_STACK_ypabact::FightWithBact(TFightTarget *arg)
