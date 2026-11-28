@@ -49,8 +49,10 @@ struct Player
 
     // Orders from another machine, carried out as steps go
     // (NC_STACK_ypaworld::ApplyPlayerOrder): those to a host station or a
-    // squad one a step, the rest along with them
+    // squad one a step, the rest along with them. No more than MaxPending
+    // wait, far more than a player's interface makes in a step.
     std::deque<PlayerOrder> Pending;
+    static constexpr size_t MaxPending = 1024;
 
     // The unit they drive, NULL for none
     NC_STACK_ypabact *Driven() const;

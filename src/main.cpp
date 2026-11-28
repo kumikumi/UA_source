@@ -104,8 +104,9 @@ static std::string watchName = "watcher";
 static int watchFaction = 0; // --faction: played as well
 
 // Those watching who play (--stream): the player each watcher plays as, as
-// whom and which faction, their controls this step, and the number of the
-// last of their controls the game went by (0 for none yet)
+// whom and which faction, their controls this step, the number of the last
+// of their controls the game went by (0 for none yet), and whether the log
+// says that they order more than the game takes
 struct RemotePlayer
 {
     uint32_t Player = 0;
@@ -113,6 +114,7 @@ struct RemotePlayer
     uint8_t Owner = 0;
     TInputState Input;
     uint32_t Controls = 0;
+    bool TooManyOrders = false;
 };
 
 static std::map<uint32_t, RemotePlayer> remotePlayers; // By watcher
@@ -228,8 +230,20 @@ static void TakeWatchersRequests()
             break;
 
         case Net::ViewServer::Request::ORDER:
-            if ( player )
+            if ( !player )
+                break;
+
+            // The game carries out one command a step: those that come
+            // faster for long are dropped
+            if ( player->Pending.size() < World::Player::MaxPending )
+            {
                 player->Pending.push_back(request.Order);
+            }
+            else if ( !it->second.TooManyOrders )
+            {
+                ypa_log_out("Watching: %s orders more than the game carries out, the rest is dropped\n", request.Name.c_str());
+                it->second.TooManyOrders = true;
+            }
             break;
         }
     }

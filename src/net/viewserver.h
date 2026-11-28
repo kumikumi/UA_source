@@ -122,10 +122,14 @@ protected:
         World::PlayerControls Taken;                 // The last taken
         uint32_t ControlsNumber = 0; // The newest that came
         uint64_t ControlsTicks = 0;  // When (SDL_GetTicks); 0 for none yet
+        size_t Waiting = 0;          // How many of their requests wait
+        bool TooMany = false;        // More than may wait: said in the log
+        bool Unreadable = false;     // Sent what can't be read: said in the log
     };
 
     void Poll();
     void Receive(const Event &event);
+    void Ask(Watcher &watcher, const Request &request);
     Watcher *Find(uint32_t id);
     void Send(Watcher &watcher, const std::string &msg);
     void Drop(uint32_t id);

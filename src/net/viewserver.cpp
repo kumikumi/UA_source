@@ -16,6 +16,11 @@ constexpr uint32_t MAX_WATCHERS = 16;
 // as after a stall, and the oldest go, so that they don't lag behind
 constexpr size_t MAX_CONTROLS_WAITING = 3;
 
+// What a watcher asks for waits no more than this many requests to be taken,
+// far more than a player's interface makes between two steps: the rest are
+// dropped, as the game may stand still for as long as its player likes
+constexpr size_t MAX_REQUESTS_WAITING = 1024;
+
 // The last a watcher sent hold this long after it came: over a few lost on
 // the way, but a watcher gone quiet doesn't drive on
 constexpr uint64_t CONTROLS_HOLD_MS = 250;
@@ -160,7 +165,7 @@ void ViewServer::Receive(const Event &event)
 
         request.RequestType = Request::JOIN;
         request.Owner = data[1];
-        _requests.push_back(request);
+        Ask(*watcher, request);
         return;
 
     case WATCHER_ORDER:
@@ -168,7 +173,7 @@ void ViewServer::Receive(const Event &event)
             break;
 
         request.RequestType = Request::ORDER;
-        _requests.push_back(request);
+        Ask(*watcher, request);
         return;
 
     case WATCHER_CONTROLS:
@@ -199,6 +204,10 @@ void ViewServer::Receive(const Event &event)
             watcher->ControlsNumber = c.Number;
         }
 
+        // Whether or not anyone takes them
+        while ( watcher->Controls.size() > MAX_CONTROLS_WAITING )
+            watcher->Controls.pop_front();
+
         watcher->ControlsTicks = SDL_GetTicks();
         return;
     }
@@ -207,13 +216,37 @@ void ViewServer::Receive(const Event &event)
         break;
     }
 
-    ypa_log_out("Watching: %s sent what can't be read (%d bytes)\n", event.Name.c_str(), (int)size);
+    // Said once: a watcher can send it again and again
+    if ( !watcher->Unreadable )
+        ypa_log_out("Watching: %s sent what can't be read (%d bytes)\n", event.Name.c_str(), (int)size);
+
+    watcher->Unreadable = true;
+}
+
+// What a watcher asks for, to wait until the game takes it
+void ViewServer::Ask(Watcher &watcher, const Request &request)
+{
+    if ( watcher.Waiting >= MAX_REQUESTS_WAITING )
+    {
+        if ( !watcher.TooMany )
+            ypa_log_out("Watching: %s asks for more than the game takes, the rest is dropped\n", watcher.Name.c_str());
+
+        watcher.TooMany = true;
+        return;
+    }
+
+    watcher.Waiting++;
+    _requests.push_back(request);
 }
 
 std::vector<ViewServer::Request> ViewServer::TakeRequests()
 {
     std::vector<Request> taken;
     taken.swap(_requests);
+
+    for ( std::unique_ptr<Watcher> &watcher : _watchers )
+        watcher->Waiting = 0;
+
     return taken;
 }
 
@@ -241,9 +274,6 @@ bool ViewServer::TakeControls(uint32_t watcher, World::PlayerControls &out)
 
     if ( !w || !w->ControlsTicks )
         return false;
-
-    while ( w->Controls.size() > MAX_CONTROLS_WAITING )
-        w->Controls.pop_front();
 
     if ( !w->Controls.empty() )
     {
