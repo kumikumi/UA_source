@@ -79,6 +79,11 @@ public:
     // the level and the view to those who came since
     void Step(int level, const std::string &levelDescription, const World::Recorder &recorder);
 
+    // Between steps, while the recorder records the level: the level and
+    // the view as its last step left it to those who came since, so that
+    // they see the game while it stands still as well
+    void Welcome(int level, const std::string &levelDescription, const World::Recorder &recorder);
+
     // After the step: to a watcher who plays, the unit they control
     void SendUnit(uint32_t watcher, const World::ControlledUnit &unit);
 
@@ -130,6 +135,8 @@ protected:
     void Poll();
     void Receive(const Event &event);
     void Ask(Watcher &watcher, const Request &request);
+    bool SendView(Watcher &watcher, int level, const std::string &levelDescription, const World::Recorder &recorder,
+                  std::string &image);
     Watcher *Find(uint32_t id);
     void Send(Watcher &watcher, const std::string &msg);
     void Drop(uint32_t id);

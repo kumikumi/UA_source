@@ -305,6 +305,17 @@ static void StreamStep()
     }
 }
 
+// Between steps: those watching come and go, and those who came get the
+// level and the view at once, not with the next step: the game may stand
+// still, paused or gone back through its last seconds
+static void ServeWatchers()
+{
+    viewServer.Service();
+
+    if ( viewServer.IsOpen() && ypaworld->_recorder.IsRecording() )
+        viewServer.Welcome(ypaworld->_levelInfo.LevelID, ypaworld->_levelDescription, ypaworld->_recorder);
+}
+
 static bool StartDirectLevel();
 
 // The level the command line starts the game in: --level, --load or the
@@ -915,7 +926,7 @@ int ProcessNextFrame()
     ypaworld->UpdateScreenSize();
 
     // Those watching come and go between steps too
-    viewServer.Service();
+    ServeWatchers();
 
     // Gameplay reads input and advances time once per simulation step, in
     // ProcessGameplayFrame, and so does playing a game watched live, in
@@ -1872,7 +1883,7 @@ static void RunHeadless()
 
             while ( SDL_GetTicksNS() < due )
             {
-                viewServer.Service();
+                ServeWatchers();
                 SDL_DelayNS(1000000);
             }
         }

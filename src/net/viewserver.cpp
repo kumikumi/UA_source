@@ -330,6 +330,38 @@ void ViewServer::Send(Watcher &watcher, const std::string &msg)
     _sent += packed.size();
 }
 
+// To a watcher, what they lack to read the steps that come: the level, who
+// they play as, and the view as the recorder has it, after its last step,
+// when they have none or it was taken anew. True when the view went; image
+// is its message, made once for all who get it.
+bool ViewServer::SendView(Watcher &watcher, int level, const std::string &levelDescription, const World::Recorder &recorder,
+                          std::string &image)
+{
+    if ( !watcher.HasLevel )
+    {
+        Send(watcher, World::ViewStream::Hello(level, levelDescription, recorder.ViewSchema(), _unitSchema));
+        watcher.HasLevel = true;
+    }
+
+    // Who they play as since this step
+    if ( watcher.PlayerToSend )
+    {
+        Send(watcher, World::ViewStream::You(watcher.Player));
+        watcher.PlayerToSend = false;
+    }
+
+    if ( watcher.HasView && watcher.ViewEpoch == recorder.ViewEpoch() )
+        return false;
+
+    if ( image.empty() )
+        image = World::ViewStream::Image(recorder);
+
+    Send(watcher, image);
+    watcher.HasView = true;
+    watcher.ViewEpoch = recorder.ViewEpoch();
+    return true;
+}
+
 void ViewServer::Step(int level, const std::string &levelDescription, const World::Recorder &recorder)
 {
     if ( !_session.IsOpen() )
@@ -341,31 +373,10 @@ void ViewServer::Step(int level, const std::string &levelDescription, const Worl
 
     for ( std::unique_ptr<Watcher> &watcher : _watchers )
     {
-        if ( !watcher->HasLevel )
-        {
-            Send(*watcher, World::ViewStream::Hello(level, levelDescription, recorder.ViewSchema(), _unitSchema));
-            watcher->HasLevel = true;
-        }
-
-        // Who they play as since this step
-        if ( watcher->PlayerToSend )
-        {
-            Send(*watcher, World::ViewStream::You(watcher->Player));
-            watcher->PlayerToSend = false;
-        }
-
         // The view after this step, to read the next ones from: to those
         // who just came, and to everyone when it was taken anew
-        if ( !watcher->HasView || watcher->ViewEpoch != recorder.ViewEpoch() )
-        {
-            if ( image.empty() )
-                image = World::ViewStream::Image(recorder);
-
-            Send(*watcher, image);
-            watcher->HasView = true;
-            watcher->ViewEpoch = recorder.ViewEpoch();
+        if ( SendView(*watcher, level, levelDescription, recorder, image) )
             continue;
-        }
 
         if ( step.empty() )
             step = World::ViewStream::Step(recorder);
@@ -374,6 +385,25 @@ void ViewServer::Step(int level, const std::string &levelDescription, const Worl
     }
 
     _session.Flush();
+}
+
+void ViewServer::Welcome(int level, const std::string &levelDescription, const World::Recorder &recorder)
+{
+    if ( !_session.IsOpen() )
+        return;
+
+    std::string image;
+    bool sent = false;
+
+    // Those who have the view get on with the next step
+    for ( std::unique_ptr<Watcher> &watcher : _watchers )
+    {
+        if ( !watcher->HasView )
+            sent |= SendView(*watcher, level, levelDescription, recorder, image);
+    }
+
+    if ( sent )
+        _session.Flush();
 }
 
 }
