@@ -30,7 +30,8 @@ struct PlayerControls
     static PlayerControls Of(const TInputState &input);
     void To(TInputState &input) const;
 
-    // As bytes; false when they don't read as controls
+    // As bytes; false when they don't read as controls. Read, a slider is
+    // no further than a player's controls move it.
     std::string Write() const;
     bool Read(const uint8_t *data, size_t size);
 };
