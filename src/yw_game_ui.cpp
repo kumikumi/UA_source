@@ -7198,7 +7198,9 @@ void NC_STACK_ypaworld::ExitMenuHandleInput(TInputState *inpt)
         if ( UserUnitOf(this).Status == BACT_STATUS_DEAD || (_GameShell && _GameShell->DirectStart) )
             disabledFlags |= 0x200;
 
-        if ( _isNetGame )
+        // Nor is a game watched and played here, which runs at another
+        // machine, saved, loaded or started again from this one
+        if ( _isNetGame || PlayingLive() )
             disabledFlags |= 0xE00;
 
         if ( inpt->ClickInf.selected_btn == &exit_menu )
