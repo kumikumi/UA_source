@@ -7528,15 +7528,18 @@ static bool CreationPointNear(NC_STACK_yparobo *robo, const World::TVhclProto &v
 
 // Where on the map an order to go to a sector, or beam there, was given,
 // as the interface has it: on the sector it names (the 3D view and the map
-// take both from the same point), at a height the level could have. Not
-// off the map's west or north edge either, which the sector the point is
-// in wouldn't tell, as a sector's number is rounded towards 0.
+// take both from the same point), at a height the level could have. By the
+// sector's own sides, as World::PositionToSectorID has them: a point far
+// off the map is in no sector whose number could be compared.
 static bool PointOnSector(const vec3d &point, const cellArea *sector)
 {
     if ( !sector || !std::isfinite(point.x) || !std::isfinite(point.y) || !std::isfinite(point.z) || fabs(point.y) > 100000.0 )
         return false;
 
-    return point.x >= 0.0 && point.z <= 0.0 && World::PositionToSectorID(point) == sector->CellId;
+    vec3d corner = World::SectorIDToPos3(sector->CellId);
+
+    return point.x >= corner.x && point.x < corner.x + World::CVSectorLength &&
+           point.z <= corner.z && point.z > corner.z - World::CVSectorLength;
 }
 
 // A unit that can change squads
