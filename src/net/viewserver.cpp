@@ -60,19 +60,36 @@ void ViewServer::Drop(uint32_t id)
     }
 }
 
+// The end of the stream to those who haven't been sent it
+void ViewServer::TellOver()
+{
+    std::string end = World::ViewStream::End();
+
+    for ( std::unique_ptr<Watcher> &watcher : _watchers )
+    {
+        if ( !watcher->ToldOver )
+            Send(*watcher, end);
+
+        watcher->ToldOver = true;
+    }
+}
+
+void ViewServer::LevelOver()
+{
+    if ( !_session.IsOpen() )
+        return;
+
+    _levelOver = true;
+    TellOver();
+    _session.Flush();
+}
+
 void ViewServer::Close()
 {
     if ( !_session.IsOpen() )
         return;
 
-    std::string end = World::ViewStream::End();
-
-    for ( std::unique_ptr<Watcher> &watcher : _watchers )
-    {
-        if ( watcher->HasLevel )
-            Send(*watcher, end);
-    }
-
+    TellOver();
     _session.Flush();
 
     while ( !_watchers.empty() )
@@ -293,7 +310,7 @@ void ViewServer::SendUnit(uint32_t watcher, const World::ControlledUnit &unit)
 {
     Watcher *w = Find(watcher);
 
-    if ( w && w->HasView )
+    if ( w && w->HasView && !w->ToldOver )
         Send(*w, World::ViewStream::Unit(unit));
 }
 
@@ -303,6 +320,11 @@ void ViewServer::Service()
         return;
 
     Poll();
+
+    // Those who come when the level is over are told so at once
+    if ( _levelOver )
+        TellOver();
+
     _session.Flush();
 }
 
@@ -370,9 +392,14 @@ void ViewServer::Step(int level, const std::string &levelDescription, const Worl
     Poll();
 
     std::string step, image;
+    _levelOver = false;
 
     for ( std::unique_ptr<Watcher> &watcher : _watchers )
     {
+        // Their stream ended with the level before
+        if ( watcher->ToldOver )
+            continue;
+
         // The view after this step, to read the next ones from: to those
         // who just came, and to everyone when it was taken anew
         if ( SendView(*watcher, level, levelDescription, recorder, image) )
@@ -394,11 +421,12 @@ void ViewServer::Welcome(int level, const std::string &levelDescription, const W
 
     std::string image;
     bool sent = false;
+    _levelOver = false;
 
     // Those who have the view get on with the next step
     for ( std::unique_ptr<Watcher> &watcher : _watchers )
     {
-        if ( !watcher->HasView )
+        if ( !watcher->HasView && !watcher->ToldOver )
             sent |= SendView(*watcher, level, levelDescription, recorder, image);
     }
 

@@ -553,6 +553,10 @@ int ProcessGameplayFrame(int32_t frameTicks, bool timeFrozen)
     {
         ypaworld->DeleteLevel();
 
+        // Those watching don't sit through the debriefing with the last
+        // step's view
+        viewServer.LevelOver();
+
         if ( (tmpSettingsSaved || levelInfo.State == TLevelInfo::STATE_ABORTED) && !userdata.DirectStart )
         {
             if ( !ypaworld->LoadSettings("settings.tmp", 
@@ -1738,8 +1742,11 @@ static bool StartDirectLevel()
 
     // In a window, the debriefing after a win has the level's events from
     // its recording: unless --record names one, it goes to a temporary file,
-    // not the profile. A recording's level goes on with it.
-    if ( !headless && recordFile.empty() )
+    // not the profile. A recording's level goes on with it. A level others
+    // watch is recorded there too when it's started again: what they get is
+    // what's recorded, while --record's file ends with the level's first
+    // run.
+    if ( (!headless && recordFile.empty()) || (viewServer.IsOpen() && !ypaworld->_recorder.IsRecording()) )
     {
         bool recording = resumedFromRecording ?
                          ypaworld->_recorder.ContinueFrom(ypaworld, TemporaryRecordingPath(), resumedRecording, resumedStep) :

@@ -90,7 +90,13 @@ public:
     // Between steps: takes in those who come and go, and keeps in touch
     void Service();
 
-    // The level was left: tells everyone, and closes
+    // The level is over while the game goes on, as to its debriefing: tells
+    // everyone that the stream has ended, and those who come after it, until
+    // a level is recorded again. What they're told ends their watching:
+    // they don't get another level's steps.
+    void LevelOver();
+
+    // The game was left: tells everyone, and closes
     void Close();
 
     // What watchers asked for since the last time, in the order it came
@@ -120,6 +126,7 @@ protected:
         std::unique_ptr<z_stream_s> Packer;
         bool HasLevel = false;
         bool HasView = false;
+        bool ToldOver = false;  // Sent the stream's end
         uint32_t ViewEpoch = 0; // Of the recorder's view they have
         uint32_t Player = 0;    // Who they play as
         bool PlayerToSend = false;
@@ -137,6 +144,7 @@ protected:
     void Ask(Watcher &watcher, const Request &request);
     bool SendView(Watcher &watcher, int level, const std::string &levelDescription, const World::Recorder &recorder,
                   std::string &image);
+    void TellOver();
     Watcher *Find(uint32_t id);
     void Send(Watcher &watcher, const std::string &msg);
     void Drop(uint32_t id);
@@ -145,6 +153,7 @@ protected:
     std::vector<std::unique_ptr<Watcher>> _watchers;
     std::vector<Request> _requests;
     World::State::Schema _unitSchema;
+    bool _levelOver = false; // No level is there to watch
     uint64_t _unpacked = 0, _sent = 0;
 };
 
