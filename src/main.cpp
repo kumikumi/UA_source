@@ -1971,7 +1971,9 @@ static void RunHeadlessWatch()
 
         fflush(stdout);
 
-        if ( headlessTimeLimit && (int64_t)(client.LastStep() - firstStep) * World::CVStepTicks >= headlessTimeLimit )
+        // By the steps that came: their numbers start over when the level
+        // is started again
+        if ( headlessTimeLimit && (int64_t)client.StepsReceived() * World::CVStepTicks >= headlessTimeLimit )
             break;
 
         SDL_DelayNS(1000000);
