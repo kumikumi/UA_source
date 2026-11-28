@@ -34,7 +34,8 @@ ViewServer::~ViewServer()
 
 bool ViewServer::Open(uint16_t port, const std::string &name)
 {
-    if ( !_session.Host(name, port, name, MAX_WATCHERS, VIEW_VERSION, true) )
+    // The session counts the game among its players
+    if ( !_session.Host(name, port, name, MAX_WATCHERS + 1, VIEW_VERSION, true) )
     {
         ypa_log_out("Watching: can't open port %d\n", (int)port);
         return false;
