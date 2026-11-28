@@ -1620,6 +1620,12 @@ void NC_STACK_ypaworld::SetVehicleAssets(NC_STACK_ypabact *unit, World::TVhclPro
         unit->_vp_fx_models[i] = _vhclModels.at( vhcl.scale_fx_pXX[ i ] );
 
     SetVehicleSounds(unit->_soundcarrier, vhcl);
+
+    // Its engine's pitch and volume, and how far the pitch goes up as it
+    // goes faster
+    unit->_pitch = unit->_soundcarrier.Sounds[0].Pitch;
+    unit->_volume = unit->_soundcarrier.Sounds[0].Volume;
+    unit->_pitch_max = vhcl.max_pitch;
 }
 
 // A vehicle's sounds, from its prototype: for a unit, and for one drawn
@@ -1780,7 +1786,6 @@ NC_STACK_ypabact * NC_STACK_ypaworld::CreateVehicle(TUnitSpawn *vhcl_id)
         bacto->_radar = vhcl.radar;
         bacto->_gun_radius = vhcl.gun_radius;
         bacto->_gun_power = vhcl.gun_power;
-        bacto->_pitch_max = vhcl.max_pitch;
         bacto->_vehicleID = vhcl_id->vehicle_id;
         bacto->_weapon = vhcl.weapon;
 
@@ -1810,9 +1815,6 @@ NC_STACK_ypabact * NC_STACK_ypaworld::CreateVehicle(TUnitSpawn *vhcl_id)
 
         if ( vhcl.scale_fx_pXX[ 0 ] )
             bacto->_status_flg |= BACT_STFLAG_SEFFECT;
-
-        bacto->_pitch = bacto->_soundcarrier.Sounds[0].Pitch;
-        bacto->_volume = bacto->_soundcarrier.Sounds[0].Volume;
 
         bacto->SetParameters(vhcl.initParams);
 
