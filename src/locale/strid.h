@@ -167,6 +167,9 @@ enum FEEDBACK
     FEEDBACK_GAMESAVED  = 59,
     FEEDBACK_REWOUND    = 63,
     FEEDBACK_NOREWIND   = 64,
+    FEEDBACK_ONLYHOSTPAUSES  = 65, // A network game's
+    FEEDBACK_ONLYHOSTREWINDS = 66,
+    FEEDBACK_HOSTRESTARTED   = 67,
     
     FEEDBACK_MAX
 };
@@ -250,10 +253,25 @@ enum NETDLG
     NETDLG_TXT9     = 32,
     NETDLG_TXT11    = 34,
     NETDLG_TXT12    = 35,
-    NETDLG_TXT14    = 37,
-    NETDLG_TXT15    = 38,
-    NETDLG_TXT17    = 40,
-    NETDLG_TXT18    = 41,
+
+    // The port's network game: its lobby, joining, the viewer playing it
+    NETDLG_LOBBYCHOOSE    = 43, // How to choose a faction, or to watch
+    NETDLG_LOBBYHOSTS     = 44, // Who starts it: the host, when everyone is ready
+    NETDLG_LOBBYWAITS     = 45, // Who starts it: the host
+    NETDLG_MOREPLAYERS    = 46, // The lobby's rows: %d players not shown
+    NETDLG_ISHOST         = 47, // %s the player's name
+    NETDLG_ISWATCHING     = 48, // %s the player's name
+    NETDLG_WATCH          = 49,
+    NETDLG_FACTION        = 50, // A faction with no name: %d its number
+    NETDLG_CANTJOIN       = 51, // %s the address
+    NETDLG_ADDRESS        = 52,
+    NETDLG_ENTERADDRESS   = 53,
+    NETDLG_SERVERENDED    = 54,
+    NETDLG_GAMEENDED      = 55,
+    NETDLG_PLAYFACTION    = 56, // %s the faction
+    NETDLG_LIVE           = 57,
+    NETDLG_ENDED          = 58,
+    NETDLG_HOSTPAUSED     = 59,
 
     NETDLG_MAX
 };
@@ -413,6 +431,7 @@ enum TIP
     TIP_MENU_SAVEREPLAY     = 56,
     TIP_MENU_REPLAYVIEW     = 57,
     TIP_MENU_REPLAYDELETE   = 58,
+    TIP_MENU_NETFACTION     = 59, // The lobby's last choice: another faction, or watching
     
     TIP_MENU_WINDOWED       = 85,
     

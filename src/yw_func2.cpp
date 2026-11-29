@@ -1445,8 +1445,10 @@ void UserData::ShowToolTip(int id)
             p_YW->SetShowingTooltip(Locale::TIP_MENU_NETBACKPROV);
             break;
         case NETSCREEN_CHOOSE_MAP:
-        case NETSCREEN_INSESSION:
             p_YW->SetShowingTooltip(Locale::TIP_MENU_NETBACKSESS);
+            break;
+        case NETSCREEN_INSESSION:
+            p_YW->SetShowingTooltip(Locale::TIP_MENU_NETFACTION);
             break;
         default:
             break;
@@ -4015,8 +4017,8 @@ void UserData::GameShellUiHandleInput()
         break;
 
     case NETSCREEN_ENTER_IP:
-        network_button->SetText(UIWidgets::NETWORK_MENU_WIDGET_IDS::TXT_MENU_TITLE, "Server address");
-        network_button->SetText(UIWidgets::NETWORK_MENU_WIDGET_IDS::TXT_MENU_DESCR_LINE1, "Please enter server IP");
+        network_button->SetText(UIWidgets::NETWORK_MENU_WIDGET_IDS::TXT_MENU_TITLE, Locale::Text::Netdlg(Locale::NETDLG_ADDRESS));
+        network_button->SetText(UIWidgets::NETWORK_MENU_WIDGET_IDS::TXT_MENU_DESCR_LINE1, Locale::Text::Netdlg(Locale::NETDLG_ENTERADDRESS));
         network_button->SetText(UIWidgets::NETWORK_MENU_WIDGET_IDS::TXT_MENU_DESCR_LINE2, " ");
         break;
 
@@ -4094,9 +4096,9 @@ void UserData::GameShellUiHandleInput()
         {
             network_button->SetText(UIWidgets::NETWORK_MENU_WIDGET_IDS::TXT_MENU_TITLE, Locale::Text::Netdlg(Locale::NETDLG_STARTOR));
 
-            network_button->SetText(UIWidgets::NETWORK_MENU_WIDGET_IDS::TXT_MENU_DESCR_LINE1, "Choose the faction you want to play by clicking its icon, or watch.");
+            network_button->SetText(UIWidgets::NETWORK_MENU_WIDGET_IDS::TXT_MENU_DESCR_LINE1, Locale::Text::Netdlg(Locale::NETDLG_LOBBYCHOOSE));
 
-            network_button->SetText(UIWidgets::NETWORK_MENU_WIDGET_IDS::TXT_MENU_DESCR_LINE2, "Several players can play the same faction. Start once everyone is ready.");
+            network_button->SetText(UIWidgets::NETWORK_MENU_WIDGET_IDS::TXT_MENU_DESCR_LINE2, Locale::Text::Netdlg(Locale::NETDLG_LOBBYHOSTS));
 
             network_button->SetText(1201, Locale::Text::Netdlg(Locale::NETDLG_START));
 
@@ -4111,9 +4113,9 @@ void UserData::GameShellUiHandleInput()
         {
             network_button->SetText(UIWidgets::NETWORK_MENU_WIDGET_IDS::TXT_MENU_TITLE, Locale::Text::Netdlg(Locale::NETDLG_WAITOR));
 
-            network_button->SetText(UIWidgets::NETWORK_MENU_WIDGET_IDS::TXT_MENU_DESCR_LINE1, "Choose the faction you want to play by clicking its icon, or watch.");
+            network_button->SetText(UIWidgets::NETWORK_MENU_WIDGET_IDS::TXT_MENU_DESCR_LINE1, Locale::Text::Netdlg(Locale::NETDLG_LOBBYCHOOSE));
 
-            network_button->SetText(UIWidgets::NETWORK_MENU_WIDGET_IDS::TXT_MENU_DESCR_LINE2, "Several players can play the same faction. The host starts the game.");
+            network_button->SetText(UIWidgets::NETWORK_MENU_WIDGET_IDS::TXT_MENU_DESCR_LINE2, Locale::Text::Netdlg(Locale::NETDLG_LOBBYWAITS));
 
             if ( lobby )
             {
@@ -4147,7 +4149,7 @@ void UserData::GameShellUiHandleInput()
 
             if ( i == 3 && count > 4 )
             {
-                name = fmt::sprintf("AND %d MORE", (int)(count - 3));
+                name = fmt::sprintf(Locale::Text::Netdlg(Locale::NETDLG_MOREPLAYERS), (int)(count - 3));
             }
             else if ( i < count )
             {
@@ -4156,7 +4158,7 @@ void UserData::GameShellUiHandleInput()
                 name = m.Name;
 
                 if ( m.Leader )
-                    name += " (HOST)";
+                    name = fmt::sprintf(Locale::Text::Netdlg(Locale::NETDLG_ISHOST), name);
 
                 switch ( m.Faction )
                 {
@@ -4173,7 +4175,7 @@ void UserData::GameShellUiHandleInput()
                     statusIcons[0] = 'V';
                     break;
                 case 0:
-                    name += " - WATCHING";
+                    name = fmt::sprintf(Locale::Text::Netdlg(Locale::NETDLG_ISWATCHING), name);
                     break;
                 default:
                     name += " - " + LobbyFactionName(m.Faction);

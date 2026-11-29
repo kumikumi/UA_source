@@ -130,7 +130,10 @@ std::array<std::string, FEEDBACK_MAX> DefaultStrings::Feedbacks = Common::ArrayI
     {FEEDBACK_GATEFULL   , "WARNING: BEAM GATE FULL!"},
     {FEEDBACK_GAMESAVED  , "GAME SAVED OK."},
     {FEEDBACK_REWOUND    , "GAME REWOUND."},
-    {FEEDBACK_NOREWIND   , "CAN'T REWIND ANY FURTHER."}
+    {FEEDBACK_NOREWIND   , "CAN'T REWIND ANY FURTHER."},
+    {FEEDBACK_ONLYHOSTPAUSES , "ONLY THE HOST CAN STOP THE GAME"},
+    {FEEDBACK_ONLYHOSTREWINDS, "ONLY THE HOST CAN TAKE THE GAME BACK"},
+    {FEEDBACK_HOSTRESTARTED  , "THE HOST STARTED THE LEVEL AGAIN."}
 });
 
 
@@ -210,10 +213,23 @@ std::array<std::string, NETDLG_MAX> DefaultStrings::NetDlgs = Common::ArrayInit<
     {NETDLG_TXT9, "9"},
     {NETDLG_TXT11, "11"},
     {NETDLG_TXT12, "12"},
-    {NETDLG_TXT14, "14"},
-    {NETDLG_TXT15, "15"},
-    {NETDLG_TXT17, "17"},
-    {NETDLG_TXT18, "18"}
+    {NETDLG_LOBBYCHOOSE, "Choose the faction you want to play by clicking its icon, or watch."},
+    {NETDLG_LOBBYHOSTS, "Several players can play the same faction. Start once everyone is ready."},
+    {NETDLG_LOBBYWAITS, "Several players can play the same faction. The host starts the game."},
+    {NETDLG_MOREPLAYERS, "AND %d MORE"},
+    {NETDLG_ISHOST, "%s (HOST)"},
+    {NETDLG_ISWATCHING, "%s - WATCHING"},
+    {NETDLG_WATCH, "WATCH"},
+    {NETDLG_FACTION, "FACTION %d"},
+    {NETDLG_CANTJOIN, "CAN'T JOIN THE GAME AT %s"},
+    {NETDLG_ADDRESS, "Server address"},
+    {NETDLG_ENTERADDRESS, "Please enter server IP"},
+    {NETDLG_SERVERENDED, "THE SERVER ENDED"},
+    {NETDLG_GAMEENDED, "THE GAME ENDED, OR THE HOST LEFT"},
+    {NETDLG_PLAYFACTION, "PLAY %s"},
+    {NETDLG_LIVE, "LIVE"},
+    {NETDLG_ENDED, "ENDED"},
+    {NETDLG_HOSTPAUSED, "--- Game Paused by the Host ---"}
 });
 
 
@@ -382,6 +398,7 @@ std::array<std::string, TIP_MAX> DefaultStrings::Tooltips = Common::ArrayInit<st
     {TIP_MENU_SAVEREPLAY, "Keep the Level's Replay, to Watch It Later"},
     {TIP_MENU_REPLAYVIEW, "Watch the Selected Replay"},
     {TIP_MENU_REPLAYDELETE, "Delete the Selected Replay"},
+    {TIP_MENU_NETFACTION, "CHOOSE ANOTHER FACTION TO PLAY, OR WATCH"},
     {TIP_MENU_SENDMSG, "SEND THIS MESSAGE"},
     {TIP_MENU_ALTJOY, "USE ALTERNATE JOYSTICK MODEL"},
     {TIP_MOUSECAPTURED, "880 == MOUSE CONTROL MODE ACTIVE (PRESS RMB TO DEACTIVATE)"},

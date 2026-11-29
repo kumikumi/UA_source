@@ -7039,7 +7039,7 @@ void ExitMenuLayoutItems(NC_STACK_ypaworld *yw, int pressedFlags, int disabledFl
     ExitMenuLayoutButton(yw, &exit_menu.itemBlock, disabledFlags & 0x100, pressedFlags & 0x100, Locale::Text::Common(Locale::CMN_EXITMISN));
     // Playing a game played elsewhere, Save goes back to watching it
     ExitMenuLayoutButton(yw, &exit_menu.itemBlock, disabledFlags & 0x200, pressedFlags & 0x200,
-                         yw->PlayingLive() ? std::string("WATCH") : Locale::Text::Common(Locale::CMN_SAVE));
+                         yw->PlayingLive() ? Locale::Text::Netdlg(Locale::NETDLG_WATCH) : Locale::Text::Common(Locale::CMN_SAVE));
     ExitMenuLayoutButton(yw, &exit_menu.itemBlock, disabledFlags & 0x400, pressedFlags & 0x400, Locale::Text::Common(Locale::CMN_LOAD));
     ExitMenuLayoutButton(yw, &exit_menu.itemBlock, disabledFlags & 0x800, pressedFlags & 0x800, Locale::Text::Common(Locale::CMN_RESTART));
     ExitMenuLayoutButton(yw, &exit_menu.itemBlock, disabledFlags & 0x1000, pressedFlags & 0x1000, Locale::Text::Common(Locale::CMN_CONTINUE));

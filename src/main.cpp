@@ -1987,7 +1987,7 @@ static bool RestartServedLevel()
     servedStep = UINT32_MAX; // The new level's steps start over
     MatchClientsPlayers();
     ServeClients();
-    hostNotice = "THE HOST STARTED THE LEVEL AGAIN.";
+    hostNotice = Locale::Text::Feedback(Locale::FEEDBACK_HOSTRESTARTED);
     return true;
 }
 

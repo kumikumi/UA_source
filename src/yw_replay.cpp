@@ -125,7 +125,7 @@ static ReplayBar LayOutReplayBar(NC_STACK_ypaworld *yw)
 
             ReplayBar::Button b;
             b.Join = owner;
-            b.Title = "PLAY " + UserData::LobbyFactionName(owner);
+            b.Title = fmt::sprintf(Locale::Text::Netdlg(Locale::NETDLG_PLAYFACTION), UserData::LobbyFactionName(owner));
             std::transform(b.Title.begin(), b.Title.end(), b.Title.begin(), [](unsigned char c) { return std::toupper(c); });
             b.W = std::max(font->GetWidth(b.Title), GFX::Engine.GetTextWidth(b.Title)) + 2 * bar.Pad;
             b.X = left;
@@ -993,7 +993,8 @@ void NC_STACK_ypaworld::DrawReplayControls()
 
     // Live: how long it's been watched, and whether it still goes on
     if ( replay.Live() )
-        left = fmt::sprintf("%s   %s", ReplayTime(replay.Duration()), _replayLiveEnded ? "ENDED" : (replay.Paused() ? "PAUSED" : "LIVE"));
+        left = fmt::sprintf("%s   %s", ReplayTime(replay.Duration()), _replayLiveEnded ? Locale::Text::Netdlg(Locale::NETDLG_ENDED) :
+                       (replay.Paused() ? Locale::Text::Title(Locale::TITLE_REPLAYPAUSED) : Locale::Text::Netdlg(Locale::NETDLG_LIVE)));
 
     const SDL_Color &txt = _iniColors[World::COLOR_TEXT_HUD];
 
@@ -1392,7 +1393,7 @@ void NC_STACK_ypaworld::ReplayFrame(TUpdateArgs *arg)
         // under the windows, as the game's menu others can open meanwhile
         if ( LivePaused() )
             DrawPausedText(this, _replayClock, _replay->Hosts() ? Locale::Text::Common(Locale::CMN_PAUSED)
-                                                                : std::string("--- Game Paused by the Host ---"));
+                                                                : Locale::Text::Netdlg(Locale::NETDLG_HOSTPAUSED));
 
         // The interface animates in the viewer's own time, paused or not
         int32_t gameTime = _timeStamp;
@@ -1715,7 +1716,7 @@ void NC_STACK_ypaworld::LivePauseKey()
     if ( _replay->Hosts() )
         _replay->AskPause(true);
     else
-        LogMessage(0, 10, 0, "ONLY THE HOST CAN STOP THE GAME");
+        LogMessage(0, 10, 0, Locale::Text::Feedback(Locale::FEEDBACK_ONLYHOSTPAUSES));
 }
 
 // The rewind key in a network game, pressed anew: its host takes the game
@@ -1736,7 +1737,7 @@ void NC_STACK_ypaworld::LiveRewindKey(TInputState *inpt)
     if ( _replay->Hosts() )
         _replay->AskRewind();
     else
-        LogMessage(0, 10, 0, "ONLY THE HOST CAN TAKE THE GAME BACK");
+        LogMessage(0, 10, 0, Locale::Text::Feedback(Locale::FEEDBACK_ONLYHOSTREWINDS));
 }
 
 // Playing a network game its host has stopped: everyone has the game's

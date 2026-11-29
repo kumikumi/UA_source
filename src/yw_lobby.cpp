@@ -42,7 +42,7 @@ std::string UserData::LobbyFactionName(uint8_t owner)
     case World::OWNER_GHOR:
         return Locale::Text::Advanced(Locale::ADV_GHOR);
     default:
-        return fmt::sprintf("FACTION %d", (int)owner);
+        return fmt::sprintf(Locale::Text::Netdlg(Locale::NETDLG_FACTION), (int)owner);
     }
 }
 
@@ -143,7 +143,7 @@ void UserData::ConnectToServer(std::string address)
         delete netClient;
         netClient = NULL;
 
-        ShowConfirmDialog(4, fmt::sprintf("CAN'T JOIN THE GAME AT %s", address), "", 1);
+        ShowConfirmDialog(4, fmt::sprintf(Locale::Text::Netdlg(Locale::NETDLG_CANTJOIN), address), "", 1);
         return;
     }
 
@@ -248,7 +248,7 @@ void UserData::UpdateNetwork()
         LeaveNetwork();
         p_YW->GuiWinOpen( &network_listvw );
 
-        ShowConfirmDialog(4, hosted ? std::string("THE SERVER ENDED") : std::string("THE GAME ENDED, OR THE HOST LEFT"), "", 1);
+        ShowConfirmDialog(4, Locale::Text::Netdlg(hosted ? Locale::NETDLG_SERVERENDED : Locale::NETDLG_GAMEENDED), "", 1);
         return;
     }
 
@@ -331,14 +331,14 @@ void UserData::LobbyCycleOtherChoice()
 std::string UserData::LobbyOtherChoiceText() const
 {
     if ( !netClient || !netClient->HasLobby() )
-        return "WATCH";
+        return Locale::Text::Netdlg(Locale::NETDLG_WATCH);
 
     const Net::Lobby::Member *me = netClient->GetLobby().Find(netClient->MyId());
 
     if ( me && me->Faction && !HasIcon(me->Faction) )
         return LobbyFactionName(me->Faction);
 
-    return "WATCH";
+    return Locale::Text::Netdlg(Locale::NETDLG_WATCH);
 }
 
 void UserData::LobbySetReady(bool ready)
