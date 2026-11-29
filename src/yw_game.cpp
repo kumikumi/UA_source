@@ -142,8 +142,6 @@ int NC_STACK_ypaworld::LevelCommonLoader(TLevelDescription *mapp, int levelID, c
 
     *mapp = TLevelDescription();
 
-    _gameplayStats.fill( World::TPlayerStatus() );
-
     _timeStamp = 0;
     _msgTimestampHSReturn = 0;
     _msgTimestampEnemySector = 0;
@@ -1066,11 +1064,6 @@ void NC_STACK_ypaworld::CellSetOwner(cellArea *cell, uint8_t owner)
 {
     if ( cell->owner != owner )
     {
-        ScoreEvent( World::History::Event::Conquest(cell->CellId.x, cell->CellId.y, owner) );
-
-        if ( cell->PurposeType == cellArea::PT_POWERSTATION )
-            ScoreEvent( World::History::Event::PowerStation(cell->CellId.x, cell->CellId.y, owner) );
-
         _countSectorsPerOwner[cell->owner]--;
         _countSectorsPerOwner[owner]++;
 
@@ -4388,18 +4381,4 @@ void NC_STACK_ypaworld::DrawPerfOverlay(TInputState *inpt)
     FontUA::set_end(&txt);
 
     GFX::Engine.ProcessDrawSeq(txt);
-}
-
-
-
-void NC_STACK_ypaworld::ScoreKill(NC_STACK_ypabact *bact)
-{
-    if ( bact->_killer )
-    {
-        ScoreEvent( World::History::Event::Kill(bact->_owner, bact->_killer->_owner,
-                                                bact->_killer->getBACT_viewer() || (bact->_killer->_status_flg & BACT_STFLAG_ISVIEW),
-                                                bact->getBACT_viewer() || (bact->_status_flg & BACT_STFLAG_ISVIEW),
-                                                bact->_bact_type == BACT_TYPES_ROBO,
-                                                bact->_position.x * 256.0 / bact->_wrldSize.x, bact->_position.z * 256.0 / bact->_wrldSize.y) );
-    }
 }

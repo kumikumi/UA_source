@@ -940,14 +940,12 @@ bool NC_STACK_ypaworld::TakesTechUpgrades(uint8_t owner) const
 }
 
 // A tech upgrade taken by a faction that takes them
-void NC_STACK_ypaworld::ActivateTechUpgrade(cellArea *cell, int x, int y)
+void NC_STACK_ypaworld::ActivateTechUpgrade(cellArea *cell)
 {
     if ( IsNetworkLevel() )
         ActivateNetworkGem(cell, cell->PurposeIndex);
     else
         yw_ActivateWunderstein(cell, cell->PurposeIndex);
-
-    ScoreEvent( World::History::Event::TechUpgrade(x, y, cell->owner, _techUpgrades[ _upgradeId ].Type, _upgradeVehicleId, _upgradeWeaponId, _upgradeBuildId) );
 }
 
 void NC_STACK_ypaworld::yw_ActivateWunderstein(cellArea *cell, int gemid)
@@ -1169,7 +1167,7 @@ void NC_STACK_ypaworld::DamageSectorBuilding(TSectorDamage *arg)
             if ( cell.PurposeType == cellArea::PT_TECHUPGRADE )
             {
                 if ( TakesTechUpgrades(cell.owner) )
-                    ActivateTechUpgrade(&cell, sec.x, sec.y);
+                    ActivateTechUpgrade(&cell);
             }
             else if ( cell.PurposeType == cellArea::PT_TECHDEACTIVE && IsNetworkLevel() )
             {
@@ -6614,7 +6612,7 @@ void NC_STACK_ypaworld::HandleRoboDestroyed(TRoboDestroyed *arg)
             cellArea &cell = _cells(j, i);
 
             if ( cell.PurposeType == cellArea::PT_TECHUPGRADE && cell.owner == arg->killerOwner )
-                ActivateTechUpgrade(&cell, j, i);
+                ActivateTechUpgrade(&cell);
         }
     }
 }
@@ -6725,13 +6723,6 @@ size_t NC_STACK_ypaworld::AdvancedCreateLevel(TLevelLoadRequest *arg)
 // What a network game's score table, which the players see as they play,
 // counts of an event. Single-player levels have their events and scores
 // found in their recordings at the end (World::History::Replay).
-void NC_STACK_ypaworld::ScoreEvent(const World::History::Event &event)
-{
-    if ( _GameShell && _GameShell->isHost )
-        World::History::AddScore(event, _gameplayStats);
-}
-
-
 void NC_STACK_ypaworld::OpenHelpURL(const void *arg)
 {
     dprintf("MAKE ME %s\n","OpenHelpURL");

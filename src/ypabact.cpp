@@ -3019,12 +3019,6 @@ void NC_STACK_ypabact::Die()
                 setBACT_inputting(false, NULL);
         }
     }
-
-    if ( _owner )
-    {
-        if ( !(_status_flg & BACT_STFLAG_CLEAN) )
-            _world->ScoreKill(this);
-    }
 }
 
 void NC_STACK_ypabact::SetState(setState_msg *arg)
@@ -6886,10 +6880,6 @@ void NC_STACK_ypabact::CorrectPositionInLevelBox(void *)
 
 void NC_STACK_ypabact::Release()
 {
-    if ( _owner )
-    {
-    }
-
     _world->MoveToDeadCache(this);
 }
 

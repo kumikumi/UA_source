@@ -2125,7 +2125,6 @@ public:
     virtual void FFeedback_Play(NC_STACK_ypabact *unit, TFFeedbackEffect *arg);
 
     virtual size_t AdvancedCreateLevel(TLevelLoadRequest *arg);
-    void ScoreEvent(const World::History::Event &event);
     virtual void OpenHelpURL(const void *arg);
 
     NC_STACK_ypaworld();
@@ -2301,7 +2300,7 @@ public:
     void yw_ActivateWunderstein(cellArea *cell, int gemid);
     void ActivateNetworkGem(cellArea *cell, int gemId);
     void RevokeNetworkGem(cellArea *cell, int gemId);
-    void ActivateTechUpgrade(cellArea *cell, int x, int y);
+    void ActivateTechUpgrade(cellArea *cell);
     bool TakesTechUpgrades(uint8_t owner) const;
     bool IsNetworkLevel() const;
     void yw_InitTechUpgradeBuildings();
@@ -2354,7 +2353,6 @@ public:
     
     //PRT - Position Robo Target
     
-    void DetachFromRoboGunSlot(NC_STACK_ypabact *bct);
     void BriefingSetObject(const TBriefObject &obj, bool doAdd);
     
     
@@ -2391,7 +2389,6 @@ public:
     
     
     
-    void ScoreKill(NC_STACK_ypabact *bact);
     
     
     int IsCheatKeyHit(TInputState *struc, int kkode);
@@ -3077,11 +3074,10 @@ public:
         PFID_GUITIME    = 3,
         PFID_UPDATETIME = 4,
         PFID_RENDERTIME = 5,
-        PFID_NETTIME    = 6,
-        PFID_POLYGONS   = 7,
-        PFID_NEWGUITIME = 8,
+        PFID_POLYGONS   = 6,
+        PFID_NEWGUITIME = 7,
         
-        PFID_MAX        = 9
+        PFID_MAX        = 8
     };
     
     int32_t _profileFramesCount = 0;   
@@ -3091,7 +3087,6 @@ public:
     std::array<uint32_t, PFID_MAX> _profileTotal = Common::ArrayInit<uint32_t, PFID_MAX>(0);
     
     std::array<World::TPlayerStatus, World::CVFractionsCount> _playersStats;
-    std::array<World::TPlayerStatus, World::CVFractionsCount> _gameplayStats;
     
     int32_t _maxRoboEnergy = 0;
     int32_t _maxReloadConst = 0;

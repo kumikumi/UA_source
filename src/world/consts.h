@@ -11,7 +11,6 @@ constexpr float CVSectorHalfLength = CVSectorLength / 2.0;
 constexpr size_t CVLocaleStringsNumber = 2700;
 constexpr size_t CVFractionsCount = 8;
 constexpr size_t CVMaxMap = 256;
-constexpr size_t CVMaxNetPlayers = 4;
 
 /* How long will construct buildings */
 constexpr size_t CVBuildConstructTime = 3000;

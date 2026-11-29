@@ -1655,7 +1655,7 @@ static bool CheckDirectStart()
         return false;
     }
 
-    if ( regions[directStart.Level].Status == TMapRegionInfo::STATUS_NETWORK && !netStart.Server() )
+    if ( regions[directStart.Level].Status == TMapRegionInfo::STATUS_NETWORK )
     {
         System::CmdLine::PrintError(fmt::sprintf("level %d is for network games", directStart.Level));
         return false;
