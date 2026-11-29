@@ -931,7 +931,15 @@ bool NC_STACK_ypaworld::IsNetworkLevel() const
     return id > 0 && id < (int)regions.size() && regions[id].Status == TMapRegionInfo::STATUS_NETWORK;
 }
 
-// A tech upgrade taken by a faction someone plays: AI factions take none
+// Whether a faction takes the tech upgrades of the sectors it has: one
+// someone plays, as AI factions take none. On a campaign level, only the
+// faction it's made for: its upgrades change that faction's prototypes.
+bool NC_STACK_ypaworld::TakesTechUpgrades(uint8_t owner) const
+{
+    return FactionHasPlayers(owner) && (IsNetworkLevel() || owner == _levelPlayerOwner);
+}
+
+// A tech upgrade taken by a faction that takes them
 void NC_STACK_ypaworld::ActivateTechUpgrade(cellArea *cell, int x, int y)
 {
     if ( IsNetworkLevel() )
@@ -1160,7 +1168,7 @@ void NC_STACK_ypaworld::DamageSectorBuilding(TSectorDamage *arg)
 
             if ( cell.PurposeType == cellArea::PT_TECHUPGRADE )
             {
-                if ( FactionHasPlayers(cell.owner) )
+                if ( TakesTechUpgrades(cell.owner) )
                     ActivateTechUpgrade(&cell, sec.x, sec.y);
             }
             else if ( cell.PurposeType == cellArea::PT_TECHDEACTIVE && IsNetworkLevel() )
@@ -5667,9 +5675,7 @@ size_t NC_STACK_ypaworld::CreateLevel(TLevelLoadRequest *arg)
             {
                 if ( LoadHightMap(mapp.HgtStr) )
                 {
-                    // Played as faction 1, the campaign's, unless the
-                    // level says or has host stations
-                    int playerOwner = mapp.PlayerOwner ? mapp.PlayerOwner : 1;
+                    int playerOwner = _levelPlayerOwner;
 
                     if ( yw_createRobos(mapp.Robos, playerOwner) )
                     {
@@ -6598,7 +6604,7 @@ void NC_STACK_ypaworld::HandleRoboDestroyed(TRoboDestroyed *arg)
     }
 
     // The tech upgrades of the sectors taken
-    if ( !FactionHasPlayers(arg->killerOwner) )
+    if ( !TakesTechUpgrades(arg->killerOwner) )
         return;
 
     for (int i = 0; i < _mapSize.y; i++)

@@ -241,7 +241,9 @@ int NC_STACK_ypaworld::LevelCommonLoader(TLevelDescription *mapp, int levelID, c
     Common::Env.SetPrefix("rsrc", "data:");
 
     if ( ParseLevelDescription(mapp, levelID, _levelDescription) && mapp->IsOk() )
-    {       
+    {
+        _levelPlayerOwner = mapp->PlayerOwner ? mapp->PlayerOwner : 1;
+
         _tutorialHints.Start(mapp->EventLoopID);
 
         _energyAccumMap.Clear();

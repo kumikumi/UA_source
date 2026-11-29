@@ -2302,6 +2302,7 @@ public:
     void ActivateNetworkGem(cellArea *cell, int gemId);
     void RevokeNetworkGem(cellArea *cell, int gemId);
     void ActivateTechUpgrade(cellArea *cell, int x, int y);
+    bool TakesTechUpgrades(uint8_t owner) const;
     bool IsNetworkLevel() const;
     void yw_InitTechUpgradeBuildings();
     
@@ -3132,7 +3133,11 @@ public:
     bool _easyCheatKeys = false;
 
     int8_t _playerOwner = 0;
-        
+
+    // The faction the level is made to be played as: faction 1, the
+    // campaign's, unless the level says or has host stations
+    uint8_t _levelPlayerOwner = 1;
+
     std::string _initScriptFilePath;
 
     /* Allow to build multiple buildings at the same time 
