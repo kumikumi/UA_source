@@ -122,6 +122,12 @@ bool UserData::StartNetworkGame(int hostLevel, uint16_t port, const std::string 
         ConnectToServer(address);
     }
 
+    // The faction and the start at once were for this game only: when it
+    // can't be had, what the menus try next is chosen there. The port stays,
+    // as the menus have no say in it.
+    netFaction = -1;
+    netStartAtOnce = false;
+
     return netSelMode == NETSCREEN_INSESSION;
 }
 
