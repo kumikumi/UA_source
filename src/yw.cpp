@@ -6719,10 +6719,6 @@ size_t NC_STACK_ypaworld::AdvancedCreateLevel(TLevelLoadRequest *arg)
     return loaded;
 }
 
-
-// What a network game's score table, which the players see as they play,
-// counts of an event. Single-player levels have their events and scores
-// found in their recordings at the end (World::History::Replay).
 void NC_STACK_ypaworld::OpenHelpURL(const void *arg)
 {
     dprintf("MAKE ME %s\n","OpenHelpURL");
