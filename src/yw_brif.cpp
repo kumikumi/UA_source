@@ -41,7 +41,7 @@ void BriefStartMapScaling(NC_STACK_ypaworld *yw, TInputState *inpt, TBriefengScr
         aspectY = 1.0;
         aspectX = (float)yw->_mapSize.x / (float)yw->_mapSize.y;
     }
-    else if (yw->_mapSize.x > yw->_mapSize.y)
+    else
     {
         aspectX = 1.0;
         aspectY = (float)yw->_mapSize.y / (float)yw->_mapSize.x;

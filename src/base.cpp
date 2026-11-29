@@ -159,8 +159,6 @@ int NC_STACK_base::ReadIFFTagADES(IFFile *mfile)
 
 int NC_STACK_base::ReadIFFTagKIDS(IFFile *mfile)
 {
-    int kidid = 0;
-
     while ( 1 )
     {
         int iffRes = mfile->parse();
@@ -178,7 +176,6 @@ int NC_STACK_base::ReadIFFTagKIDS(IFFile *mfile)
             {
                 return 0;
             }
-            kidid++;
 
             AddKid(objt);
         }

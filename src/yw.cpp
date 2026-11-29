@@ -7898,7 +7898,7 @@ cellArea *NC_STACK_ypaworld::GetSector(size_t id)
     if (_cells.empty())
         return NULL;
     
-    if (id >= 0 && id < _cells.size())
+    if (id < _cells.size())
         return &_cells.At(id);
     return NULL;
 }

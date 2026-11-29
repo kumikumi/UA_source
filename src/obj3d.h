@@ -80,8 +80,6 @@ private:
     std::string fname;
     
     Mtl *_currentMtl = NULL;
-    
-    int32_t faceNum = 0;
 };
 
 #endif // OBJ3D_H_INCLUDED

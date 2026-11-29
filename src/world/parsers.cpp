@@ -3021,7 +3021,7 @@ int LevelEnableParser::Handle(ScriptParser::Parser &parser, const std::string &p
     if ( !StriCmp(p1, "vehicle") )
     {
         size_t id = parser.stol(p2, NULL, 0);
-        if ( id >= 0 && id < _o._vhclProtos.size() ) //_o.ypaworld.VhclProtos.size() )
+        if ( id < _o._vhclProtos.size() )
             _o._vhclProtos[id].disable_enable_bitmask |= (1 << _fraction);
         else
             return ScriptParser::RESULT_BAD_DATA;
@@ -3029,7 +3029,7 @@ int LevelEnableParser::Handle(ScriptParser::Parser &parser, const std::string &p
     else if ( !StriCmp(p1, "building") )
     {
         size_t id = parser.stol(p2, NULL, 0);
-        if ( id >= 0 && id < _o._buildProtos.size() )
+        if ( id < _o._buildProtos.size() )
             _o._buildProtos[id].EnableMask |= (1 << _fraction);
         else
             return ScriptParser::RESULT_BAD_DATA;

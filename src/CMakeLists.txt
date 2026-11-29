@@ -292,6 +292,11 @@ if(APPLE)
     target_compile_definitions(UA_source PRIVATE GL_SILENCE_DEPRECATION)
 endif()
 
+if(NOT MSVC)
+    # Unused parameters are left out: overrides and callbacks often don't need all theirs.
+    target_compile_options(UA_source PRIVATE -Wall -Wextra -Wno-unused-parameter)
+endif()
+
 if(CMAKE_BUILD_TYPE MATCHES [dD][eE][bB][uU][gG])
    target_compile_options(UA_source PUBLIC "-g" "-O0")
    

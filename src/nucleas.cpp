@@ -219,7 +219,7 @@ bool NC_STACK_nucleus::SaveObjectIntoIFF(IFFile *mfile)
     if ( mfile->pushChunk(0, TAG_CLID, clsname.length() + 1) )
         return 0;
 
-    if ( mfile->write(clsname.c_str(), clsname.length() + 1) < 0 )
+    if ( mfile->write(clsname.c_str(), clsname.length() + 1) != clsname.length() + 1 )
         return 0;
 
     mfile->popChunk();

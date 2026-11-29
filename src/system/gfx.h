@@ -678,7 +678,7 @@ public:
     int _fpsMaxSetting = 0; // gfx.maxfps
     
     // Display class
-    SDL_Color _penColor = {0}; // For the lines, set with SetPen
+    SDL_Color _penColor = {}; // For the lines, set with SetPen
     Common::Rect _clip;
     Common::Rect _inverseClip;
     std::array<TileMap *, 256> _tiles;

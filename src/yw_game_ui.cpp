@@ -657,7 +657,7 @@ void RoboMapDrawIconStrip(CmdStream *cur, float x, float y, char glyph, int widt
 
 void RoboMapDrawSpecialSectors(NC_STACK_ypaworld *yw, CmdStream *cur)
 {
-    int iconSize, tilesetId;
+    int iconSize = 0, tilesetId = 0;
 
     switch ( robo_map.zoomLevel )
     {
@@ -1622,7 +1622,7 @@ void RoboMapDrawMarkers(NC_STACK_ypaworld *yw, CmdStream *cur)
     if ( !scene.Interactive() && scene.Hovered(hovered) )
         RoboMapDrawHovered(yw, cur, hovered, roboHoverGlyph, markerTileset, markerWidth, markerHeight);
 
-    switch ( scene.Interactive() ? yw->_doAction : World::DOACTION_0 )
+    switch ( scene.Interactive() ? yw->_doAction : (uint32_t)World::DOACTION_0 )
     {
     case World::DOACTION_2:
         if ( !(robo_map.stateFlags & 0x200) )
@@ -5202,7 +5202,7 @@ void EnergyPanelDrawReloadGauge(NC_STACK_ypaworld *yw, CmdStream *cur, int x, in
         icon = 82;
     else if ( loadState == 0 )
         icon = 83;
-    else if ( loadState == 1 )
+    else
         icon = 81;
 
     int ownerGlyph = 0;
@@ -5270,7 +5270,7 @@ void EnergyPanelDrawMainGauge(NC_STACK_ypaworld *yw, CmdStream *cur, int x, int 
         {
             icon = 67;
         }
-        else if ( loadState == 1 )
+        else
         {
             icon = 65;
         }
@@ -5310,7 +5310,7 @@ void EnergyPanelDrawCreateGauge(NC_STACK_ypaworld *yw, CmdStream *cur, int x, in
             icon = 70;
         else if ( loadState == 0 )
             icon = 71;
-        else if ( loadState == 1 )
+        else
             icon = 69;
     }
     else
@@ -5354,7 +5354,7 @@ void EnergyPanelDrawBeamGauge(NC_STACK_ypaworld *yw, CmdStream *cur, int x, int 
             icon = 78;
         else if ( loadState == 0 )
             icon = 79;
-        else if ( loadState == 1 )
+        else
             icon = 77;
     }
     else
@@ -10337,7 +10337,7 @@ void DrawGameStatus(NC_STACK_ypaworld *yw)
 
                 FontUA::set_txtColor(&buf, yw->_iniColors[sitem.ActivateOwner].r, yw->_iniColors[sitem.ActivateOwner].g, yw->_iniColors[sitem.ActivateOwner].b);
 
-                FontUA::FormateClippedText(yw->_guiTiles[15], &buf, timeStr.c_str(), yw->_screenSize.x - textX, 32);
+                FontUA::FormateClippedText(yw->_guiTiles[15], &buf, timeStr.c_str(), columnWidth, 32);
 
                 FontUA::next_line(&buf);
             }

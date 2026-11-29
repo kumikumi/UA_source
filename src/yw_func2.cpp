@@ -3945,9 +3945,7 @@ void UserData::GameShellUiHandleInput()
         network_button->Enable(&enableState);
     }
 
-    // TODO(bug): "!= A || != B" is always true, so this is just !nInputMode.
-    // Probably meant &&.
-    if ( !nInputMode && (netSelMode != NETSCREEN_ENTER_NAME || netSelMode != NETSCREEN_ENTER_IP) )
+    if ( !nInputMode )
     {
         enableState.butID = UIWidgets::NETWORK_MENU_WIDGET_IDS::TXTBOX;
         network_button->Disable(&enableState);

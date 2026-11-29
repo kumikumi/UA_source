@@ -4940,7 +4940,7 @@ void NC_STACK_ypabact::VisitView(World::State::Visitor &v)
     // and frames work out the rest as the game does. Then its scale is 1,
     // as when it's drawn unscaled, and its plasma as it started.
     int32_t effectTime = 0;
-    uint8_t effect = v.GetMode() == World::State::Visitor::WRITE ? ClockEffect(v.Time(), effectTime) : CLOCK_EFFECT_NONE;
+    uint8_t effect = v.GetMode() == World::State::Visitor::WRITE ? ClockEffect(v.Time(), effectTime) : (uint8_t)CLOCK_EFFECT_NONE;
 
     v.Field("effect", effect, World::State::VIEW);
     v.Field("effectTime", effectTime, World::State::VIEW);

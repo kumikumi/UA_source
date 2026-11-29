@@ -315,7 +315,7 @@ void walsmpl::position(size_t newpos)
 {
     SDL_LockMutex(_mutex);
     {
-        if (newpos >= 0 && newpos < _len)
+        if (newpos < _len)
         {
             if ( _status == SMPL_STATUS_PLAYING )
                 alCheck(alSourceStop(_source));

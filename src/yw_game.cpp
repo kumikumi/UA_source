@@ -276,7 +276,6 @@ bool NC_STACK_ypaworld::LoadTypeMap(const std::string &mapName)
 
     SetMapSize(_lvlTypeMap.Size());
 
-    int32_t id = 0;
     for(int y = 0; y < _mapSize.y; y++)
     {
         for (int x = 0; x < _mapSize.x; x++)
@@ -299,8 +298,6 @@ bool NC_STACK_ypaworld::LoadTypeMap(const std::string &mapName)
                     for (int bldX = 0; bldX < 3; bldX++)
                         cell.buildings_health.At(bldX, bldY) = sectp->SubSectors.At(bldX, bldY)->StartHealth;
             }
-            
-            id++;
         }
     }
     return true;
