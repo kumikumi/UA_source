@@ -747,11 +747,15 @@ void Server::Welcome(int level, const std::string &levelDescription, const World
     std::string image;
     bool sent = false;
 
-    // Those who have the view get on with the next step
+    // Those who have the view get on with the next step; who they play as,
+    // when that changed, they're told at once
     for ( std::unique_ptr<Client> &client : _clients )
     {
-        if ( !client->HasView )
-            sent |= SendView(*client, level, levelDescription, recorder, image);
+        if ( client->HasView && !client->PlayerToSend )
+            continue;
+
+        SendView(*client, level, levelDescription, recorder, image);
+        sent = true;
     }
 
     if ( sent )

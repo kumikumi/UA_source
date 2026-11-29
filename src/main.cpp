@@ -175,12 +175,16 @@ static bool StartDirectLevel();
 // they got that step as its view anew, without its messages
 static std::string hostNotice;
 
-// The host asked to start the level again, after the step
+// The host asked to take the game back, before the step, or to start the
+// level again, after it
+static bool rewindAsked = false;
 static bool restartAsked = false;
 
-// Before a step: what the clients asked for since the last one. A client
-// who joins a faction becomes a new player of it, who goes when they join
-// another, only watch again or leave.
+// Before a step, and while the host has stopped the game: what the clients
+// asked for since the last time. A client who joins a faction becomes a new
+// player of it, who goes when they join another, only watch again or leave:
+// at once, stood still or not. What the host asks of the game waits for the
+// step.
 static void TakeClientsRequests()
 {
     if ( !hostNotice.empty() )
@@ -199,8 +203,6 @@ static void TakeClientsRequests()
 
     if ( !server.IsOpen() )
         return;
-
-    bool rewind = false;
 
     for ( const Net::Server::Request &request : server.TakeRequests() )
     {
@@ -263,7 +265,7 @@ static void TakeClientsRequests()
             break;
 
         case Net::Server::Request::REWIND:
-            rewind = true;
+            rewindAsked = true;
             break;
 
         case Net::Server::Request::RESTART:
@@ -272,10 +274,14 @@ static void TakeClientsRequests()
         }
     }
 
-    // The host took the game back: the level as it was then, played by
-    // those who play now, the controls they made since gone. Everyone gets
-    // the view anew with the next step.
-    if ( rewind && !restartAsked && ypaworld->RewindLevel() )
+}
+
+// Before a step, as the host asked: the level as it was a while back,
+// played by those who play now, the controls they made since gone. Everyone
+// gets the view anew with the step.
+static void TakeGameBackIfAsked()
+{
+    if ( rewindAsked && !restartAsked && ypaworld->RewindLevel() )
     {
         // The recorder's steps go on from lower: none of them is served yet
         servedStep = UINT32_MAX;
@@ -284,6 +290,12 @@ static void TakeClientsRequests()
         hostNotice = Locale::Text::Feedback(Locale::FEEDBACK_REWOUND);
     }
 
+    rewindAsked = false;
+}
+
+// Before a step: the controls each client who plays made for it
+static void TakeClientsControls()
+{
     for ( auto &it : remotePlayers )
     {
         if ( World::Player *player = ypaworld->FindPlayer(it.second.Player) )
@@ -1883,6 +1895,8 @@ static void HeadlessStep()
     world_update_arg.TimeStamp += World::CVStepTicks;
 
     TakeClientsRequests();
+    TakeGameBackIfAsked();
+    TakeClientsControls();
     ypaworld->SimulationStep(&world_update_arg);
     ServeStep();
 }
@@ -1959,6 +1973,10 @@ static void RunHeadless()
 
                 if ( now >= due && !server.Paused() )
                     break;
+
+                // Stood still, those who change faction do so at once
+                if ( server.Paused() )
+                    TakeClientsRequests();
 
                 ServeClients();
                 SDL_DelayNS(1000000);

@@ -182,7 +182,8 @@ public:
 
     // Between steps, while the recorder records the level: the level and
     // the view as its last step left it to those who came since, so that
-    // they see the game while it stands still as well
+    // they see the game while it stands still as well, and to those whose
+    // player changed, who they play as
     void Welcome(int level, const std::string &levelDescription, const World::Recorder &recorder);
 
     // After the step: to a client who plays, the unit they control
