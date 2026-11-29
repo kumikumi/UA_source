@@ -187,6 +187,20 @@ void UserData::AfterMapChoose()
             else if ( result != Net::JOIN_NO_ANSWER )
                 break;
         }
+
+        // What answered is this server only once it takes the key: not
+        // another one already on the port, beside which this one can't open
+        // it and ends
+        if ( joined )
+        {
+            netClient->SendKey(netServer->Key());
+
+            while ( joined && !netClient->Leads() )
+            {
+                SDL_Delay(5);
+                joined = netClient->Update() && netServer->Running() && SDL_GetTicks() < deadline;
+            }
+        }
     }
 
     if ( !joined )
@@ -197,7 +211,6 @@ void UserData::AfterMapChoose()
     }
 
     netPlayerName = netClient->MyName();
-    netClient->SendKey(netServer->Key());
 
     if ( netFaction >= 0 )
         netClient->JoinFaction(netFaction);

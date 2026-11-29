@@ -78,6 +78,12 @@ std::vector<Client::Chat> Client::TakeChat()
     return taken;
 }
 
+bool Client::Leads() const
+{
+    const Lobby::Member *me = _hasLobby ? _lobby.Find(MyId()) : NULL;
+    return me && me->Leader;
+}
+
 void Client::SendKey(const std::string &key)
 {
     SendToServer(std::string(1, (char)CLIENT_KEY) + key);

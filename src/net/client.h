@@ -51,6 +51,10 @@ public:
     uint32_t MyId() const { return _session.MyId(); }
     const std::string &MyName() const { return _session.MyName(); }
 
+    // The lobby as it came has the client as the one who starts the game:
+    // the server took their key
+    bool Leads() const;
+
     // The lobby's messages that came since the last time
     std::vector<Chat> TakeChat();
 
