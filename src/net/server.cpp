@@ -50,9 +50,8 @@ std::string Lobby::Write() const
 {
     std::string out(1, (char)SERVER_LOBBY);
     out += (char)((Started ? LOBBY_STARTED : 0) | (Paused ? LOBBY_PAUSED : 0));
-    out += (char)(Level & 0xFF);
-    out += (char)((Level >> 8) & 0xFF);
     out += (char)Factions;
+    PutText(out, LevelIdentifier);
     PutText(out, LevelName);
     out += (char)std::min(Members.size(), (size_t)255);
 
@@ -75,17 +74,17 @@ bool Lobby::Read(const uint8_t *data, size_t size)
 {
     const uint8_t *end = data + size;
 
-    if ( size < 6 || data[0] != SERVER_LOBBY )
+    if ( size < 3 || data[0] != SERVER_LOBBY )
         return false;
 
     Lobby lobby;
     lobby.Started = (data[1] & LOBBY_STARTED) != 0;
     lobby.Paused = (data[1] & LOBBY_PAUSED) != 0;
-    lobby.Level = data[2] | (data[3] << 8);
-    lobby.Factions = data[4];
-    data += 5;
+    lobby.Factions = data[2];
+    data += 3;
 
-    if ( !GetText(data, end, lobby.LevelName) || data >= end )
+    if ( !GetText(data, end, lobby.LevelIdentifier) || !World::IsLevelIdentifierOrNone(lobby.LevelIdentifier) ||
+         !GetText(data, end, lobby.LevelName) || data >= end )
         return false;
 
     size_t count = *data++;
@@ -133,7 +132,8 @@ Server::~Server()
     Close();
 }
 
-bool Server::Open(uint16_t port, int level, const std::string &levelName, uint8_t factions, const std::string &leaderKey)
+bool Server::Open(uint16_t port, const std::string &levelIdentifier, const std::string &levelName, uint8_t factions,
+                  const std::string &leaderKey)
 {
     // The session counts the server among its players
     if ( !_session.Host("server", port, levelName, MAX_CLIENTS + 1, VERSION, true) )
@@ -146,7 +146,7 @@ bool Server::Open(uint16_t port, int level, const std::string &levelName, uint8_
     _session.SetRelaying(false);
 
     _lobby = Lobby();
-    _lobby.Level = level;
+    _lobby.LevelIdentifier = levelIdentifier;
     _lobby.LevelName = levelName;
     _lobby.Factions = factions;
     _lobby.Started = leaderKey.empty();
@@ -157,7 +157,8 @@ bool Server::Open(uint16_t port, int level, const std::string &levelName, uint8_
 
     TellLan();
 
-    ypa_log_out("Server: open on port %d, level %d%s\n", (int)port, level, _lobby.Started ? "" : ", in the lobby");
+    ypa_log_out("Server: open on port %d, level %s%s\n", (int)port, levelIdentifier.c_str(),
+                _lobby.Started ? "" : ", in the lobby");
     return true;
 }
 
@@ -241,7 +242,6 @@ void Server::TellLan()
 {
     LanGame game;
     game.Version = VERSION;
-    game.Level = _lobby.Level;
     game.LevelName = _lobby.LevelName;
     game.Players = std::min(_lobby.Members.size(), (size_t)255);
     game.MaxPlayers = MAX_CLIENTS;
@@ -713,12 +713,11 @@ void Server::Send(Client &client, const std::string &msg)
 // they play as, and the view as the recorder has it, after its last step,
 // when they have none or it was taken anew. True when the view went; image
 // is its message, made once for all who get it.
-bool Server::SendView(Client &client, int level, bool network, const std::string &levelDescription,
-                      const World::Recorder &recorder, std::string &image)
+bool Server::SendView(Client &client, const World::Level &level, const World::Recorder &recorder, std::string &image)
 {
     if ( !client.HasLevel )
     {
-        Send(client, World::ViewStream::Hello(level, network, levelDescription, recorder.ViewSchema(), _unitSchema));
+        Send(client, World::ViewStream::Hello(level, recorder.ViewSchema(), _unitSchema));
         client.HasLevel = true;
     }
 
@@ -742,7 +741,7 @@ bool Server::SendView(Client &client, int level, bool network, const std::string
     return true;
 }
 
-void Server::Step(int level, bool network, const std::string &levelDescription, const World::Recorder &recorder)
+void Server::Step(const World::Level &level, const World::Recorder &recorder)
 {
     if ( !_session.IsOpen() )
         return;
@@ -756,7 +755,7 @@ void Server::Step(int level, bool network, const std::string &levelDescription, 
     {
         // The view after this step, to read the next ones from: to those
         // who just came, and to everyone when it was taken anew
-        if ( SendView(*client, level, network, levelDescription, recorder, image) )
+        if ( SendView(*client, level, recorder, image) )
             continue;
 
         if ( step.empty() )
@@ -768,7 +767,7 @@ void Server::Step(int level, bool network, const std::string &levelDescription, 
     _session.Flush();
 }
 
-void Server::Welcome(int level, bool network, const std::string &levelDescription, const World::Recorder &recorder)
+void Server::Welcome(const World::Level &level, const World::Recorder &recorder)
 {
     if ( !_session.IsOpen() )
         return;
@@ -784,7 +783,7 @@ void Server::Welcome(int level, bool network, const std::string &levelDescriptio
         if ( client->HasView && client->ViewEpoch == recorder.ViewEpoch() && !client->PlayerToSend )
             continue;
 
-        SendView(*client, level, network, levelDescription, recorder, image);
+        SendView(*client, level, recorder, image);
         sent = true;
     }
 

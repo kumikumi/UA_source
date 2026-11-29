@@ -930,16 +930,7 @@ void NC_STACK_ypaworld::RevokeNetworkGem(cellArea *cell, int gemId)
 // other names
 bool NC_STACK_ypaworld::IsNetworkLevel() const
 {
-    return _levelInfo.Network;
-}
-
-// Whether the level of that number, as this machine has its file, is one of
-// those made for network games: a level of levels:multi
-bool NC_STACK_ypaworld::IsNetworkLevelFile(int levelId) const
-{
-    const auto &regions = _globalMapRegions.MapRegions;
-
-    return levelId > 0 && levelId < (int)regions.size() && regions[levelId].Status == TMapRegionInfo::STATUS_NETWORK;
+    return _level.Network;
 }
 
 // Whether a faction takes the tech upgrades of the sectors it has: one
@@ -5706,7 +5697,7 @@ size_t NC_STACK_ypaworld::CreateLevel(TLevelLoadRequest *arg)
     
     _particles.Clear();
 
-    if ( LevelCommonLoader(&mapp, arg->lvlID, IsNetworkLevelFile(arg->lvlID), ReadLevelDescription(arg->lvlID)) )
+    if ( LevelCommonLoader(&mapp, ListedLevel(arg->lvlID)) )
     {
         if ( LoadTypeMap(mapp.TypStr) )
         {
@@ -5944,7 +5935,7 @@ size_t NC_STACK_ypaworld::LoadGame(const std::string &saveFile)
         return 0;
     }
 
-    if ( !World::State::Restore(this, recording.Network(), recording.LevelDescription(), view, internal, true) )
+    if ( !World::State::Restore(this, recording.GetLevel(), view, internal, true) )
         return 0;
 
     if ( _GameShell && !_GameShell->DirectStart )
@@ -5982,7 +5973,7 @@ bool NC_STACK_ypaworld::RestartLevel()
         return false;
     }
 
-    if ( !World::State::Restore(this, recording.Network(), recording.LevelDescription(), view, internal, false) )
+    if ( !World::State::Restore(this, recording.GetLevel(), view, internal, false) )
         return false;
 
     return _recorder.ContinueFrom(this, session, recording, recording.FirstStep());
@@ -6109,7 +6100,7 @@ void NC_STACK_ypaworld::SaveWonState()
 
     std::string path = WonStatePath(_GameShell->UserName, _levelInfo.LevelID);
 
-    if ( !World::Recorder::WriteState(this, path, fmt::sprintf("level %d won", _levelInfo.LevelID)) )
+    if ( !World::Recorder::WriteState(this, path, fmt::sprintf("level %s won", _level.Identifier)) )
         ypa_log_out("Warning: could not write %s\n", path.c_str());
 }
 
@@ -6185,11 +6176,10 @@ void NC_STACK_ypaworld::VisitState(World::State::Visitor &v)
     v.Kids("units", _unitsList);
 }
 
-bool NC_STACK_ypaworld::LoadLevelData(int levelId, bool network, const std::string &description)
+bool NC_STACK_ypaworld::LoadLevelData(const World::Level &level)
 {
-    // Read from a file, it may be of no level at all, or of one with no
-    // description
-    if ( levelId <= 0 || levelId >= (int)_globalMapRegions.MapRegions.size() || description.empty() )
+    // Read from a file, it may name its level wrong, or have no description
+    if ( !World::IsLevelIdentifierOrNone(level.Identifier) || level.Description.empty() )
         return false;
 
     _extraViewNumber = -1;
@@ -6199,7 +6189,7 @@ bool NC_STACK_ypaworld::LoadLevelData(int levelId, bool network, const std::stri
 
     _particles.Clear();
 
-    if ( !LevelCommonLoader(&mapp, levelId, network, description) || !LoadTypeMap(mapp.TypStr) ||
+    if ( !LevelCommonLoader(&mapp, level) || !LoadTypeMap(mapp.TypStr) ||
          !LoadOwnerMap(mapp.OwnStr) || !LoadHightMap(mapp.HgtStr) )
     {
         DeleteLevel();
@@ -6723,7 +6713,7 @@ size_t NC_STACK_ypaworld::AdvancedCreateLevel(TLevelLoadRequest *arg)
         World::State::Image view, internal;
 
         loaded = recording.Open(won) && recording.ReadKeyframe(recording.Keyframes().back().Step, view, internal) &&
-                 World::State::Restore(this, recording.Network(), recording.LevelDescription(), view, internal, false);
+                 World::State::Restore(this, recording.GetLevel(), view, internal, false);
 
         if ( loaded )
         {
@@ -6753,7 +6743,7 @@ size_t NC_STACK_ypaworld::AdvancedCreateLevel(TLevelLoadRequest *arg)
     }
 
     // Every level of the campaign is recorded, to be saved and started again
-    if ( loaded && !_recorder.Start(this, SessionPath(), fmt::sprintf("level %d", _levelInfo.LevelID)) )
+    if ( loaded && !_recorder.Start(this, SessionPath(), "level " + _level.Identifier) )
         ypa_log_out("Warning: level %d, user %s, isn't recorded, so it can't be saved or started again.\n",
                     _levelInfo.LevelID, _GameShell->UserName.c_str());
 

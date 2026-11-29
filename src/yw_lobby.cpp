@@ -349,8 +349,7 @@ void UserData::UpdateNetwork()
     {
         const Net::Lobby &lobby = netClient->GetLobby();
 
-        netLevelID = lobby.Level;
-        netLevelName = lobby.LevelName;
+        netLevelName = lobby.LevelName.empty() ? lobby.LevelIdentifier : lobby.LevelName;
 
         if ( const Net::Lobby::Member *me = lobby.Find(netClient->MyId()) )
         {

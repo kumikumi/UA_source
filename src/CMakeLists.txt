@@ -68,6 +68,7 @@ set(SOURCES
 	world/frame.cpp
 	world/framesounds.cpp
 	world/history.cpp
+	world/level.cpp
 	world/parsers.cpp
 	world/nparticle.cpp
 	world/playback.cpp

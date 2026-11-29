@@ -22,14 +22,13 @@ static void PutBytes(std::string &out, const std::string &bytes)
     out += bytes;
 }
 
-std::string ViewStream::Hello(int level, bool network, const std::string &description, const State::Schema &schema,
-                              const State::Schema &unitSchema)
+std::string ViewStream::Hello(const Level &level, const State::Schema &schema, const State::Schema &unitSchema)
 {
     std::string msg(1, (char)HELLO);
     Put16(msg, Format);
-    Put32(msg, (uint32_t)level);
-    msg.push_back(network ? 1 : 0);
-    PutBytes(msg, description);
+    msg.push_back(level.Network ? 1 : 0);
+    PutBytes(msg, level.Identifier);
+    PutBytes(msg, level.Description);
     PutBytes(msg, State::WriteSchema(schema));
     PutBytes(msg, State::WriteSchema(unitSchema));
     return msg;
@@ -126,23 +125,24 @@ uint8_t ViewStreamReader::Read(const uint8_t *data, size_t size)
     case ViewStream::HELLO:
     {
         uint16_t format;
-        uint32_t level;
         uint8_t network;
         std::string schema, unitSchema;
 
         if ( !Take(p, end, &format) || format != ViewStream::Format )
             return Fail("another format");
 
-        if ( !Take(p, end, &level) || !Take(p, end, &network) || !TakeBytes(p, end, &_description) ||
-             !TakeBytes(p, end, &schema) || !State::ReadSchema(schema, _schema) || _schema.empty() ||
-             !MakeLayouts(_schema, _layouts) )
+        if ( !Take(p, end, &network) || !TakeBytes(p, end, &_level.Identifier) ||
+             !TakeBytes(p, end, &_level.Description) || !TakeBytes(p, end, &schema) ||
+             !State::ReadSchema(schema, _schema) || _schema.empty() || !MakeLayouts(_schema, _layouts) )
             return Fail("a hello without a level or a view's fields");
+
+        if ( !IsLevelIdentifierOrNone(_level.Identifier) )
+            return Fail("a level named wrong");
 
         if ( !TakeBytes(p, end, &unitSchema) || !State::ReadSchema(unitSchema, _unitSchema) )
             return Fail("a hello without units' fields");
 
-        _level = (int32_t)level;
-        _network = network != 0;
+        _level.Network = network != 0;
         _hasLevel = true;
         _hasView = false;
         _view.clear();

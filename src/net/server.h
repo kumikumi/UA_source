@@ -22,7 +22,7 @@ namespace Net
 // What a network game's server and its clients send each other, to tell
 // them from other sessions: change it whenever a message, or what's done
 // with one, changes
-constexpr const char *VERSION = "ua-net-10";
+constexpr const char *VERSION = "ua-net-11";
 
 // What a client sends the server, each message beginning with its type,
 // unpacked; on the reliable channel:
@@ -64,9 +64,10 @@ enum ClientMessage : uint8_t
 // (World::ViewStream), on the same stream:
 //
 //   'L'  the lobby, whenever it changes: u8 flags (LOBBY_STARTED once the
-//        game runs, LOBBY_PAUSED while it stands still), u16 the level, u8 the level's factions (a bit for each owner), the
-//        level's name, u8 how many clients, then each: u32 the client,
-//        u8 the faction they play or will (0 to watch), u8 flags
+//        game runs, LOBBY_PAUSED while it stands still), u8 the level's
+//        factions (a bit for each owner), the level's identifier
+//        (World::Level) and name, u8 how many clients, then each: u32 the
+//        client, u8 the faction they play or will (0 to watch), u8 flags
 //        (LOBBY_READY, LOBBY_LEADER), their name. Texts are u8 their size
 //        and their bytes.
 //   'M'  a message in the lobby: u32 from whom, their name, the text
@@ -108,8 +109,8 @@ struct Lobby
 
     bool Started = false;
     bool Paused = false; // The game stands still: its leader stopped it
-    int Level = 0;
     uint8_t Factions = 0;
+    std::string LevelIdentifier;
     std::string LevelName;
     std::vector<Member> Members;
 
@@ -152,7 +153,8 @@ public:
     // Opens the game on the port, its lobby of the level, whose factions
     // can be played. The one who sends the key starts it; without a key it
     // runs from the start. False when the port can't be opened.
-    bool Open(uint16_t port, int level, const std::string &levelName, uint8_t factions, const std::string &leaderKey);
+    bool Open(uint16_t port, const std::string &levelIdentifier, const std::string &levelName, uint8_t factions,
+              const std::string &leaderKey);
 
     // The game runs: everyone in the lobby plays the faction they chose,
     // as requests to join it, and those who come later join it watching
@@ -178,14 +180,14 @@ public:
 
     // After a step the recorder recorded: the step to the clients, and the
     // level and the view to those who came since
-    void Step(int level, bool network, const std::string &levelDescription, const World::Recorder &recorder);
+    void Step(const World::Level &level, const World::Recorder &recorder);
 
     // Between steps, while the recorder records the level: the level and
     // the view as its last step left it to those who came since, so that
     // they see the game while it stands still as well; to those whose
     // player changed, who they play as; and the view to everyone when it was
     // taken anew meanwhile, as when the game went back
-    void Welcome(int level, bool network, const std::string &levelDescription, const World::Recorder &recorder);
+    void Welcome(const World::Level &level, const World::Recorder &recorder);
 
     // After the step: to a client who plays, the unit they control
     void SendUnit(uint32_t client, const World::ControlledUnit &unit);
@@ -256,8 +258,7 @@ protected:
     void Poll();
     void Receive(const Event &event);
     void Ask(Client &client, const Request &request);
-    bool SendView(Client &client, int level, bool network, const std::string &levelDescription,
-                  const World::Recorder &recorder, std::string &image);
+    bool SendView(Client &client, const World::Level &level, const World::Recorder &recorder, std::string &image);
     void TellOver();
     void TellLobby();
     void TellLan();

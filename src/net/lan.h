@@ -23,7 +23,6 @@ struct LanGame
 {
     std::string Version; // The server's Net::VERSION: a game of another can't be joined
     std::string Name;    // Who hosts it, or the machine's name when no one does
-    int Level = 0;
     std::string LevelName;
     uint8_t Players = 0; // In the lobby, or in the game
     uint8_t MaxPlayers = 0;

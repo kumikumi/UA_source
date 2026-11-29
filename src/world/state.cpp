@@ -901,7 +901,6 @@ void ForEachObject(NC_STACK_ypaworld *world, Part part, const ObjectFunc &allFun
 Image Capture(NC_STACK_ypaworld *world, Part part)
 {
     Image image;
-    image.Level = world->_levelInfo.LevelID;
 
     ForEachObject(world, part, [&image](uint8_t kind, uint32_t id, const std::string &data)
     {
@@ -1157,9 +1156,7 @@ std::string Serialize(const Image &image)
 
     auto put = [&raw](const void *data, size_t size) { raw.append((const char *)data, size); };
 
-    int32_t level = image.Level;
     uint32_t count = image.Objects.size();
-    put(&level, 4);
     put(&count, 4);
 
     for ( const Object &obj : image.Objects )
@@ -1188,7 +1185,7 @@ bool Deserialize(const std::string &raw, size_t &pos, Image &image)
     uint32_t count;
     image = Image();
 
-    if ( !take(&image.Level, 4) || !take(&count, 4) )
+    if ( !take(&count, 4) )
         return false;
 
     for (uint32_t i = 0; i < count; i++)
@@ -1761,7 +1758,7 @@ static bool HasWorld(const Image &image)
 
 // Reads the objects of the images, each of a part, in that order, into the
 // level loaded anew
-static bool RestoreParts(NC_STACK_ypaworld *world, bool network, const std::string &level,
+static bool RestoreParts(NC_STACK_ypaworld *world, const Level &level,
                          const std::vector<std::pair<Part, const Image *>> &parts, bool campaign)
 {
     const Image &first = *parts.front().second;
@@ -1769,9 +1766,9 @@ static bool RestoreParts(NC_STACK_ypaworld *world, bool network, const std::stri
     if ( !HasWorld(first) )
         return false;
 
-    if ( !world->LoadLevelData(first.Level, network, level) )
+    if ( !world->LoadLevelData(level) )
     {
-        ypa_log_out("State: can't load level %d\n", first.Level);
+        ypa_log_out("State: can't load level %s\n", level.Identifier.c_str());
         return false;
     }
 
@@ -1799,17 +1796,16 @@ static bool RestoreParts(NC_STACK_ypaworld *world, bool network, const std::stri
     return true;
 }
 
-bool Restore(NC_STACK_ypaworld *world, bool network, const std::string &level, const Image &image)
+bool Restore(NC_STACK_ypaworld *world, const Level &level, const Image &image)
 {
-    return RestoreParts(world, network, level, {{PART_ALL, &image}}, true);
+    return RestoreParts(world, level, {{PART_ALL, &image}}, true);
 }
 
 // The view first: it has each unit's vehicle, which gives the unit its
 // prototype's models and guns that the internal part then fills in
-bool Restore(NC_STACK_ypaworld *world, bool network, const std::string &level, const Image &view, const Image &internal,
-             bool campaign)
+bool Restore(NC_STACK_ypaworld *world, const Level &level, const Image &view, const Image &internal, bool campaign)
 {
-    return RestoreParts(world, network, level, {{PART_VIEW, &view}, {PART_INTERNAL, &internal}}, campaign);
+    return RestoreParts(world, level, {{PART_VIEW, &view}, {PART_INTERNAL, &internal}}, campaign);
 }
 
 InPlaceRestore::InPlaceRestore(NC_STACK_ypaworld *world, Image &&view, Image &&internal)
@@ -1831,9 +1827,8 @@ bool InPlaceRestore::Work(double ms)
         switch ( _phase )
         {
         case CLEAR:
-            if ( !HasWorld(_view) || _view.Level != _world->_levelInfo.LevelID )
+            if ( !HasWorld(_view) )
             {
-                ypa_log_out("State: can't go back to level %d in level %d\n", _view.Level, _world->_levelInfo.LevelID);
                 _failed = true;
                 _phase = DONE;
                 break;

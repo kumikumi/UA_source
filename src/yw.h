@@ -31,6 +31,7 @@
 #include "yw_replayui.h"
 
 #include "world/consts.h"
+#include "world/level.h"
 #include "world/protos.h"
 #include "world/tools.h"
 #include "world/parsers.h"
@@ -481,8 +482,7 @@ struct TReplayFile
     std::string Path;
     std::string Name;     // Of the file
     std::string Date;     // When it was saved, as its name has it
-    int Level = 0;
-    std::string LevelDescription; // As the recording keeps it
+    World::Level Level;   // As the recording keeps it
     int32_t Duration = 0; // Game time, in 1/1024 s
     uint64_t Size = 0;    // Of the file, in bytes
 };
@@ -1225,9 +1225,8 @@ struct TLevelInfo
     
     std::string MapName;
     int State = STATE_PLAYING;
-    int LevelID = 0;
-    bool Network = false; // Made for network games and played by their rules,
-                          // as the levels of levels:multi are
+    int LevelID = 0; // Its number among this machine's levels, the campaign's
+                     // and network ones; 0 when it isn't one of them
     int GateCompleteID = 0; // Index of gate through level complete
     int MusicTrack = 0;
     int MusicTrackMinDelay = 0;
@@ -1510,6 +1509,7 @@ struct TMapRegionInfo
     };
     int Status = 0;
     std::string MapDirectory;
+    std::string Identifier; // As World::Level has it: main_021_drak
     std::string MapName;
     Common::FRect Rect;
     uint32_t RoboCount = 0;
@@ -2097,8 +2097,7 @@ public:
 
     // Or a game as it's played elsewhere, live (Net::Client), shown a
     // little behind its latest step
-    bool StartWatching(std::unique_ptr<World::FrameSource> source, int level, bool network,
-                       const std::string &levelDescription);
+    bool StartWatching(std::unique_ptr<World::FrameSource> source, const World::Level &level);
     void ReplayFrame(TUpdateArgs *arg);
     bool LeavingReplay() const { return _replayLeave; }
 
@@ -2129,8 +2128,7 @@ public:
     void PlayStep(TInputState *inpt);
     void SetPlayStepFraction(float fraction) { _playStepFraction = fraction; }
     void EndReplay();
-    bool StartViewer(std::unique_ptr<World::FrameSource> source, int level, bool network,
-                     const std::string &levelDescription, uint32_t startStep);
+    bool StartViewer(std::unique_ptr<World::FrameSource> source, const World::Level &level, uint32_t startStep);
 
     // The world's own state, field by field: see World::State
     void VisitState(World::State::Visitor &v);
@@ -2139,10 +2137,9 @@ public:
     // the definitions of gates and bombs) without its units; a unit of a
     // class, made as yw_createUnit does, or not counted (MakeUnitObject);
     // a unit's models, sounds and effects from its prototype; and what is
-    // worked out from the state once it is read. Of the level a description
-    // is of, as ReadLevelDescription and recordings give them, played by
-    // the network game's rules or not.
-    bool LoadLevelData(int levelId, bool network, const std::string &description);
+    // worked out from the state once it is read. Of a level as ListedLevel,
+    // recordings and network games give them.
+    bool LoadLevelData(const World::Level &level);
     NC_STACK_ypabact *NewUnitObject(int type);
     NC_STACK_ypabact *MakeUnitObject(int type);
     void GiveUnitAssets(NC_STACK_ypabact *unit);
@@ -2270,7 +2267,7 @@ public:
     static constexpr int32_t SpawnProtectionTime = 5000;
 
 protected:
-    int LevelCommonLoader(TLevelDescription *mapp, int levelID, bool network, const std::string &description);
+    int LevelCommonLoader(TLevelDescription *mapp, const World::Level &level);
     void FFeedback_Init();
     void FFeedback_StopAll();
     void FFeedback_VehicleChanged();
@@ -2332,15 +2329,17 @@ public:
     bool ParseLevelHeader(TLevelDescription *mapp, const std::string &fname);
     void UpdateCampaignScreen();
     bool InitDebrief();
-    bool LoadDebriefMap(TBriefengScreen *brf, int levelId, const std::string &description);
+    bool LoadDebriefMap(TBriefengScreen *brf, const World::Level &level);
     void KeepDebriefing();
     bool ResumeDebriefing();
     bool CreateReplaysControls();
     void DeleteReplaysControls();
     void FreeDebrief();
-    int ParseDebriefLevelDesc(TLevelDescription *mapproto, int levelId, const std::string &description);
-    int ParseLevelDescription(TLevelDescription *mapp, int levelId, const std::string &description);
+    int ParseDebriefLevelDesc(TLevelDescription *mapproto, const World::Level &level);
+    int ParseLevelDescription(TLevelDescription *mapp, const World::Level &level);
     std::string ReadLevelDescription(int levelId) const;
+    World::Level ListedLevel(int levelId) const;
+    int FindLevel(const std::string &identifier) const;
     bool InitBriefing(int lvlid);
     void FreeBriefing();
     void FreeBriefDataSet();
@@ -2352,7 +2351,6 @@ public:
     void ActivateTechUpgrade(cellArea *cell);
     bool TakesTechUpgrades(uint8_t owner) const;
     bool IsNetworkLevel() const;
-    bool IsNetworkLevelFile(int levelId) const;
     void yw_InitTechUpgradeBuildings();
     
     void DoSectorsEnergyRecalc();
@@ -3032,9 +3030,8 @@ public:
     TMapRegionsNet _globalMapRegions; // level selector
     TLevelInfo _levelInfo; // current level information
 
-    // The description of the level set up last, which its recording keeps:
-    // the text of its file, read by the script parsers
-    std::string _levelDescription;
+    // The level set up last, as its recording keeps it
+    World::Level _level;
     
     TBriefengScreen _briefScreen;
     
@@ -3056,8 +3053,7 @@ public:
         World::History::Replay History;
         Common::PlaneBytes PrimevalTypeMap, PrimevalOwnMap;
         int32_t LevelId = 0;
-        bool Network = false;
-        std::string LevelDescription;
+        World::Level Level;
         int8_t PlayerOwner = 0;
         int OwnerMask = 0, UserMask = 0;
     };

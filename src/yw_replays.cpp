@@ -91,9 +91,10 @@ void UserData::SaveDebriefReplay()
     std::tm local = *std::localtime(&now);
 
     std::string dir = ReplaysPath(UserName);
-    std::string path = fmt::sprintf("%s/%04d-%02d-%02d_%02d-%02d-%02d_level%d.rec", dir,
+    const std::string &identifier = p_YW->_level.Identifier;
+    std::string path = fmt::sprintf("%s/%04d-%02d-%02d_%02d-%02d-%02d%s%s.rec", dir,
                                     local.tm_year + 1900, local.tm_mon + 1, local.tm_mday,
-                                    local.tm_hour, local.tm_min, local.tm_sec, p_YW->_levelInfo.LevelID);
+                                    local.tm_hour, local.tm_min, local.tm_sec, identifier.empty() ? "" : "_", identifier);
 
     if ( !uaFileExist(dir) )
         uaCreateDir(dir);
@@ -116,8 +117,7 @@ void NC_STACK_ypaworld::KeepDebriefing()
     kept.PrimevalTypeMap = _lvlPrimevalTypeMap;
     kept.PrimevalOwnMap = _lvlPrimevalOwnMap;
     kept.LevelId = _levelInfo.LevelID;
-    kept.Network = _levelInfo.Network;
-    kept.LevelDescription = _levelDescription;
+    kept.Level = _level;
     kept.PlayerOwner = _playerOwner;
     kept.OwnerMask = _levelInfo.OwnerMask;
     kept.UserMask = _levelInfo.UserMask;
@@ -135,8 +135,7 @@ bool NC_STACK_ypaworld::ResumeDebriefing()
     _lvlPrimevalTypeMap = kept.PrimevalTypeMap;
     _lvlPrimevalOwnMap = kept.PrimevalOwnMap;
     _levelInfo.LevelID = kept.LevelId;
-    _levelInfo.Network = kept.Network;
-    _levelDescription = kept.LevelDescription;
+    _level = kept.Level;
     _playerOwner = kept.PlayerOwner;
     _levelInfo.OwnerMask = kept.OwnerMask;
     _levelInfo.UserMask = kept.UserMask;
@@ -312,8 +311,7 @@ void UserData::FindReplays()
         if ( !recording.Open(replay.Path) )
             continue;
 
-        replay.Level = recording.Level();
-        replay.LevelDescription = recording.LevelDescription();
+        replay.Level = recording.GetLevel();
         replay.Duration = (recording.LastStep() - recording.FirstStep()) * World::CVStepTicks;
         replay.Size = World::RecordingFileSize(replay.Path);
         replay.Date = ReplayDate(name);
@@ -406,7 +404,7 @@ void UserData::LoadReplayPreview()
 
     // Reading the level's description puts its maps in the world's, which
     // aren't the shell's
-    bool loaded = p_YW->LoadDebriefMap(&brf, replay.Level, replay.LevelDescription) && !p_YW->_lvlOwnMap.IsNull() &&
+    bool loaded = p_YW->LoadDebriefMap(&brf, replay.Level) && !p_YW->_lvlOwnMap.IsNull() &&
                   p_YW->_lvlOwnMap.Size() == brf.MapSize;
 
     World::History::LevelLayout level;
@@ -546,8 +544,13 @@ static void DrawReplaysList(NC_STACK_ypaworld *yw, UserData *usr)
 
             FontUA::ColumnItem columns[4];
             const char *texts[4];
-            std::string name = (replay.Level > 0 && replay.Level < (int)yw->_globalMapRegions.MapRegions.size()) ?
-                               yw->GetLevelName(replay.Level) : fmt::sprintf("%d", replay.Level);
+            // One of this machine's levels by its name, another by its
+            // identifier, or by its title when it has none
+            int listed = yw->FindLevel(replay.Level.Identifier);
+            std::string name = listed ? yw->GetLevelName(listed) : replay.Level.Identifier;
+
+            if ( name.empty() )
+                name = World::LevelTitle(replay.Level.Description);
             std::string length = ReplayTime(replay.Duration);
             std::string size = FileSizeText(replay.Size);
             texts[0] = name.c_str();

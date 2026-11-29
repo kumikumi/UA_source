@@ -3990,7 +3990,7 @@ void UserData::GameShellUiHandleInput()
         enableState.butID = 1227;
         network_button->Enable(&enableState);
 
-        if ( netLevelID )
+        if ( !netLevelName.empty() )
             network_button->SetText(1226, netLevelName);
         else
             network_button->SetText(1226, " ");
@@ -4291,7 +4291,7 @@ int UserData::UnfinishedLevel()
         return 0;
 
     const auto &regions = p_YW->_globalMapRegions.MapRegions;
-    int level = recording.Level();
+    int level = p_YW->FindLevel(recording.GetLevel().Identifier);
 
     if ( level > 0 && level < (int)regions.size() &&
          (regions[level].Status == TMapRegionInfo::STATUS_ENABLED || regions[level].Status == TMapRegionInfo::STATUS_COMPLETED) )

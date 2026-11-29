@@ -14,12 +14,12 @@ namespace World
 // steps, the same bytes as in its recording, after an image of the view to
 // read them from. Its messages, each beginning with its type:
 //
-//   'H'  hello, first: u16 the stream's format, i32 the level, u8 1 when
-//        it's played by the network game's rules (TLevelInfo::Network),
-//        then the level's description, the view's schema and the schema of
-//        units' whole state (State::WriteSchema), each u32 its size and its
-//        bytes: the level is set up from these, not from a file of the
-//        client's
+//   'H'  hello, first: u16 the stream's format, u8 1 when the level is
+//        played by the network game's rules (Level::Network), then the
+//        level's identifier and description, the view's schema and the
+//        schema of units' whole state (State::WriteSchema), each u32 its size
+//        and its bytes: the level is set up from these, not from a file of
+//        the client's
 //   'I'  the view after a step, which the steps after it are read from: u32
 //        the step, u32 objects, each u8 kind, u32 id, its last bytes and
 //        those before (both of its kind's size, in the order of the
@@ -49,7 +49,7 @@ namespace ViewStream
         END = 'E',
     };
 
-    constexpr uint16_t Format = 4;
+    constexpr uint16_t Format = 5;
 }
 
 // The unit a client drives (World::Player::Driven) as the game had it after
@@ -70,8 +70,7 @@ struct ControlledUnit
 
 namespace ViewStream
 {
-    std::string Hello(int level, bool network, const std::string &description, const State::Schema &schema,
-                      const State::Schema &unitSchema);
+    std::string Hello(const Level &level, const State::Schema &schema, const State::Schema &unitSchema);
     std::string Image(const Recorder &recorder);
     std::string Step(const Recorder &recorder);
     std::string You(uint32_t player);
@@ -89,9 +88,7 @@ public:
     uint8_t Read(const uint8_t *data, size_t size);
 
     bool HasLevel() const { return _hasLevel; }
-    int Level() const { return _level; }
-    bool NetworkLevel() const { return _network; } // Played by the network game's rules
-    const std::string &LevelDescription() const { return _description; }
+    const Level &GetLevel() const { return _level; }
     const State::Schema &ViewSchema() const { return _schema; }
 
     // The fields of units' whole state, in the game's build
@@ -121,9 +118,7 @@ protected:
     uint8_t Fail(const char *why);
 
     bool _hasLevel = false;
-    int _level = 0;
-    bool _network = false;
-    std::string _description;
+    Level _level;
     State::Schema _schema;
     State::Schema _unitSchema;
     KindLayouts _layouts;

@@ -153,29 +153,25 @@ bool NC_STACK_ypaworld::StartReplay(const std::string &path, uint32_t startStep)
     if ( !replay->Open(path) )
         return false;
 
-    int level = replay->GetRecording().Level();
-    bool network = replay->GetRecording().Network();
-    std::string description = replay->GetRecording().LevelDescription();
-
-    return StartViewer(std::move(replay), level, network, description, startStep);
+    World::Level level = replay->GetRecording().GetLevel();
+    return StartViewer(std::move(replay), level, startStep);
 }
 
-bool NC_STACK_ypaworld::StartWatching(std::unique_ptr<World::FrameSource> source, int level, bool network,
-                                      const std::string &levelDescription)
+bool NC_STACK_ypaworld::StartWatching(std::unique_ptr<World::FrameSource> source, const World::Level &level)
 {
     uint32_t newest = source->LastStep();
-    return StartViewer(std::move(source), level, network, levelDescription, newest);
+    return StartViewer(std::move(source), level, newest);
 }
 
-bool NC_STACK_ypaworld::StartViewer(std::unique_ptr<World::FrameSource> source, int level, bool network,
-                                    const std::string &levelDescription, uint32_t startStep)
+bool NC_STACK_ypaworld::StartViewer(std::unique_ptr<World::FrameSource> source, const World::Level &level,
+                                    uint32_t startStep)
 {
     // Set first: failing to set the level up deletes it only as a replay's
     _replay = std::move(source);
 
-    if ( !LoadLevelData(level, network, levelDescription) )
+    if ( !LoadLevelData(level) )
     {
-        ypa_log_out("Could not set level %d up to watch\n", level);
+        ypa_log_out("Could not set level %s up to watch\n", level.Identifier.c_str());
         _replay.reset();
         _levelInfo.State = TLevelInfo::STATE_MENU;
         return false;

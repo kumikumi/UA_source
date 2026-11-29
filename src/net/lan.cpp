@@ -25,7 +25,7 @@ namespace
 // another aren't read
 constexpr uint8_t LAN_QUESTION[4] = {'U', 'A', 'L', 'Q'};
 constexpr uint8_t LAN_ANSWER[4] = {'U', 'A', 'L', 'A'};
-constexpr uint8_t LAN_PROTOCOL = 1;
+constexpr uint8_t LAN_PROTOCOL = 2;
 
 // A question is this long, zeros after its token, and no answer is longer:
 // a server answers none smaller, so that no one can have it send more to
@@ -85,8 +85,6 @@ std::string LanGame::Write() const
     std::string out;
     PutText(out, Version, LAN_VERSION_MAX);
     PutText(out, Name, LAN_NAME_MAX);
-    out += (char)(Level & 0xFF);
-    out += (char)((Level >> 8) & 0xFF);
     PutText(out, LevelName, LAN_LEVEL_NAME_MAX);
     out += (char)Players;
     out += (char)MaxPlayers;
@@ -99,13 +97,8 @@ bool LanGame::Read(const uint8_t *data, size_t size)
     const uint8_t *end = data + size;
     LanGame game;
 
-    if ( !GetText(data, end, game.Version) || !GetText(data, end, game.Name) || end - data < 2 )
-        return false;
-
-    game.Level = data[0] | (data[1] << 8);
-    data += 2;
-
-    if ( !GetText(data, end, game.LevelName) || end - data < 3 )
+    if ( !GetText(data, end, game.Version) || !GetText(data, end, game.Name) ||
+         !GetText(data, end, game.LevelName) || end - data < 3 )
         return false;
 
     game.Players = data[0];

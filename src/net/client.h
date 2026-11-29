@@ -63,9 +63,7 @@ public:
     // The game's level and view came: it runs
     bool HasView() const { return _reader.HasView(); }
 
-    int Level() const { return _reader.Level(); }
-    bool NetworkLevel() const { return _reader.NetworkLevel(); }
-    const std::string &LevelDescription() const { return _reader.LevelDescription(); }
+    const World::Level &GetLevel() const { return _reader.GetLevel(); }
 
     // The frames kept, the last one the latest step that came
     uint32_t FirstStep() const override;

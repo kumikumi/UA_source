@@ -136,7 +136,7 @@ void LoadLevelPalette(NC_STACK_ypaworld *yw, TLevelDescription *mapp)
     }
 }
 
-int NC_STACK_ypaworld::LevelCommonLoader(TLevelDescription *mapp, int levelID, bool network, const std::string &description)
+int NC_STACK_ypaworld::LevelCommonLoader(TLevelDescription *mapp, const World::Level &level)
 {
     int ok = 0;
 
@@ -154,9 +154,9 @@ int NC_STACK_ypaworld::LevelCommonLoader(TLevelDescription *mapp, int levelID, b
     _nextUnitId = World::CVFirstUnitId;
     _nextCommandId = 1;
 
-    _levelInfo.LevelID = levelID;
-    _levelInfo.Network = network;
-    _levelDescription = description;
+    // One of this machine's levels, or one set up from elsewhere
+    _levelInfo.LevelID = FindLevel(level.Identifier);
+    _level = level;
     _levelInfo.State = TLevelInfo::STATE_PLAYING;
     _levelInfo.OwnerMask = 0;
     _levelInfo.UserMask = 0;
@@ -240,7 +240,7 @@ int NC_STACK_ypaworld::LevelCommonLoader(TLevelDescription *mapp, int levelID, b
 
     Common::Env.SetPrefix("rsrc", "data:");
 
-    if ( ParseLevelDescription(mapp, levelID, _levelDescription) && mapp->IsOk() )
+    if ( ParseLevelDescription(mapp, _level) && mapp->IsOk() )
     {
         _levelPlayerOwner = mapp->PlayerOwner ? mapp->PlayerOwner : 1;
 
@@ -3749,7 +3749,8 @@ void NC_STACK_ypaworld::ProfileCalcValues()
 
 void NC_STACK_ypaworld::EnableLevelPasses()
 {
-    if ( _levelInfo.State == TLevelInfo::STATE_COMPLETED )
+    // A level that isn't one of this machine's leads to none of them
+    if ( _levelInfo.State == TLevelInfo::STATE_COMPLETED && _levelInfo.LevelID > 0 )
     {
         TMapGate &gate = _levelInfo.Gates[ _levelInfo.GateCompleteID ];
 

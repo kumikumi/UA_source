@@ -430,6 +430,32 @@ bool NC_STACK_ypaworld::ParseLevelHeader(TLevelDescription *mapp, const std::str
 
 
 
+// The campaign the game's environment (-env) plays, as the identifiers of
+// its levels begin with it: the environment's directory without "_env"
+// (Ghor_env: ghor), main for the game's own
+static std::string EnvCampaign()
+{
+    std::string env = Common::Env.GetPrefix("env");
+
+    while ( !env.empty() && (env.back() == '/' || env.back() == '\\') )
+        env.pop_back();
+
+    size_t slash = env.find_last_of("/\\");
+
+    if ( slash != std::string::npos )
+        env = env.substr(slash + 1);
+
+    std::string campaign = World::IdentifierWords(env);
+
+    if ( campaign.size() > 4 && campaign.compare(campaign.size() - 4, 4, "_env") == 0 )
+        campaign.resize(campaign.size() - 4);
+
+    if ( campaign.empty() || campaign == "env" )
+        campaign = "main";
+
+    return campaign;
+}
+
 bool NC_STACK_ypaworld::ScanLevelFile(const std::string &fname, bool multiplayer)
 {
     int levelnmb = get_level_numb(fname);
@@ -453,6 +479,10 @@ bool NC_STACK_ypaworld::ScanLevelFile(const std::string &fname, bool multiplayer
         minf.Status = TMapRegionInfo::STATUS_ENABLED;
 
     minf.MapDirectory = buf;
+
+    // Network levels are of no campaign
+    minf.Identifier = World::MakeLevelIdentifier(multiplayer ? "net" : EnvCampaign(), levelnmb,
+                                                 World::LevelTitle(ReadLevelDescription(levelnmb)));
 
     minf.MapName = _levelInfo.MapName;
 
@@ -1523,7 +1553,7 @@ bool NC_STACK_ypaworld::InitBriefing(int lvlid)
 
     TLevelDescription &mproto = _briefScreen.Desc;
 
-    if ( !ParseLevelDescription(&mproto, lvlid, ReadLevelDescription(lvlid)) )
+    if ( !ParseLevelDescription(&mproto, ListedLevel(lvlid)) )
         goto ON_ERR;
 
     if ( !_briefScreen.Desc.IsOk() )
@@ -1626,7 +1656,7 @@ ON_ERR:
     return false;
 }
 
-int NC_STACK_ypaworld::ParseDebriefLevelDesc(TLevelDescription *mapproto, int levelId, const std::string &description)
+int NC_STACK_ypaworld::ParseDebriefLevelDesc(TLevelDescription *mapproto, const World::Level &level)
 {
     *mapproto = TLevelDescription();
 
@@ -1640,14 +1670,14 @@ int NC_STACK_ypaworld::ParseDebriefLevelDesc(TLevelDescription *mapproto, int le
         new World::Parsers::LevelSuperItemsParser(this),
     };
 
-    return ScriptParser::ParseText(fmt::sprintf("level %d", levelId), description, parsers, ScriptParser::FLAG_NO_INCLUDE);
+    return ScriptParser::ParseText("level " + level.Identifier, level.Description, parsers, ScriptParser::FLAG_NO_INCLUDE);
 }
 
 // What a level's debriefing map is drawn with: the picture of its map, the
 // marks of its events, and the level's description with its maps, which go
 // to the world's (_lvlTypeMap...). False, after logging why, when there's no
 // picture.
-bool NC_STACK_ypaworld::LoadDebriefMap(TBriefengScreen *brf, int levelId, const std::string &description)
+bool NC_STACK_ypaworld::LoadDebriefMap(TBriefengScreen *brf, const World::Level &level)
 {
     const std::array<std::string, 4> vGfxName
     {
@@ -1662,9 +1692,9 @@ bool NC_STACK_ypaworld::LoadDebriefMap(TBriefengScreen *brf, int levelId, const 
     for (size_t i = 0; i < vGfxName.size(); i++)
         brf->VectorGfx[i] = Nucleus::CInit<NC_STACK_sklt>({{NC_STACK_rsrc::RSRC_ATT_NAME, vGfxName[i]}});
 
-    if ( description.empty() || !ParseDebriefLevelDesc(&brf->Desc, levelId, description) )
+    if ( level.Description.empty() || !ParseDebriefLevelDesc(&brf->Desc, level) )
     {
-        ypa_log_out("No description of level %d for its map\n", levelId);
+        ypa_log_out("No description of level %s for its map\n", level.Identifier.c_str());
         return false;
     }
 
@@ -1677,7 +1707,7 @@ bool NC_STACK_ypaworld::LoadDebriefMap(TBriefengScreen *brf, int levelId, const 
 
     if ( !mapImg || mapImg->PicName.empty() )
     {
-        ypa_log_out("No map picture for level %d\n", levelId);
+        ypa_log_out("No map picture for level %s\n", level.Identifier.c_str());
         return false;
     }
 
@@ -1714,7 +1744,7 @@ bool NC_STACK_ypaworld::InitDebrief()
     _briefScreen.OwnMap = _lvlPrimevalOwnMap;
     _briefScreen.TypMap = _lvlPrimevalTypeMap;
 
-    if ( !LoadDebriefMap(&_briefScreen, _levelInfo.LevelID, _levelDescription) )
+    if ( !LoadDebriefMap(&_briefScreen, _level) )
         goto ON_ERR;
 
     Common::Env.SetPrefix("rsrc", "levels:");
@@ -1893,7 +1923,42 @@ std::string NC_STACK_ypaworld::ReadLevelDescription(int levelId) const
     return text;
 }
 
-int NC_STACK_ypaworld::ParseLevelDescription(TLevelDescription *mapp, int levelId, const std::string &description)
+// The level of that number as this machine has it, to set up; one without
+// a description when there's none
+World::Level NC_STACK_ypaworld::ListedLevel(int levelId) const
+{
+    World::Level level;
+
+    if ( levelId <= 0 || levelId >= (int)_globalMapRegions.MapRegions.size() )
+        return level;
+
+    const TMapRegionInfo &region = _globalMapRegions.MapRegions[levelId];
+
+    level.Identifier = region.Identifier;
+    level.Network = region.Status == TMapRegionInfo::STATUS_NETWORK;
+    level.Description = ReadLevelDescription(levelId);
+    return level;
+}
+
+// The number of this machine's level of that identifier, 0 for none: a
+// level set up from elsewhere may be one of them, but not one without a name
+int NC_STACK_ypaworld::FindLevel(const std::string &identifier) const
+{
+    const auto &regions = _globalMapRegions.MapRegions;
+
+    if ( identifier.empty() )
+        return 0;
+
+    for (size_t i = 1; i < regions.size(); i++)
+    {
+        if ( regions[i].Status != TMapRegionInfo::STATUS_NONE && regions[i].Identifier == identifier )
+            return i;
+    }
+
+    return 0;
+}
+
+int NC_STACK_ypaworld::ParseLevelDescription(TLevelDescription *mapp, const World::Level &level)
 {
     *mapp = TLevelDescription();
     ScriptParser::HandlersList parsers
@@ -1913,7 +1978,7 @@ int NC_STACK_ypaworld::ParseLevelDescription(TLevelDescription *mapp, int levelI
         new World::Parsers::LevelSuperItemsParser(this),
     };
 
-    return ScriptParser::ParseText(fmt::sprintf("level %d", levelId), description, parsers, ScriptParser::FLAG_NO_SCOPE_SKIP);
+    return ScriptParser::ParseText("level " + level.Identifier, level.Description, parsers, ScriptParser::FLAG_NO_SCOPE_SKIP);
 }
 
 

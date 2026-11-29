@@ -8,6 +8,7 @@
 #include <unordered_map>
 #include <vector>
 
+#include "level.h"
 #include "state.h"
 
 struct z_stream_s;
@@ -71,13 +72,14 @@ enum RecordingEnd : uint8_t
 // KeyframeSteps-th step, where a game is saved and at the end; with
 // --record-full after every step. tool/recording.py reads recordings.
 //
-// The file: "UAREC", a zero byte and the u16 format version (5), then
+// The file: "UAREC", a zero byte and the u16 format version (6), then
 // chunks, each its 4-letter tag, u64 size and that many bytes. All of it is
 // little-endian.
 //
-//   INFO  u16 level, u8 1 when it's played by the network game's rules
-//         (TLevelInfo::Network), then zero-ended strings: how the level
-//         started ("level N", or the saved game's or recording's file), the
+//   INFO  u8 1 when the level is played by the network game's rules
+//         (Level::Network), then zero-ended strings: the level's identifier
+//         (IsLevelIdentifier, or empty for none), how it started ("level" and
+//         its identifier, or the saved game's or recording's file), the
 //         platform and the compiler, and when the program was built
 //   LEVL  the level's description, as its file has it: what the level is
 //         made of, so that it doesn't need its file. The game's scripts it
@@ -87,8 +89,8 @@ enum RecordingEnd : uint8_t
 //   SCHI  the internal part's
 //   KEYF  a keyframe: u32 step, u32 size unpacked, then zlib (level 6): the
 //         view and then the internal part, each as State::Serialize writes
-//         them: i32 level, u32 objects, each u8 kind, u32 id, u32 size and
-//         its fields' bytes
+//         them: u32 objects, each u8 kind, u32 id, u32 size and its fields'
+//         bytes
 //   STEP  the steps after a keyframe, up to the next one: u32 the first
 //         step, u32 steps, u32 size unpacked, then zlib (level 6): each step
 //           u32  its size in bytes, after this
@@ -256,7 +258,6 @@ protected:
 
     std::unique_ptr<FSMgr::FileHandle> _file;
     std::string _path;
-    int _level = 0;
     bool _full = false;
     State::Schema _viewSchema, _internalSchema;
     KindLayouts _viewLayouts;
@@ -330,9 +331,7 @@ public:
     bool Open(const std::string &path);
 
     const std::string &Path() const { return _path; }
-    int Level() const { return _level; }
-    bool Network() const { return _network; } // Played by the network game's rules
-    const std::string &LevelDescription() const { return _levelDescription; }
+    const Level &GetLevel() const { return _level; }
     const std::string &StartedFrom() const { return _startedFrom; }
     const State::Schema &ViewSchema() const { return _viewSchema; }
 
@@ -371,9 +370,7 @@ protected:
     bool ReadBlock(size_t index, std::string &steps) const;
 
     std::string _path;
-    int _level = 0;
-    bool _network = false;
-    std::string _levelDescription;
+    Level _level;
     std::string _startedFrom;
     std::string _viewSchemaBytes, _internalSchemaBytes;
     State::Schema _viewSchema, _internalSchema;

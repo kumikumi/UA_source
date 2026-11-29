@@ -345,8 +345,7 @@ static void ServeStep()
         return;
 
     servedStep = ypaworld->_recorder.Step();
-    server.Step(ypaworld->_levelInfo.LevelID, ypaworld->_levelInfo.Network, ypaworld->_levelDescription,
-                ypaworld->_recorder);
+    server.Step(ypaworld->_level, ypaworld->_recorder);
 
     ServePrototypes();
 
@@ -384,8 +383,7 @@ static void ServeClients()
 
     if ( server.IsOpen() && ypaworld->_recorder.IsRecording() )
     {
-        server.Welcome(ypaworld->_levelInfo.LevelID, ypaworld->_levelInfo.Network, ypaworld->_levelDescription,
-                       ypaworld->_recorder);
+        server.Welcome(ypaworld->_level, ypaworld->_recorder);
         ServePrototypes();
     }
 }
@@ -929,13 +927,11 @@ static int StartNetworkGame()
     ypaworld->CloseGameShell();
     GameScreenMode = GAME_SCREEN_MODE_UNKNOWN;
 
-    int level = client ? client->Level() : 0;
-    bool network = client && client->NetworkLevel();
-    std::string description = client ? client->LevelDescription() : std::string();
+    World::Level level = client ? client->GetLevel() : World::Level();
 
-    if ( !client || !ypaworld->StartWatching(std::move(client), level, network, description) )
+    if ( !client || !ypaworld->StartWatching(std::move(client), level) )
     {
-        ypa_log_out("Could not set up the network game's level %d\n", level);
+        ypa_log_out("Could not set up the network game's level %s\n", level.Identifier.c_str());
         return BackFromNetworkGame();
     }
 
@@ -1781,7 +1777,7 @@ static bool StartFromRecording(const std::string &path)
     World::State::Image view, internal;
 
     if ( !recording.ReadKeyframe(step, view, internal) ||
-         !World::State::Restore(ypaworld, recording.Network(), recording.LevelDescription(), view, internal, true) )
+         !World::State::Restore(ypaworld, recording.GetLevel(), view, internal, true) )
         return false;
 
     resumedFromRecording = true;
@@ -1930,9 +1926,8 @@ static void HeadlessStep()
 static std::string CheckResume(int32_t startTime, uint32_t step)
 {
     const uint32_t CheckSteps = 600;
-    const int level = ypaworld->GetLevelInfo().LevelID;
-    const bool network = ypaworld->GetLevelInfo().Network;
-    const std::string description = ypaworld->_levelDescription;
+    const World::Level level = ypaworld->_level;
+    const char *name = level.Identifier.c_str();
 
     World::State::Image kept = World::State::Capture(ypaworld);
     const uint32_t keptTimeStamp = world_update_arg.TimeStamp;
@@ -1947,8 +1942,8 @@ static std::string CheckResume(int32_t startTime, uint32_t step)
 
     ypaworld->DeleteLevel();
 
-    if ( !World::State::Restore(ypaworld, network, description, kept) )
-        return fmt::sprintf("Level %d at step %d: can't start again from the kept state\n", level, step);
+    if ( !World::State::Restore(ypaworld, level, kept) )
+        return fmt::sprintf("Level %s at step %d: can't start again from the kept state\n", name, step);
 
     world_update_arg.TimeStamp = keptTimeStamp;
 
@@ -1956,7 +1951,7 @@ static std::string CheckResume(int32_t startTime, uint32_t step)
 
     std::string diff = World::State::Diff(schema, kept, World::State::Capture(ypaworld));
     if ( !diff.empty() )
-        return fmt::sprintf("Level %d at step %d: the state read back isn't the one kept:\n%s", level, step, diff);
+        return fmt::sprintf("Level %s at step %d: the state read back isn't the one kept:\n%s", name, step, diff);
 
     for (size_t i = 0; i < played.size(); i++)
     {
@@ -1967,11 +1962,11 @@ static std::string CheckResume(int32_t startTime, uint32_t step)
         World::State::Unpack(played[i], then);
 
         if ( !(now.Objects == then.Objects) )
-            return fmt::sprintf("Level %d at step %d: step %d after it differs (as played / started again):\n%s",
-                                level, step, (int)i + 1, World::State::Diff(schema, then, now));
+            return fmt::sprintf("Level %s at step %d: step %d after it differs (as played / started again):\n%s",
+                                name, step, (int)i + 1, World::State::Diff(schema, then, now));
     }
 
-    return fmt::sprintf("Level %d at step %d: the same for %d steps after it\n", level, step, (int)played.size());
+    return fmt::sprintf("Level %s at step %d: the same for %d steps after it\n", name, step, (int)played.size());
 }
 
 // The host started the level again: as the server started it, played by
@@ -2084,8 +2079,8 @@ static void RunHeadless()
     double seconds = (SDL_GetTicksNS() - startTicks) / 1e9;
     int32_t gameTime = (ypaworld->_timeStamp - startTime) / 1024;
 
-    std::string report = fmt::sprintf("Level %d %s after %d:%02d of game time: %d steps in %.1f s, %.0f times real time\n",
-                                      ypaworld->GetLevelInfo().LevelID, outcome, gameTime / 60, gameTime % 60, steps, seconds,
+    std::string report = fmt::sprintf("Level %s %s after %d:%02d of game time: %d steps in %.1f s, %.0f times real time\n",
+                                      ypaworld->_level.Identifier, outcome, gameTime / 60, gameTime % 60, steps, seconds,
                                       seconds > 0.0 ? gameTime / seconds : 0.0);
     fputs(report.c_str(), stdout);
     fflush(stdout); // Before anything at exit can end the program
@@ -2137,7 +2132,7 @@ static void RunHeadlessJoin()
     uint32_t lastStep = firstStep;
     uint64_t lastStepTicks = startTicks, longestWait = 0;
 
-    printf("Joined level %d at step %u\n", client.Level(), firstStep);
+    printf("Joined level %s at step %u\n", client.GetLevel().Identifier.c_str(), firstStep);
     fflush(stdout);
 
     while ( client.Update() )
@@ -2191,13 +2186,14 @@ static bool RunServer()
         return false;
     }
 
-    if ( !server.Open(netStart.Port, level, ypaworld->GetLevelName(level), regions[level].FractionsBits & 0xFE, netStart.LobbyKey) )
+    if ( !server.Open(netStart.Port, regions[level].Identifier, ypaworld->GetLevelName(level), regions[level].FractionsBits & 0xFE,
+                      netStart.LobbyKey) )
     {
         System::CmdLine::PrintError(fmt::sprintf("can't host a game on port %d", (int)netStart.Port));
         return false;
     }
 
-    printf("Hosting level %d on port %d\n", level, (int)netStart.Port);
+    printf("Hosting level %s on port %d\n", regions[level].Identifier.c_str(), (int)netStart.Port);
     fflush(stdout);
 
     // Its leader joins as soon as it runs, from the window that started it
@@ -2360,7 +2356,7 @@ int main(int argc, char *argv[])
             if ( resumedFromRecording )
                 recording = ypaworld->_recorder.ContinueFrom(ypaworld, recordFile, resumedRecording, resumedStep);
             else
-                recording = ypaworld->_recorder.Start(ypaworld, recordFile, fmt::sprintf("level %d", directStart.Level));
+                recording = ypaworld->_recorder.Start(ypaworld, recordFile, "level " + ypaworld->_level.Identifier);
 
             if ( !recording )
             {

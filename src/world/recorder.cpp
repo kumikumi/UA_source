@@ -426,7 +426,7 @@ bool ReadStepMessages(const char *p, const char *end, std::vector<StepMessage> &
 // Recordings' files
 
 static const char Magic[6] = {'U', 'A', 'R', 'E', 'C', '\0'};
-static const uint16_t FormatVersion = 5;
+static const uint16_t FormatVersion = 6;
 
 // How many bytes of a keyframe are packed in a step, after its first: a
 // keyframe takes some tens of milliseconds to pack whole
@@ -521,10 +521,8 @@ static bool ReadKeyframeChunk(const std::string &path, const KeyframeAt &at, Sta
 
 // The objects in an image's bytes, in the order of their keys, as State
 // Serialize writes them
-static void SerializeObjects(int level, const std::vector<std::pair<uint64_t, const std::string *>> &objects,
-                             std::string &out)
+static void SerializeObjects(const std::vector<std::pair<uint64_t, const std::string *>> &objects, std::string &out)
 {
-    Put32(out, level);
     Put32(out, objects.size());
 
     for ( const auto &obj : objects )
@@ -671,7 +669,6 @@ bool Recorder::Open(NC_STACK_ypaworld *world, const std::string &path, const std
     Reset();
     _path = path;
     _file.reset(file);
-    _level = world->_levelInfo.LevelID;
     _step = world->_framesElapsed;
 
     std::string header(Magic, sizeof(Magic));
@@ -679,10 +676,9 @@ bool Recorder::Open(NC_STACK_ypaworld *world, const std::string &path, const std
     _file->write(header.data(), header.size());
 
     std::string info;
-    Put16(info, _level);
-    Put8(info, world->_levelInfo.Network ? 1 : 0);
+    Put8(info, world->_level.Network ? 1 : 0);
 
-    for (const std::string &text : {startedFrom, Platform(),
+    for (const std::string &text : {world->_level.Identifier, startedFrom, Platform(),
 #if defined(__VERSION__)
                                     std::string(__VERSION__),
 #else
@@ -695,7 +691,7 @@ bool Recorder::Open(NC_STACK_ypaworld *world, const std::string &path, const std
     }
 
     WriteChunk("INFO", std::string(), info);
-    WriteChunk("LEVL", std::string(), world->_levelDescription);
+    WriteChunk("LEVL", std::string(), world->_level.Description);
     WriteChunk("SCHV", std::string(), State::WriteSchema(_viewSchema));
     WriteChunk("SCHI", std::string(), State::WriteSchema(_internalSchema));
     return true;
@@ -783,7 +779,6 @@ bool Recorder::ContinueFrom(NC_STACK_ypaworld *world, const std::string &path, c
     _path = path;
     _file.reset(file);
     _file->seek(0, SEEK_END);
-    _level = source.Level();
     _step = step;
     _blockStart = step + 1;
 
@@ -1000,10 +995,9 @@ void Recorder::MakeKeyframe(NC_STACK_ypaworld *world)
     std::sort(view.begin(), view.end());
 
     _keyRaw.clear();
-    SerializeObjects(_level, view, _keyRaw);
+    SerializeObjects(view, _keyRaw);
 
     // The internal part, from the level
-    Put32(_keyRaw, _level);
     size_t countAt = _keyRaw.size();
     Put32(_keyRaw, 0);
     uint32_t count = 0;
@@ -1300,19 +1294,28 @@ bool Recording::Open(const std::string &path)
 
             if ( tag == "INFO" )
             {
-                if ( body.size() < 3 )
+                // The flag, then the identifier and how the level started,
+                // each ended by a zero
+                size_t identifierEnd = body.find('\0', 1);
+
+                if ( body.size() < 2 || identifierEnd == std::string::npos )
                     break;
 
-                uint16_t level;
-                memcpy(&level, body.data(), 2);
-                _level = level;
-                _network = body[2] != 0;
-                _startedFrom = std::string(body.c_str() + 3);
+                _level.Network = body[0] != 0;
+                _level.Identifier = body.substr(1, identifierEnd - 1);
+                _startedFrom = std::string(body.c_str() + identifierEnd + 1);
+
+                if ( !IsLevelIdentifierOrNone(_level.Identifier) )
+                {
+                    ypa_log_out("%s names its level wrong\n", path.c_str());
+                    break;
+                }
+
                 haveInfo = true;
             }
             else if ( tag == "LEVL" )
             {
-                _levelDescription = body;
+                _level.Description = body;
             }
             else if ( tag == "SCHV" )
             {
@@ -1371,7 +1374,7 @@ bool Recording::Open(const std::string &path)
         }
     }
 
-    if ( !haveInfo || _levelDescription.empty() || !State::ReadSchema(_viewSchemaBytes, _viewSchema) || _viewSchema.empty() ||
+    if ( !haveInfo || _level.Description.empty() || !State::ReadSchema(_viewSchemaBytes, _viewSchema) || _viewSchema.empty() ||
          !MakeLayouts(_viewSchema, _viewLayouts) || !State::ReadSchema(_internalSchemaBytes, _internalSchema) ||
          _keyframes.empty() )
     {

@@ -12,6 +12,7 @@
 #include "../matrix.h"
 #include "../common/common.h"
 #include "../types.h"
+#include "level.h"
 
 class NC_STACK_ypaworld;
 class NC_STACK_ypabact;
@@ -112,7 +113,6 @@ struct Object
 // kids and missiles after it
 struct Image
 {
-    int32_t Level = 0;
     std::vector<Object> Objects;
 };
 
@@ -292,13 +292,11 @@ Schema MakeUnitSchema(NC_STACK_ypaworld *world);
 std::string WritePrototypes(NC_STACK_ypaworld *world);
 bool ReadPrototypes(NC_STACK_ypaworld *world, const std::string &data);
 
-// Sets up the level the images are of, as its description has it, played
-// by the network game's rules or not, in the state they hold: the whole
+// Sets up the level the images are of in the state they hold: the whole
 // state, or its view and internal part. The campaign's state too, with
 // campaign. False, after logging why, when it can't; the level is then gone.
-bool Restore(NC_STACK_ypaworld *world, bool network, const std::string &level, const Image &image);
-bool Restore(NC_STACK_ypaworld *world, bool network, const std::string &level, const Image &view, const Image &internal,
-             bool campaign);
+bool Restore(NC_STACK_ypaworld *world, const Level &level, const Image &image);
+bool Restore(NC_STACK_ypaworld *world, const Level &level, const Image &view, const Image &internal, bool campaign);
 
 // The same for the level being played, in place, a slice at a time while
 // the game shows something else, as going back does: what the level is made
@@ -346,8 +344,8 @@ mat3x3f RotationFromView(const int16_t rotation[4]);
 // A hash of the whole state
 uint64_t Hash(const Image &image);
 
-// An image as bytes: i32 level, u32 objects, each u8 kind, u32 id, u32 size
-// and its fields' bytes. Deserialize reads one from pos on, and leaves pos
+// An image as bytes: u32 objects, each u8 kind, u32 id, u32 size and its
+// fields' bytes. Deserialize reads one from pos on, and leaves pos
 // after it.
 std::string Serialize(const Image &image);
 bool Deserialize(const std::string &raw, size_t &pos, Image &image);
