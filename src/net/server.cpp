@@ -208,18 +208,13 @@ void Server::Drop(uint32_t id)
     }
 }
 
-// The end of the stream to those who haven't been sent it
+// The end of the stream to everyone
 void Server::TellOver()
 {
     std::string end = World::ViewStream::End();
 
     for ( std::unique_ptr<Client> &client : _clients )
-    {
-        if ( !client->ToldOver )
-            Send(*client, end);
-
-        client->ToldOver = true;
-    }
+        Send(*client, end);
 }
 
 // The lobby to everyone, when it changed
@@ -234,16 +229,6 @@ void Server::TellLobby()
         Send(*client, msg);
 
     _lobbyChanged = false;
-}
-
-void Server::LevelOver()
-{
-    if ( !_session.IsOpen() )
-        return;
-
-    _levelOver = true;
-    TellOver();
-    _session.Flush();
 }
 
 void Server::Close()
@@ -626,7 +611,7 @@ void Server::SendUnit(uint32_t client, const World::ControlledUnit &unit)
 {
     Client *c = Find(client);
 
-    if ( c && c->HasView && !c->ToldOver )
+    if ( c && c->HasView )
         Send(*c, World::ViewStream::Unit(unit));
 }
 
@@ -651,7 +636,7 @@ void Server::SendPrototypes(const std::string &protos)
 
     for ( std::unique_ptr<Client> &client : _clients )
     {
-        if ( !client->HasView || client->ToldOver || client->ProtosHash == hash )
+        if ( !client->HasView || client->ProtosHash == hash )
             continue;
 
         if ( msg.empty() )
@@ -669,11 +654,6 @@ void Server::Service()
 
     Poll();
     TellLobby();
-
-    // Those who come when the level is over are told so at once
-    if ( _levelOver )
-        TellOver();
-
     _session.Flush();
 }
 
@@ -742,14 +722,9 @@ void Server::Step(int level, const std::string &levelDescription, const World::R
     TellLobby();
 
     std::string step, image;
-    _levelOver = false;
 
     for ( std::unique_ptr<Client> &client : _clients )
     {
-        // Their stream ended with the level before
-        if ( client->ToldOver )
-            continue;
-
         // The view after this step, to read the next ones from: to those
         // who just came, and to everyone when it was taken anew
         if ( SendView(*client, level, levelDescription, recorder, image) )
@@ -771,12 +746,11 @@ void Server::Welcome(int level, const std::string &levelDescription, const World
 
     std::string image;
     bool sent = false;
-    _levelOver = false;
 
     // Those who have the view get on with the next step
     for ( std::unique_ptr<Client> &client : _clients )
     {
-        if ( !client->HasView && !client->ToldOver )
+        if ( !client->HasView )
             sent |= SendView(*client, level, levelDescription, recorder, image);
     }
 

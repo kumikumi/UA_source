@@ -2167,7 +2167,6 @@ static bool RunServer()
     server.SetUnitSchema(World::State::MakeUnitSchema(ypaworld));
 
     RunHeadless();
-    server.LevelOver();
     server.Close();
     return true;
 }

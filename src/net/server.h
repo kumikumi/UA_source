@@ -196,12 +196,6 @@ public:
     // tells everyone of the lobby when it changed
     void Service();
 
-    // The level is over while the server goes on: tells everyone that the
-    // stream has ended, and those who come after it, until a level is
-    // recorded again. What they're told ends their game: they don't get
-    // another level's steps.
-    void LevelOver();
-
     // The game was left: tells everyone, and closes
     void Close();
 
@@ -242,7 +236,6 @@ protected:
         std::unique_ptr<z_stream_s> Packer;
         bool HasLevel = false;
         bool HasView = false;
-        bool ToldOver = false;  // Sent the stream's end
         uint32_t ViewEpoch = 0; // Of the recorder's view they have
         uint32_t Player = 0;    // Who they play as
         bool PlayerToSend = false;
@@ -272,7 +265,6 @@ protected:
     std::vector<std::unique_ptr<Client>> _clients;
     std::vector<Request> _requests;
     World::State::Schema _unitSchema;
-    bool _levelOver = false; // No level is there to play
     uint64_t _unpacked = 0, _sent = 0;
 
     Lobby _lobby;
