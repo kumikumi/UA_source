@@ -435,6 +435,20 @@ public:
     // place on it, if it has one, else where it is
     void CameraPose(vec3d &position, mat3x3 &rotation) const;
 
+    // What's drawn of the effects that run by the clock, which frames work
+    // out too (World::FrameMaker): its scale while it's made, by the time
+    // left of it (_scale_time); while it's beamed away, by the time it's
+    // grown for; and its wreck's plasma: how long it lasts, how big it is
+    // by the time left of it, from as big as it starts, and how far it's
+    // turned by the time it's shrunk for
+    static double CreationScale(int timeLeft);
+    static vec3d BeamingScale(int time);
+    static int PlasmaDuration(int energyMax);
+    static float PlasmaScale(int timeLeft, int duration, float startScale);
+    static double PlasmaSpin(float maxrot, int time);
+
+    static constexpr float PlasmaStartScale = 0.75;
+
     virtual void HandBrake(update_msg *arg);
     virtual void CreationTimeUpdate(update_msg *arg);
     virtual size_t IsDestroyed();
@@ -779,6 +793,6 @@ protected:
     NC_STACK_ypaworld *_world;
 };
 
-void ShrinkAndSpinPlasma(NC_STACK_ypabact *bact, int plasmaDuration, int frameTime, float maxScale);
+void ShrinkAndSpinPlasma(NC_STACK_ypabact *bact, int plasmaDuration, int frameTime);
 
 #endif // YBACT_H_INCLUDED

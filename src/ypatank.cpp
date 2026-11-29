@@ -1190,13 +1190,7 @@ void NC_STACK_ypatank::ApplyImpulse(TImpulse *arg)
 
 void NC_STACK_ypatank::TankAbsorbPlasmaEnergy(NC_STACK_ypabact *bact2)
 {
-    int plasmaLifetime = (float)bact2->_energy_max * 0.7;
-
-    if ( plasmaLifetime < 10000 )
-        plasmaLifetime = 10000;
-
-    if ( plasmaLifetime > 25000 )
-        plasmaLifetime = 25000;
+    int plasmaLifetime = PlasmaDuration(bact2->_energy_max);
 
     float gain = (float)bact2->_scale_time * 0.2 / (float)plasmaLifetime * (float)bact2->_energy_max;
 

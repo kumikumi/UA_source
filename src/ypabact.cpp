@@ -3957,13 +3957,7 @@ size_t NC_STACK_ypabact::CrashOrLand(TCrashLandStep *arg)
 
 void AbsorbPlasmaEnergy(NC_STACK_ypabact *bact, NC_STACK_ypabact *plasmaUnit)
 {
-    int plasmaDuration = (int)((float)plasmaUnit->_energy_max * 0.7);
-
-    if ( plasmaDuration < 10000 )
-        plasmaDuration = 10000;
-
-    if ( plasmaDuration > 25000 )
-        plasmaDuration = 25000;
+    int plasmaDuration = NC_STACK_ypabact::PlasmaDuration(plasmaUnit->_energy_max);
 
     int energyGain = (float)plasmaUnit->_scale_time * 0.2 / (float)plasmaDuration * (float)plasmaUnit->_energy_max;
 
@@ -4908,6 +4902,54 @@ void NC_STACK_ypabact::CameraPose(vec3d &position, mat3x3 &rotation) const
     }
 }
 
+double NC_STACK_ypabact::CreationScale(int timeLeft)
+{
+    return 0.9 / ((float)timeLeft / 1000.0 + 0.9) + 0.1;
+}
+
+vec3d NC_STACK_ypabact::BeamingScale(int time)
+{
+    // It stretches up to 30 times as tall for two thirds of its 3 s, then
+    // back
+    float growFraction = 0.66;
+
+    if ( time >= 1980.0 )
+        return vec3d(1.0, 30.0, 1.0) - vec3d::OY( (time - 1980.0) * 30.0 / 1020.0 );
+
+    return vec3d(1.0, 0.0, 1.0) + vec3d::OY( (30 * time)/ (growFraction * 3000.0) );
+}
+
+int NC_STACK_ypabact::PlasmaDuration(int energyMax)
+{
+    int duration = energyMax * 0.7;
+
+    if ( duration < 10000 )
+        duration = 10000;
+
+    if ( duration > 25000 )
+        duration = 25000;
+
+    return duration;
+}
+
+float NC_STACK_ypabact::PlasmaScale(int timeLeft, int duration, float startScale)
+{
+    if (duration == 0)
+        duration = 1;
+
+    float scale = sqrt( (float)timeLeft / (float)duration ) * startScale;
+
+    if ( scale < 0.0 )
+        scale = 0;
+
+    return scale;
+}
+
+double NC_STACK_ypabact::PlasmaSpin(float maxrot, int time)
+{
+    return maxrot * 2.0 * (float)time * 0.001;
+}
+
 void NC_STACK_ypabact::VisitState(World::State::Visitor &v)
 {
     VisitView(v);
@@ -5170,10 +5212,7 @@ void NC_STACK_ypabact::CreationTimeUpdate(update_msg *arg)
     {
         _status_flg |= BACT_STFLAG_SCALE;
 
-        if ( _scale_time < 0 )
-            _scale = vec3d(1.0);
-        else
-            _scale = vec3d( 0.9 / ((float)_scale_time / 1000.0 + 0.9) + 0.1 );
+        _scale = vec3d( CreationScale(_scale_time) );
 
         _rotation = mat3x3::RotateY( 2.5 / _scale.x * ftime ) * _rotation;
     }
@@ -6663,8 +6702,6 @@ size_t NC_STACK_ypabact::TargetAssess(TTargetAssess *arg)
 
 void NC_STACK_ypabact::BeamingTimeUpdate(update_msg *arg)
 {
-    float growFraction = 0.66;
-
     if ( _scale_delay <= 0 )
     {
         if ( _scale_time >= 1980.0 )
@@ -6688,7 +6725,7 @@ void NC_STACK_ypabact::BeamingTimeUpdate(update_msg *arg)
             {
                 _status_flg |= BACT_STFLAG_SCALE;
 
-                _scale = vec3d(1.0, 30.0, 1.0) - vec3d::OY( (_scale_time - 1980.0) * 30.0 / 1020.0 );
+                _scale = BeamingScale(_scale_time);
             }
         }
         else
@@ -6705,7 +6742,7 @@ void NC_STACK_ypabact::BeamingTimeUpdate(update_msg *arg)
 
             _status_flg |= BACT_STFLAG_SCALE;
 
-            _scale = vec3d(1.0, 0.0, 1.0) + vec3d::OY( (30 * _scale_time)/ (growFraction * 3000.0) );
+            _scale = BeamingScale(_scale_time);
         }
 
         _scale_time += arg->frameTime;
@@ -6929,15 +6966,7 @@ void ypabact_NetUpdate_VPHACKS(NC_STACK_ypabact *bact, update_msg *upd)
 {
     if ( bact->_vp_extra_mode == 1 )
     {
-        int engy = bact->_energy_max * 0.7;
-
-        if ( engy < 10000 )
-            engy = 10000;
-
-        if ( engy > 25000 )
-            engy = 25000;
-
-        ShrinkAndSpinPlasma(bact, engy, upd->frameTime, 0.75);
+        ShrinkAndSpinPlasma(bact, NC_STACK_ypabact::PlasmaDuration(bact->_energy_max), upd->frameTime);
         bact->_scale_time -= upd->frameTime;
 
         if ( bact->_scale_time < 0 )
@@ -7438,17 +7467,10 @@ void NC_STACK_ypabact::ChangeSectorEnergy(TSectorDamage *arg)
     }
 }
 
-void ShrinkAndSpinPlasma(NC_STACK_ypabact *bact, int plasmaDuration, int frameTime, float maxScale)
+void ShrinkAndSpinPlasma(NC_STACK_ypabact *bact, int plasmaDuration, int frameTime)
 {
-    if (plasmaDuration == 0)
-        plasmaDuration = 1;
-
-    bact->_vp_extra[0].scale = sqrt( (float)bact->_scale_time / (float)plasmaDuration ) * maxScale;
-
-    if ( bact->_vp_extra[0].scale < 0.0 )
-        bact->_vp_extra[0].scale = 0;
-
-    bact->_vp_extra[0].rotate = mat3x3::RotateY(bact->_maxrot * 2.0 * (float)frameTime * 0.001) * bact->_vp_extra[0].rotate;
+    bact->_vp_extra[0].scale = NC_STACK_ypabact::PlasmaScale(bact->_scale_time, plasmaDuration, NC_STACK_ypabact::PlasmaStartScale);
+    bact->_vp_extra[0].rotate = mat3x3::RotateY( NC_STACK_ypabact::PlasmaSpin(bact->_maxrot, frameTime) ) * bact->_vp_extra[0].rotate;
 }
 
 void NC_STACK_ypabact::DeadTimeUpdate(update_msg *arg)
@@ -7469,13 +7491,7 @@ void NC_STACK_ypabact::DeadTimeUpdate(update_msg *arg)
 
         if ( _owner && _bact_type != BACT_TYPES_MISSLE && _vp_genesis )
         {
-            int plasmaDuration = _energy_max * 0.7;
-
-            if ( plasmaDuration < 10000 )
-                plasmaDuration = 10000;
-
-            if ( plasmaDuration > 25000 )
-                plasmaDuration = 25000;
+            int plasmaDuration = PlasmaDuration(_energy_max);
 
             if ( _vp_extra[0].flags & EVPROTO_FLAG_ACTIVE )
             {
@@ -7498,7 +7514,7 @@ void NC_STACK_ypabact::DeadTimeUpdate(update_msg *arg)
                 }
                 else
                 {
-                    ShrinkAndSpinPlasma(this, plasmaDuration, arg->frameTime, 0.75);
+                    ShrinkAndSpinPlasma(this, plasmaDuration, arg->frameTime);
 
                     if ( _yls_time <= 0 )
                         _status_flg |= BACT_STFLAG_NORENDER;
@@ -7507,7 +7523,7 @@ void NC_STACK_ypabact::DeadTimeUpdate(update_msg *arg)
             else
             {
                 _scale_time = plasmaDuration;
-                _vp_extra[0].scale = 0.75;
+                _vp_extra[0].scale = PlasmaStartScale;
                 _vp_extra[0].pos = _position;
                 _vp_extra[0].rotate = _rotation;
                 _vp_extra[0].model = _vp_genesis;
@@ -7518,7 +7534,7 @@ void NC_STACK_ypabact::DeadTimeUpdate(update_msg *arg)
                     uamessage_startPlasma splMsg;
                     splMsg.msgID = UAMSG_STARTPLASMA;
                     splMsg.owner = _owner;
-                    splMsg.scale = 0.75;
+                    splMsg.scale = PlasmaStartScale;
                     splMsg.time = plasmaDuration;
                     splMsg.id = _gid;
                     splMsg.pos = _position;

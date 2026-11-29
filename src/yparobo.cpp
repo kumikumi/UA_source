@@ -1017,7 +1017,7 @@ void NC_STACK_yparobo::wallow(update_msg *arg)
         if (gun.gun_obj)
         {
             TUnitPlacement placement;
-            placement.pos = _position + _rotation.Transpose().Transform(gun.pos);
+            placement.pos = GunPosition(_position, _rotation, gun.pos);
             placement.flags = 4;
 
             gun.gun_obj->SetPosition(&placement);
@@ -4321,7 +4321,7 @@ void NC_STACK_yparobo::Move(move_msg *arg)
         if (gun.gun_obj)
         {
             TUnitPlacement gunPlacement;
-            gunPlacement.pos = _position + _rotation.Transpose().Transform( gun.pos );
+            gunPlacement.pos = GunPosition(_position, _rotation, gun.pos);
             gunPlacement.flags = 4;
 
             gun.gun_obj->SetPosition(&gunPlacement);
@@ -4535,7 +4535,7 @@ size_t NC_STACK_yparobo::SetPosition(TUnitPlacement *arg)
         if (gun.gun_obj)
         {
             TUnitPlacement gunPlacement;
-            gunPlacement.pos = _position + _rotation.Transpose().Transform(gun.pos);
+            gunPlacement.pos = GunPosition(_position, _rotation, gun.pos);
             gunPlacement.flags = 4;
 
             gun.gun_obj->SetPosition(&gunPlacement);
@@ -5032,11 +5032,7 @@ void NC_STACK_yparobo::DeadTimeUpdate(update_msg *arg)
         return;
     }
 
-    int plasmaTime = (float)_energy_max * 0.7;
-    if ( plasmaTime < 10000 )
-        plasmaTime = 10000;
-    if ( plasmaTime > 25000 )
-        plasmaTime = 25000;
+    int plasmaTime = PlasmaDuration(_energy_max);
 
     if ( _vp_extra[0].flags & EVPROTO_FLAG_ACTIVE )
     {
@@ -5422,7 +5418,7 @@ void NC_STACK_yparobo::setROBO_proto(World::TRoboProto *proto)
     {
         TUnitSpawn gun_req;
 
-        gun_req.pos = _position + _rotation.Transpose().Transform(gun.pos);
+        gun_req.pos = GunPosition(_position, _rotation, gun.pos);
 
         gun_req.vehicle_id = gun.robo_gun_type;
 
@@ -5638,6 +5634,16 @@ int NC_STACK_yparobo::getROBO_fillMode()
 std::vector<World::TRoboGun> &NC_STACK_yparobo::GetGuns()
 {
     return _roboGuns;
+}
+
+vec3d NC_STACK_yparobo::GunPosition(const vec3d &position, const mat3x3 &rotation, const vec3d &mount)
+{
+    return position + rotation.Transpose().Transform(mount);
+}
+
+vec3d NC_STACK_yparobo::GunMount(const vec3d &position, const mat3x3 &rotation, const vec3d &gunPosition)
+{
+    return rotation.Transform(gunPosition - position);
 }
 
 int NC_STACK_yparobo::getROBO_epChangeplace()

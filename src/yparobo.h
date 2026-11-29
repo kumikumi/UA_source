@@ -203,6 +203,11 @@ public:
     virtual int getROBO_battBeam();
     virtual int getROBO_fillMode();
     virtual std::vector<World::TRoboGun> &GetGuns();
+
+    // Where a gun mounted at a place on a host station (World::TRoboGun::
+    // pos) is, with the station where it is and turned as it is; and back
+    static vec3d GunPosition(const vec3d &position, const mat3x3 &rotation, const vec3d &mount);
+    static vec3d GunMount(const vec3d &position, const mat3x3 &rotation, const vec3d &gunPosition);
     virtual int getROBO_epChangeplace();
     virtual int getROBO_epReconnoitre();
     virtual int getROBO_epRobo();
