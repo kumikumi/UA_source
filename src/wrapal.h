@@ -172,8 +172,8 @@ protected:
     WALStream(waldev *dev);
     ~WALStream();
 
-    virtual size_t _read(void *buf, size_t bufsz, int32_t *endTs);
-    virtual void _rewind() {};
+    virtual size_t _read(void *buf, size_t bufsz, int32_t *endTs) override;
+    virtual void _rewind() override {};
     virtual void _stop() override;
     
     std::queue< TSSamples >_queue;

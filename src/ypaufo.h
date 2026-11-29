@@ -7,15 +7,15 @@
 class NC_STACK_ypaufo: public NC_STACK_ypabact
 {
 public:
-    virtual size_t Init(IDVList &stak);
-    virtual size_t Deinit();
+    virtual size_t Init(IDVList &stak) override;
+    virtual size_t Deinit() override;
     virtual size_t SetParameters(IDVList &stak) override;
-    virtual void AI_layer3(update_msg *arg);
-    virtual void User_layer(update_msg *arg);
-    virtual void Move(move_msg *arg);
+    virtual void AI_layer3(update_msg *arg) override;
+    virtual void User_layer(update_msg *arg) override;
+    virtual void Move(move_msg *arg) override;
     static int EnginePitch(const EngineSpecs &engine, const TSampleData *sample, float speed);
-    virtual size_t SetPosition(TUnitPlacement *arg);
-    virtual void Renew();
+    virtual size_t SetPosition(TUnitPlacement *arg) override;
+    virtual void Renew() override;
     virtual void VisitInternal(World::State::Visitor &v) override;
 
     NC_STACK_ypaufo() 
@@ -28,7 +28,7 @@ public:
     };
     virtual ~NC_STACK_ypaufo() {};
     
-    virtual const std::string ClassName() const {
+    virtual const std::string ClassName() const override {
         return __ClassName;
     };
 

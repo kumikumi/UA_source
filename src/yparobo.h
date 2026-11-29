@@ -56,30 +56,30 @@ struct robo_loct1
 class NC_STACK_yparobo: public NC_STACK_ypabact
 {
 public:
-    virtual size_t Init(IDVList &stak);
-    virtual size_t Deinit();
+    virtual size_t Init(IDVList &stak) override;
+    virtual size_t Deinit() override;
     virtual size_t SetParameters(IDVList &stak) override;
-    virtual void AI_layer1(update_msg *arg);
-    virtual void AI_layer3(update_msg *arg);
-    virtual void User_layer(update_msg *arg);
-    virtual void Move(move_msg *arg);
+    virtual void AI_layer1(update_msg *arg) override;
+    virtual void AI_layer3(update_msg *arg) override;
+    virtual void User_layer(update_msg *arg) override;
+    virtual void Move(move_msg *arg) override;
     static int EnginePitch(const EngineSpecs &engine, const TSampleData *sample, float speed);
-    virtual void Die();
-    virtual size_t SetPosition(TUnitPlacement *arg);
-    virtual void EnergyInteract(update_msg *arg);
-    virtual void Renew();
+    virtual void Die() override;
+    virtual size_t SetPosition(TUnitPlacement *arg) override;
+    virtual void EnergyInteract(update_msg *arg) override;
+    virtual void Renew() override;
     virtual void VisitView(World::State::Visitor &v) override;
     virtual void VisitInternal(World::State::Visitor &v) override;
-    virtual void HandBrake(update_msg *);
-    virtual void CorrectPositionOnLand();
-    virtual void DeadTimeUpdate(update_msg *arg);
+    virtual void HandBrake(update_msg *) override;
+    virtual void CorrectPositionOnLand() override;
+    virtual void DeadTimeUpdate(update_msg *arg) override;
     virtual void FindMatchingCommander(TCommanderSearch *arg);
     virtual size_t GetTargetByCommandID(setTarget_msg *arg);
 
     NC_STACK_yparobo();
     virtual ~NC_STACK_yparobo() {};
     
-    virtual const std::string ClassName() const {
+    virtual const std::string ClassName() const override {
         return __ClassName;
     };
 
@@ -192,7 +192,7 @@ public:
     virtual void setROBO_robDelay(int);
     virtual void setROBO_recDelay(int);
 
-    virtual World::TRoboCollSet *getBACT_collNodes()
+    virtual World::TRoboCollSet *getBACT_collNodes() override
     { return &_roboColls; }
     
     virtual int getROBO_epConquer();

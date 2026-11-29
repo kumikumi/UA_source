@@ -11,16 +11,16 @@ class NC_STACK_area;
 class NC_STACK_area: public NC_STACK_ade
 {
 public:
-    virtual size_t Init(IDVList &stak);
-    virtual size_t Deinit();
-    virtual size_t LoadingFromIFF(IFFile **file);
+    virtual size_t Init(IDVList &stak) override;
+    virtual size_t Deinit() override;
+    virtual size_t LoadingFromIFF(IFFile **file) override;
     virtual size_t SaveIntoIFF(IFFile **file);
 
     NC_STACK_area() {
     };
     virtual ~NC_STACK_area() {};
     
-    virtual const std::string ClassName() const {
+    virtual const std::string ClassName() const override {
         return __ClassName;
     };
 

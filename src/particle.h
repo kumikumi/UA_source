@@ -28,10 +28,10 @@ public:
         vec3d end;
     };
     
-    virtual size_t Init(IDVList &stak);
-    virtual size_t Deinit();
-    virtual size_t LoadingFromIFF(IFFile **file);
-    virtual size_t SavingIntoIFF(IFFile **file);
+    virtual size_t Init(IDVList &stak) override;
+    virtual size_t Deinit() override;
+    virtual size_t LoadingFromIFF(IFFile **file) override;
+    virtual size_t SavingIntoIFF(IFFile **file) override;
     virtual size_t Emit(TObjectRenderParams *arg, InstanceOpts * opts = NULL);
     virtual void SetAccel(const vec3d &start, const vec3d &end);
     virtual void SetMagnify(const vec3d &start, const vec3d &end);
@@ -43,7 +43,7 @@ public:
     
     virtual ~NC_STACK_particle() {};
     
-    virtual const std::string ClassName() const {
+    virtual const std::string ClassName() const override {
         return __ClassName;
     };
     
@@ -65,7 +65,7 @@ public:
         PRTCL_ATT_PPADE = 0x8000200B
     };
 
-    virtual void setADE_depthFade(int);
+    virtual void setADE_depthFade(int) override;
 
     virtual void SetStartSpeed(int);
     virtual void SetNumContexts(int);

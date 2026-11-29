@@ -40,13 +40,13 @@ protected:
     };
         
 public:
-    virtual size_t Init(IDVList &stak);
-    virtual size_t Deinit();
+    virtual size_t Init(IDVList &stak) override;
+    virtual size_t Deinit() override;
 
     NC_STACK_Obj3D();
     virtual ~NC_STACK_Obj3D();
 
-    virtual const std::string ClassName() const {
+    virtual const std::string ClassName() const override {
         return __ClassName;
     };
 

@@ -81,13 +81,13 @@ struct d3dsMaterial
 class NC_STACK_3ds: public NC_STACK_base
 {
 public:
-    virtual size_t Init(IDVList &stak);
-    virtual size_t Deinit();
+    virtual size_t Init(IDVList &stak) override;
+    virtual size_t Deinit() override;
 
     NC_STACK_3ds();
     virtual ~NC_STACK_3ds();
 
-    virtual const std::string ClassName() const {
+    virtual const std::string ClassName() const override {
         return __ClassName;
     };
 

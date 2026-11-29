@@ -41,19 +41,19 @@ struct ResBmpAnm
 class NC_STACK_bmpanim: public NC_STACK_bitmap
 {
 public:
-    virtual size_t Init(IDVList &stak);
-    virtual size_t Deinit();
-    virtual size_t LoadingFromIFF(IFFile **file);
-    virtual size_t SavingIntoIFF(IFFile **file);
-    virtual rsrc * CreateResource(IDVList &stak);
-    virtual size_t FreeResource(rsrc *pres);
-    virtual size_t SaveResource(TSaveResourceParams *sv);
-    virtual void SetTime(int32_t timeStamp, int32_t frameTime);
+    virtual size_t Init(IDVList &stak) override;
+    virtual size_t Deinit() override;
+    virtual size_t LoadingFromIFF(IFFile **file) override;
+    virtual size_t SavingIntoIFF(IFFile **file) override;
+    virtual rsrc * CreateResource(IDVList &stak) override;
+    virtual size_t FreeResource(rsrc *pres) override;
+    virtual size_t SaveResource(TSaveResourceParams *sv) override;
+    virtual void SetTime(int32_t timeStamp, int32_t frameTime) override;
 
     NC_STACK_bmpanim() {};
     virtual ~NC_STACK_bmpanim() {};
     
-    virtual const std::string ClassName() const {
+    virtual const std::string ClassName() const override {
         return __ClassName;
     };
 
@@ -75,15 +75,15 @@ public:
     //Get
     virtual ResBitmap * GetBitmap(int frameid = -1) override;
     virtual std::vector<tUtV> &GetOutline(int frameid = -1) override;
-    virtual int getBMD_width();
-    virtual int getBMD_height();
+    virtual int getBMD_width() override;
+    virtual int getBMD_height() override;
     virtual int getBANM_animtype();
     
     virtual bool IsDynamic() const override { return true; };
     virtual uint32_t GetFramesCount() const override;
     virtual uint32_t GetCurrentFrameID() const override;
     
-    virtual void PrepareTexture( bool force = false );
+    virtual void PrepareTexture( bool force = false ) override;
     
     
     

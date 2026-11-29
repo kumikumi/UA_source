@@ -20,14 +20,14 @@ public:
     };
     
 public:
-    virtual size_t Init(IDVList &stak);
-    virtual size_t LoadingFromIFF(IFFile **file);
-    virtual size_t SaveIntoIFF(IFFile **file);
+    virtual size_t Init(IDVList &stak) override;
+    virtual size_t LoadingFromIFF(IFFile **file) override;
+    virtual size_t SaveIntoIFF(IFFile **file) override;
 
     NC_STACK_amesh() {};
     virtual ~NC_STACK_amesh() {};
     
-    virtual const std::string ClassName() const {
+    virtual const std::string ClassName() const override {
         return __ClassName;
     };
 

@@ -7,16 +7,16 @@
 class NC_STACK_ypagun: public NC_STACK_ypabact
 {
 public:
-    virtual size_t Init(IDVList &stak);
-    virtual size_t Deinit();
+    virtual size_t Init(IDVList &stak) override;
+    virtual size_t Deinit() override;
     virtual size_t SetParameters(IDVList &stak) override;
-    virtual void AI_layer3(update_msg *arg);
-    virtual void User_layer(update_msg *arg);
-    virtual void FightWithBact(TFightTarget *arg);
-    virtual void Die();
-    virtual size_t SetPosition(TUnitPlacement *arg);
-    virtual void EnergyInteract(update_msg *arg);
-    virtual void Renew();
+    virtual void AI_layer3(update_msg *arg) override;
+    virtual void User_layer(update_msg *arg) override;
+    virtual void FightWithBact(TFightTarget *arg) override;
+    virtual void Die() override;
+    virtual size_t SetPosition(TUnitPlacement *arg) override;
+    virtual void EnergyInteract(update_msg *arg) override;
+    virtual void Renew() override;
     virtual void VisitView(World::State::Visitor &v) override;
     virtual void VisitInternal(World::State::Visitor &v) override;
     virtual bool TestTargetSector(const NC_STACK_ypabact *) const override;
@@ -39,7 +39,7 @@ public:
     };
     virtual ~NC_STACK_ypagun() {};
     
-    virtual const std::string ClassName() const {
+    virtual const std::string ClassName() const override {
         return __ClassName;
     };
 

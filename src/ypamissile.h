@@ -52,7 +52,7 @@ public:
     NC_STACK_ypamissile();
     virtual ~NC_STACK_ypamissile() {};
     
-    virtual const std::string ClassName() const {
+    virtual const std::string ClassName() const override {
         return __ClassName;
     };
 

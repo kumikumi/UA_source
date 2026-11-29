@@ -7,19 +7,19 @@
 class NC_STACK_ypacar: public NC_STACK_ypatank
 {
 public:
-    virtual size_t Init(IDVList &stak);
-    virtual size_t Deinit();
+    virtual size_t Init(IDVList &stak) override;
+    virtual size_t Deinit() override;
     virtual void Renew() override;
     virtual void VisitInternal(World::State::Visitor &v) override;
     virtual size_t SetParameters(IDVList &stak) override;
-    virtual void User_layer(update_msg *arg);
-    virtual int AlignVehicleAI(float dtime, vec3d *pNormal);
-    virtual int AlignVehicleUser(float dtime, const vec3d &oldDir);
+    virtual void User_layer(update_msg *arg) override;
+    virtual int AlignVehicleAI(float dtime, vec3d *pNormal) override;
+    virtual int AlignVehicleUser(float dtime, const vec3d &oldDir) override;
 
     NC_STACK_ypacar();
     virtual ~NC_STACK_ypacar() {};
 
-    virtual const std::string ClassName() const {
+    virtual const std::string ClassName() const override {
         return __ClassName;
     };
 

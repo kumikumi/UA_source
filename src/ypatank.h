@@ -28,34 +28,34 @@ public:
         COLL_HILL_R = (1 << 3),
     };
 public:
-    virtual size_t Init(IDVList &stak);
-    virtual size_t Deinit();
+    virtual size_t Init(IDVList &stak) override;
+    virtual size_t Deinit() override;
     virtual size_t SetParameters(IDVList &stak) override;
-    virtual void AI_layer3(update_msg *arg);
-    virtual void User_layer(update_msg *arg);
-    virtual void Move(move_msg *arg);
+    virtual void AI_layer3(update_msg *arg) override;
+    virtual void User_layer(update_msg *arg) override;
+    virtual void Move(move_msg *arg) override;
     static int EnginePitch(const EngineSpecs &engine, const TSampleData *sample, float speed);
-    virtual size_t SetPosition(TUnitPlacement *arg);
-    virtual void ApplyImpulse(TImpulse *arg);
-    virtual size_t CollisionWithBact(int arg);
-    virtual void Recoil(TCollisionNormal *arg);
-    virtual void Renew();
+    virtual size_t SetPosition(TUnitPlacement *arg) override;
+    virtual void ApplyImpulse(TImpulse *arg) override;
+    virtual size_t CollisionWithBact(int arg) override;
+    virtual void Recoil(TCollisionNormal *arg) override;
+    virtual void Renew() override;
     virtual void VisitInternal(World::State::Visitor &v) override;
-    virtual size_t CheckFireAI(TFireCheck *arg);
+    virtual size_t CheckFireAI(TFireCheck *arg) override;
     virtual bool TestTargetSector(const NC_STACK_ypabact * cel_unit) const override;
-    virtual void CorrectPositionOnLand();
+    virtual void CorrectPositionOnLand() override;
     virtual int AlignVehicleAI(float dtime, vec3d *pNormal);
     virtual int AlignVehicleUser(float dtime, const vec3d &oldDir);
 
     NC_STACK_ypatank();
     virtual ~NC_STACK_ypatank() {};
     
-    virtual const std::string ClassName() const {
+    virtual const std::string ClassName() const override {
         return __ClassName;
     };
     
     
-    virtual bool IsGroundUnit() const { return true; };
+    virtual bool IsGroundUnit() const override { return true; };
 
     enum TANK_ATT
     {
