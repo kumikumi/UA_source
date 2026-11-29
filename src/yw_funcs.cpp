@@ -1984,7 +1984,7 @@ void FormatEmptyListItems(NC_STACK_ypaworld *yw, GuiList *lstvw, CmdStream *pos,
         FormatListItem(yw, lstvw, pos, " ");
 }
 
-void ypaworld_func158__network_list_draw(NC_STACK_ypaworld *yw, UserData *usr)
+void DrawNetworkList(NC_STACK_ypaworld *yw, UserData *usr)
 {
     const std::array<std::string, 2> connNames
     { "Host the game"
@@ -2523,7 +2523,7 @@ void DrawGameShellControls(NC_STACK_ypaworld *yw, UserData *usr)
         usr->network_button->Draw();
 
         if ( usr->netSelMode != UserData::NETSCREEN_ENTER_NAME && usr->netSelMode != UserData::NETSCREEN_ENTER_IP)
-            ypaworld_func158__network_list_draw(yw, usr);
+            DrawNetworkList(yw, usr);
         break;
 
     case ENVMODE_SELLOCALE:
