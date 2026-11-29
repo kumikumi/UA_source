@@ -169,26 +169,30 @@ static void MatchClientsPlayers()
     }
 }
 
-// The host took the game back in the last step
-static bool rewoundNotice = false;
+static bool StartDirectLevel();
+
+// What everyone's told with the next step, of what the host did in the last:
+// they got that step as its view anew, without its messages
+static std::string hostNotice;
+
+// The host asked to start the level again, after the step
+static bool restartAsked = false;
 
 // Before a step: what the clients asked for since the last one. A client
 // who joins a faction becomes a new player of it, who goes when they join
 // another, only watch again or leave.
 static void TakeClientsRequests()
 {
-    // A step after the host took the game back, everyone's told: the step
-    // it went back in came to them as its view anew, without its messages
-    if ( rewoundNotice )
+    if ( !hostNotice.empty() )
     {
         TInfoMessage msg;
         msg.Owner = 0;
         msg.unit = NULL;
         msg.Priority = 10;
         msg.MsgID = 0;
-        msg.txt = Locale::Text::Feedback(Locale::FEEDBACK_REWOUND);
+        msg.txt = hostNotice;
         ypaworld->ShowMessage(&msg);
-        rewoundNotice = false;
+        hostNotice.clear();
     }
 
     MatchClientsPlayers();
@@ -261,17 +265,21 @@ static void TakeClientsRequests()
         case Net::Server::Request::REWIND:
             rewind = true;
             break;
+
+        case Net::Server::Request::RESTART:
+            restartAsked = true;
+            break;
         }
     }
 
     // The host took the game back: the level as it was then, played by
     // those who play now, the controls they made since gone. Everyone gets
     // the view anew with the next step.
-    if ( rewind && ypaworld->RewindLevel() )
+    if ( rewind && !restartAsked && ypaworld->RewindLevel() )
     {
         MatchClientsPlayers();
         server.DropControls();
-        rewoundNotice = true;
+        hostNotice = Locale::Text::Feedback(Locale::FEEDBACK_REWOUND);
     }
 
     for ( auto &it : remotePlayers )
@@ -345,8 +353,6 @@ static void ServeClients()
     if ( server.IsOpen() && ypaworld->_recorder.IsRecording() )
         server.Welcome(ypaworld->_levelInfo.LevelID, ypaworld->_levelDescription, ypaworld->_recorder);
 }
-
-static bool StartDirectLevel();
 
 // The level the command line starts the game in: --level, --load or the
 // benchmark's, or the replay it shows (--replay). Nothing of it is written to the player's profile.
@@ -1968,6 +1974,34 @@ static void RunHeadless()
 
         HeadlessStep();
         steps++;
+
+        // The host started the level again: as the server started it,
+        // played by those who play now, and everyone gets it anew
+        if ( restartAsked )
+        {
+            uint64_t restartTicks = SDL_GetTicksNS();
+
+            restartAsked = false;
+            ypaworld->DeleteLevel();
+
+            if ( !StartDirectLevel() )
+            {
+                outcome = "ended, as it couldn't be started again";
+                break;
+            }
+
+            // Not caught up with after: it goes on at the game's speed
+            startTicks += SDL_GetTicksNS() - restartTicks;
+
+            // Its view goes before its first step, which then comes to
+            // everyone with its messages
+            server.ViewAnew();
+            server.DropControls();
+            MatchClientsPlayers();
+            ServeClients();
+            hostNotice = "THE HOST STARTED THE LEVEL AGAIN.";
+            continue;
+        }
 
         if ( steps == checkResumeStep )
         {

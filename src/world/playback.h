@@ -70,11 +70,12 @@ public:
 
     // A game played elsewhere: whether its host stopped it, whether this
     // machine is its host, and the host stopping it or letting it go on,
-    // and taking it back a while
+    // taking it back a while, and starting its level again
     virtual bool Paused() const { return false; }
     virtual bool Hosts() const { return false; }
     virtual void AskPause(bool paused) {}
     virtual void AskRewind() {}
+    virtual void AskRestart() {}
 };
 
 // A recording played back as it was drawn, from any step: the frames of the

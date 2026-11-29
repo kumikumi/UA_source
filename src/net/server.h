@@ -22,7 +22,7 @@ namespace Net
 // What a network game's server and its clients send each other, to tell
 // them from other sessions: change it whenever a message, or what's done
 // with one, changes
-constexpr const char *VERSION = "ua-net-8";
+constexpr const char *VERSION = "ua-net-9";
 
 // What a client sends the server, each message beginning with its type,
 // unpacked; on the reliable channel:
@@ -39,6 +39,7 @@ constexpr const char *VERSION = "ua-net-8";
 //        has the key
 //   'W'  the game goes back a while, as the rewind key takes a level
 //        back: only theirs who has the key
+//   'A'  the level starts again: only theirs who has the key
 //
 // and every step, on the latest-only channel:
 //
@@ -55,6 +56,7 @@ enum ClientMessage : uint8_t
     CLIENT_ORDER = 'O',
     CLIENT_PAUSE = 'P',
     CLIENT_REWIND = 'W',
+    CLIENT_RESTART = 'A',
     CLIENT_CONTROLS = 'C',
 };
 
@@ -133,7 +135,8 @@ public:
             JOIN,  // Owner the faction, 0 for none
             ORDER,  // Order
             LEFT,   // The client is gone
-            REWIND, // The game goes back a while, as its leader asked
+            REWIND,  // The game goes back a while, as its leader asked
+            RESTART, // The level starts again, as its leader asked
         };
 
         Type RequestType = JOIN;
@@ -219,6 +222,10 @@ public:
     // The controls waiting go: they were made for what has been gone back
     // over
     void DropControls();
+
+    // The level started again: everyone gets its view anew, whatever the
+    // recorder's view they had
+    void ViewAnew();
 
     bool IsOpen() const { return _session.IsOpen(); }
     size_t Clients() const { return _clients.size(); }

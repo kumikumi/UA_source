@@ -110,6 +110,7 @@ public:
     bool Hosts() const override { return Leads(); }
     void AskPause(bool paused) override;
     void AskRewind() override;
+    void AskRestart() override;
 
     // What came so far, as it came and unpacked, and the steps
     uint64_t BytesReceived() const { return _received; }

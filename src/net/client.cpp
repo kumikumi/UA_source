@@ -79,6 +79,11 @@ void Client::AskRewind()
     SendToServer(std::string(1, (char)CLIENT_REWIND));
 }
 
+void Client::AskRestart()
+{
+    SendToServer(std::string(1, (char)CLIENT_RESTART));
+}
+
 void Client::SetReady(bool ready)
 {
     std::string msg{(char)CLIENT_READY, (char)(ready ? 1 : 0)};

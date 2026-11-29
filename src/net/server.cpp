@@ -442,6 +442,18 @@ void Server::Receive(const Event &event)
         }
         return;
 
+    case CLIENT_RESTART:
+        if ( size != 1 )
+            break;
+
+        if ( member->Leader && _lobby.Started )
+        {
+            ypa_log_out("Server: %s starts the level again\n", client->Name.c_str());
+            request.RequestType = Request::RESTART;
+            _requests.push_back(request);
+        }
+        return;
+
     case CLIENT_START:
         if ( size != 1 )
             break;
@@ -575,6 +587,12 @@ void Server::SetPlayer(uint32_t client, uint32_t player, uint8_t owner)
 
         m->Faction = faction;
     }
+}
+
+void Server::ViewAnew()
+{
+    for ( std::unique_ptr<Client> &client : _clients )
+        client->HasView = false;
 }
 
 void Server::DropControls()

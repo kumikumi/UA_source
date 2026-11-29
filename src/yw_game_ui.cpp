@@ -7116,7 +7116,10 @@ void NC_STACK_ypaworld::ExitMenuHandleInput(TInputState *inpt)
                 break;
 
             case 11:
-                _levelInfo.State = TLevelInfo::STATE_RESTART;
+                if ( PlayingLive() )
+                    _replay->AskRestart();
+                else
+                    _levelInfo.State = TLevelInfo::STATE_RESTART;
                 break;
 
             case 13:
@@ -7156,10 +7159,11 @@ void NC_STACK_ypaworld::ExitMenuHandleInput(TInputState *inpt)
         if ( UserUnitOf(this).Status == BACT_STATUS_DEAD || (_GameShell && _GameShell->DirectStart) )
             disabledFlags |= 0x200;
 
-        // Nor is a game played here that runs at another machine saved,
-        // loaded or started again from this one; it's only watched again
+        // Nor is a game played here that runs at another machine saved or
+        // loaded from this one: it's only watched again. Its host starts it
+        // again, for everyone.
         if ( PlayingLive() )
-            disabledFlags = (disabledFlags & ~0x200) | 0xC00;
+            disabledFlags = (disabledFlags & ~0xA00) | 0x400 | (_replay->Hosts() ? 0 : 0x800);
 
         if ( inpt->ClickInf.selected_btn == &exit_menu )
         {
