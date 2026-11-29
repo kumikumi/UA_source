@@ -3,6 +3,7 @@
 #include <unordered_map>
 
 #include "../yw.h"
+#include "../yparobo.h"
 #include "../log.h"
 #include "history.h"
 #include "recorder.h"
@@ -178,7 +179,7 @@ struct Replay::Player
 
     // A unit's, the same in every class: the view lists the base class's
     // fields first
-    ViewField UnitOwner, UnitStatus, UnitFlags, UnitParent, UnitKiller, UnitPosition;
+    ViewField UnitOwner, UnitStatus, UnitFlags, UnitParent, UnitKiller, UnitPosition, UnitRotation, UnitRides;
 
     // As the steps played left them
     std::vector<uint8_t> Owners, Purposes;             // Each sector's
@@ -193,6 +194,9 @@ struct Replay::Player
     bool End = false;
 
     void FindEvents();
+
+    // Where a unit of the view is: a host station's gun on the station
+    vec3f Position(const ObjectsVersions &view, const std::string &data) const;
 };
 
 static const uint8_t UnitKinds[] = {State::KIND_UNIT + BACT_TYPES_BACT, State::KIND_UNIT + BACT_TYPES_TANK,
@@ -254,6 +258,8 @@ bool Replay::Open(const std::string &path, const LevelLayout &level)
     p->UnitParent = FindField(schema, anyUnit, "parent");
     p->UnitKiller = FindField(schema, anyUnit, "killer");
     p->UnitPosition = FindField(schema, anyUnit, "position");
+    p->UnitRotation = FindField(schema, anyUnit, "rotation");
+    p->UnitRides = FindField(schema, anyUnit, "rides");
 
     if ( !p->Time.Found || !p->SectorOwner.Found || !p->UnitStatus.Found || !p->UnitPosition.Found ||
          p->UnitPosition.Type != State::T_FIXED || p->UnitPosition.Size != 12 )
@@ -367,6 +373,29 @@ bool Replay::AtEnd() const
     return !_player || (_player->End && !_player->Pending);
 }
 
+vec3f Replay::Player::Position(const ObjectsVersions &view, const std::string &data) const
+{
+    int32_t fixed[3];
+    memcpy(fixed, data.data() + UnitPosition.Offset, sizeof(fixed));
+    vec3f pos = State::PositionFromView(fixed);
+
+    uint32_t rides = Get<uint32_t>(data, UnitRides);
+    auto sit = rides ? view.find(((uint64_t)(State::KIND_UNIT + BACT_TYPES_ROBO) << 32) | rides) : view.end();
+
+    if ( sit != view.end() && UnitRotation.Type == State::T_QUAT && UnitRotation.Size == 8 &&
+         sit->second.Data.size() >= std::max(UnitPosition.Offset + 12, UnitRotation.Offset + 8) )
+    {
+        int16_t quat[4];
+        memcpy(fixed, sit->second.Data.data() + UnitPosition.Offset, sizeof(fixed));
+        memcpy(quat, sit->second.Data.data() + UnitRotation.Offset, sizeof(quat));
+
+        vec3d at = NC_STACK_yparobo::GunPosition(vec3d(State::PositionFromView(fixed)), mat3x3(State::RotationFromView(quat)), vec3d(pos));
+        pos = vec3f(at);
+    }
+
+    return pos;
+}
+
 // The events of the reader's step, from what it changed, and its time
 void Replay::Player::FindEvents()
 {
@@ -423,9 +452,7 @@ void Replay::Player::FindEvents()
             uint8_t owner = Get<uint8_t>(data, UnitOwner);
             uint8_t status = Get<uint8_t>(data, UnitStatus);
             int32_t flags = Get<int32_t>(data, UnitFlags);
-            int32_t fixed[3];
-            memcpy(fixed, data.data() + UnitPosition.Offset, sizeof(fixed));
-            vec3f pos = State::PositionFromView(fixed);
+            vec3f pos = Position(view, data);
             uint8_t mapX = pos.x * 256.0 / WorldSize.x;
             uint8_t mapY = pos.z * 256.0 / WorldSize.y;
 

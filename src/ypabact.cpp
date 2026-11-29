@@ -3615,10 +3615,7 @@ void AnimateScaleFX(NC_STACK_ypabact *bact, int frameTime)
         float spinAngle = bact->_maxrot * frameTime / 1000.0;
 
 
-        bact->_scale_speed += bact->_scale_accel * frameTime / 1000.0;
-        bact->_scale_start += bact->_scale_speed * (frameTime / 1000.0);
-
-        bact->_scale = vec3d(bact->_scale_start);
+        bact->_scale = vec3d( NC_STACK_ypabact::DestructionScale(bact->_scale_start, bact->_scale_speed, bact->_scale_accel, bact->_scale_pos + frameTime) );
 
         bact->_rotation = mat3x3::RotateY(spinAngle) * bact->_rotation;
 
@@ -4950,6 +4947,63 @@ double NC_STACK_ypabact::PlasmaSpin(float maxrot, int time)
     return maxrot * 2.0 * (float)time * 0.001;
 }
 
+double NC_STACK_ypabact::DestructionScale(float start, float speed, float accel, int time)
+{
+    // A step's growth is by the speed after the step's acceleration
+    double t = time / 1000.0;
+    double step = World::CVStepTicks / 1000.0;
+
+    return start + speed * t + accel * t * (t + step) / 2.0;
+}
+
+uint8_t NC_STACK_ypabact::ClockEffect(int32_t time, int32_t &zero) const
+{
+    zero = 0;
+
+    if ( _status_flg & BACT_STFLAG_SCALE )
+    {
+        if ( _status_flg & BACT_STFLAG_SEFFECT )
+        {
+            if ( _scale == vec3d( DestructionScale(_scale_start, _scale_speed, _scale_accel, _scale_pos) ) )
+            {
+                zero = time - _scale_pos;
+                return CLOCK_EFFECT_DESTRUCTION;
+            }
+        }
+        else if ( _status == BACT_STATUS_CREATE )
+        {
+            if ( _scale == vec3d( CreationScale(_scale_time) ) )
+            {
+                zero = time + _scale_time;
+                return CLOCK_EFFECT_CREATION;
+            }
+        }
+        else if ( _status == BACT_STATUS_BEAM )
+        {
+            // Its timer goes on after it grows (BeamingTimeUpdate)
+            int grown = _scale_time - World::CVStepTicks;
+
+            if ( _scale == BeamingScale(grown) )
+            {
+                zero = time - grown;
+                return CLOCK_EFFECT_BEAMING;
+            }
+        }
+    }
+
+    const extra_vproto &plasma = _vp_extra[0];
+    const int shrinking = EVPROTO_FLAG_ACTIVE | EVPROTO_FLAG_SCALE;
+
+    if ( _status == BACT_STATUS_DEAD && (plasma.flags & shrinking) == shrinking &&
+         plasma.scale == PlasmaScale(_scale_time, PlasmaDuration(_energy_max), PlasmaStartScale) )
+    {
+        zero = time + _scale_time;
+        return CLOCK_EFFECT_PLASMA;
+    }
+
+    return CLOCK_EFFECT_NONE;
+}
+
 void NC_STACK_ypabact::VisitState(World::State::Visitor &v)
 {
     VisitView(v);
@@ -5000,9 +5054,54 @@ void NC_STACK_ypabact::VisitView(World::State::Visitor &v)
     v.Field("gunAngleUser", _gun_angle_user, World::State::VIEW);
     v.Field("gunLeftRight", _gun_leftright, World::State::VIEW);
 
-    v.Field("position", _position, World::State::VIEW_POSITION);
-    v.Field("rotation", _rotation, World::State::VIEW_ROTATION);
-    v.Field("scale", _scale, World::State::VIEW_ROUNDED);
+    // A gun on a host station is where it is on it, turned as it is on it,
+    // and frames put it with the station: it changes in the view as it
+    // turns its own way, not as the station goes
+    NC_STACK_ypabact *carrier = RidesOn();
+    v.Unit("rides", carrier, World::State::VIEW);
+
+    if ( carrier && v.Rounds(World::State::VIEW_POSITION) )
+    {
+        vec3d place = NC_STACK_yparobo::GunMount(carrier->_position, carrier->_rotation, _position);
+        mat3x3 turn = _rotation * carrier->_rotation.Transpose();
+
+        v.Field("position", place, World::State::VIEW_POSITION);
+        v.Field("rotation", turn, World::State::VIEW_ROTATION);
+    }
+    else
+    {
+        v.Field("position", _position, World::State::VIEW_POSITION);
+        v.Field("rotation", _rotation, World::State::VIEW_ROTATION);
+    }
+
+    // How big it's drawn while it's made, beamed away or blown apart, and
+    // its wreck's plasma, which shrinks and spins, go by the clock: the view
+    // has which of them it's drawn as and when its timer is 0 (ClockEffect),
+    // and frames work out the rest as the game does. Then its scale is 1,
+    // as when it's drawn unscaled, and its plasma as it started.
+    int32_t effectTime = 0;
+    uint8_t effect = v.GetMode() == World::State::Visitor::WRITE ? ClockEffect(v.Time(), effectTime) : CLOCK_EFFECT_NONE;
+
+    v.Field("effect", effect, World::State::VIEW);
+    v.Field("effectTime", effectTime, World::State::VIEW);
+
+    bool scaleWorkedOut = effect != CLOCK_EFFECT_NONE && effect != CLOCK_EFFECT_PLASMA;
+
+    if ( (scaleWorkedOut || !(_status_flg & BACT_STFLAG_SCALE)) && v.Rounds(World::State::VIEW_ROUNDED) )
+    {
+        vec3d unscaled(1.0);
+        v.Field("scale", unscaled, World::State::VIEW_ROUNDED);
+    }
+    else
+    {
+        v.Field("scale", _scale, World::State::VIEW_ROUNDED);
+    }
+
+    // What its plasma spins by and its destruction grows by
+    v.Field("maxrot", _maxrot, World::State::VIEW);
+    v.Field("scaleStart", _scale_start, World::State::VIEW);
+    v.Field("scaleSpeed", _scale_speed, World::State::VIEW);
+    v.Field("scaleAccel", _scale_accel, World::State::VIEW);
 
     uint8_t look = ModelIndex(_current_vp);
     v.Field("look", look, World::State::VIEW);
@@ -5021,9 +5120,22 @@ void NC_STACK_ypabact::VisitView(World::State::Visitor &v)
         extra_vproto &ex = _vp_extra[i];
         uint8_t model = ModelIndex(ex.model);
 
-        v.Field(extraNames[i][0], ex.scale, World::State::VIEW);
-        v.Field(extraNames[i][1], ex.pos, World::State::VIEW_POSITION);
-        v.Field(extraNames[i][2], ex.rotate, World::State::VIEW_ROTATION);
+        if ( i == 0 && effect == CLOCK_EFFECT_PLASMA && v.Rounds(World::State::VIEW_ROTATION) )
+        {
+            float startScale = PlasmaStartScale;
+            mat3x3 startRotation = mat3x3::RotateY( -PlasmaSpin(_maxrot, PlasmaDuration(_energy_max) - _scale_time) ) * ex.rotate;
+
+            v.Field(extraNames[i][0], startScale, World::State::VIEW_ROUNDED);
+            v.Field(extraNames[i][1], ex.pos, World::State::VIEW_POSITION);
+            v.Field(extraNames[i][2], startRotation, World::State::VIEW_ROTATION);
+        }
+        else
+        {
+            v.Field(extraNames[i][0], ex.scale, World::State::VIEW_ROUNDED);
+            v.Field(extraNames[i][1], ex.pos, World::State::VIEW_POSITION);
+            v.Field(extraNames[i][2], ex.rotate, World::State::VIEW_ROTATION);
+        }
+
         v.Field(extraNames[i][3], ex.flags, World::State::VIEW);
         v.Field(extraNames[i][4], model, World::State::VIEW);
 
@@ -5079,7 +5191,6 @@ void NC_STACK_ypabact::VisitInternal(World::State::Visitor &v)
     v.Field("force", _force);
     v.Field("airconst", _airconst);
     v.Field("airconstStatic", _airconst_static);
-    v.Field("maxrot", _maxrot);
 
     v.Field("viewerPosition", _viewer_position);
     v.Field("viewerRotation", _viewer_rotation);
@@ -5139,9 +5250,6 @@ void NC_STACK_ypabact::VisitInternal(World::State::Visitor &v)
     v.Field("rebCount", _reb_count);
     v.Field("atkRet", _atk_ret);
 
-    v.Field("scaleStart", _scale_start);
-    v.Field("scaleSpeed", _scale_speed);
-    v.Field("scaleAccel", _scale_accel);
     v.Field("scaleDuration", _scale_duration);
     v.Field("scalePos", _scale_pos);
     v.Field("scaleDelay", _scale_delay);

@@ -5053,14 +5053,7 @@ void NC_STACK_yparobo::DeadTimeUpdate(update_msg *arg)
             return;
         }
 
-        _vp_extra[0].scale = sqrt((float)_scale_time / (float)plasmaTime) * 0.75;
-
-        if ( _vp_extra[0].scale < 0.0 )
-            _vp_extra[0].scale = 0;
-
-        float spinAngle = _maxrot * 2.0 * ((float)arg->frameTime / 1000.0);
-
-        _vp_extra[0].rotate = mat3x3::RotateY(spinAngle) * _vp_extra[0].rotate;
+        ShrinkAndSpinPlasma(this, plasmaTime, arg->frameTime);
 
         if ( lastSeconds <= 0 )
             _status_flg |= BACT_STFLAG_NORENDER;
@@ -5068,7 +5061,7 @@ void NC_STACK_yparobo::DeadTimeUpdate(update_msg *arg)
     else
     {
         _scale_time = plasmaTime;
-        _vp_extra[0].scale = 0.75;
+        _vp_extra[0].scale = PlasmaStartScale;
         _vp_extra[0].pos = _position;
         _vp_extra[0].rotate = _rotation;
         _vp_extra[0].model = _vp_genesis;
@@ -5079,7 +5072,7 @@ void NC_STACK_yparobo::DeadTimeUpdate(update_msg *arg)
             uamessage_startPlasma sbMsg;
             sbMsg.msgID = UAMSG_STARTPLASMA;
             sbMsg.owner = _owner;
-            sbMsg.scale = 0.75;
+            sbMsg.scale = PlasmaStartScale;
             sbMsg.time = plasmaTime;
             sbMsg.id = _gid;
             sbMsg.pos = _position;

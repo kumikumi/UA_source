@@ -86,7 +86,18 @@ void Visitor::Field(const char *name, int16_t &v, Role role)  { if ( Includes(ro
 void Visitor::Field(const char *name, uint16_t &v, Role role) { if ( Includes(role) ) Raw(name, T_U16, 1, &v, 2); }
 void Visitor::Field(const char *name, int32_t &v, Role role)  { if ( Includes(role) ) Raw(name, T_I32, 1, &v, 4); }
 void Visitor::Field(const char *name, uint32_t &v, Role role) { if ( Includes(role) ) Raw(name, T_U32, 1, &v, 4); }
-void Visitor::Field(const char *name, float &v, Role role)    { if ( Includes(role) ) Raw(name, T_F32, 1, &v, 4); }
+void Visitor::Field(const char *name, float &v, Role role)
+{
+    if ( !Includes(role) )
+        return;
+
+    // The view's, when the internal part has it, isn't read back
+    float f = v;
+    Raw(name, T_F32, 1, &f, 4);
+
+    if ( Reading() && (role == VIEW || !Rounds(role)) )
+        v = f;
+}
 
 // Doubles the view rounds to floats, as they're drawn. Reading the view
 // skips those the internal part has exact.

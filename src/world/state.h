@@ -38,7 +38,10 @@ namespace State
 // where units are and how they're turned, at the float precision the
 // renderer draws with, what they look like, who owns what. The internal part
 // is the rest, with those positions and turns exact: the view and it hold
-// the whole state. A field's role says which part it belongs to.
+// the whole state. A field's role says which part it belongs to. What frames
+// work out with the game's own code is left out of the view too: a host
+// station's gun is where it is on the station, and an effect that runs by
+// the clock is which one and since when (NC_STACK_ypabact::ClockEffect).
 //
 // Values are little-endian, floats by their bits. A list is its u16 length,
 // then its entries, each Count elements.
@@ -157,6 +160,11 @@ public:
     bool Visits(Role role) const { return Includes(role); }
     bool Reads(Role role) const { return _mode == READ && Includes(role); }
 
+    // Whether it goes through the view's copy of fields of that role, as
+    // the view rounds it, which is never read back, and not the internal
+    // part's exact one
+    bool Rounds(Role role) const { return _part == PART_VIEW && role != INTERNAL; }
+
     // Writing: the bytes so far. Reading: the bytes to read from.
     void SetData(const std::string *data) { _in = data; _inPos = 0; }
     std::string &Out() { return _out; }
@@ -230,8 +238,6 @@ protected:
     {
         return _part == PART_ALL || (_part == PART_VIEW ? role != INTERNAL : role != VIEW);
     }
-
-    bool Rounds(Role role) const { return _part == PART_VIEW && role != INTERNAL; }
 
     // Writing and reading a field's raw bytes, little-endian on the
     // platforms that build this

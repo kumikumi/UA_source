@@ -449,6 +449,31 @@ public:
 
     static constexpr float PlasmaStartScale = 0.75;
 
+    // Its scale while it's blown apart, as its prototype's effect has it
+    // (scale_fx): from start, at a speed a second that grows by accel a
+    // second, a step at a time, by the time it's run for
+    static double DestructionScale(float start, float speed, float accel, int time);
+
+    // Those effects, which the view has instead of what's drawn of them
+    enum CLOCK_EFFECT
+    {
+        CLOCK_EFFECT_NONE        = 0,
+        CLOCK_EFFECT_CREATION    = 1, // Its scale
+        CLOCK_EFFECT_BEAMING     = 2,
+        CLOCK_EFFECT_DESTRUCTION = 3,
+        CLOCK_EFFECT_PLASMA      = 4, // Its first extra model's scale and turn
+    };
+
+    // Which of them it's drawn as now, and the game time the timer it goes
+    // by is 0 at: when it ends, for those that count down (creation and
+    // plasma), else when it started. NONE when it's drawn as none of them
+    // goes, by their functions above.
+    uint8_t ClockEffect(int32_t time, int32_t &zero) const;
+
+    // The host station it rides on, as a host station's guns do while it
+    // has them; else NULL
+    virtual NC_STACK_yparobo *RidesOn() const { return NULL; }
+
     virtual void HandBrake(update_msg *arg);
     virtual void CreationTimeUpdate(update_msg *arg);
     virtual size_t IsDestroyed();
@@ -773,8 +798,8 @@ public:
     uint32_t _lastFrmStamp;
     mat3x3 _netDRot;
     mat3x3 _netRotation;
-    float _scale_start;
-    float _scale_speed;
+    float _scale_start; // Its destruction effect, as its prototype has it
+    float _scale_speed; // (DestructionScale), and the time it's run for
     float _scale_accel;
     int _scale_duration;
     int _scale_pos;

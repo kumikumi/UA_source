@@ -658,6 +658,20 @@ void NC_STACK_ypagun::VisitInternal(World::State::Visitor &v)
     v.Field("gunDownTime", _gunDownTime);
 }
 
+NC_STACK_yparobo *NC_STACK_ypagun::RidesOn() const
+{
+    if ( (_gunFlags & GUN_FLAGS_ROBO) && _host_station )
+    {
+        for (const World::TRoboGun &gun : _host_station->GetGuns())
+        {
+            if ( gun.gun_obj == this )
+                return _host_station;
+        }
+    }
+
+    return NULL;
+}
+
 bool NC_STACK_ypagun::TestTargetSector(const NC_STACK_ypabact * cel_unit) const
 {
     vec3d vTgt = cel_unit->_position - _position;

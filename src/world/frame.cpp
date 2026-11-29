@@ -2,6 +2,7 @@
 #include <cstring>
 
 #include "../yw.h"
+#include "../yparobo.h"
 #include "../log.h"
 #include "../system/perf.h"
 #include "frame.h"
@@ -209,11 +210,13 @@ void Frame::Between(const Frame &a, const Frame &b, float t, Frame &out)
 
         vec3f pos = ua.Position + (ub.Position - ua.Position) * t;
         mat3x3f rot = Blend(ua.Rotation, ub.Rotation, t);
-        vec3f scale = ua.Scale + (ub.Scale - ua.Scale) * t;
 
         u.Position = pos;
         u.Rotation = rot;
-        u.Scale = scale;
+
+        // Its scale only while it's drawn scaled in both
+        if ( ua.StatusFlags & ub.StatusFlags & BACT_STFLAG_SCALE )
+            u.Scale = ua.Scale + (ub.Scale - ua.Scale) * t;
     }
 
     out.Extras = nearer.Extras;
@@ -330,6 +333,7 @@ FrameMaker::FrameMaker(const State::Schema &viewSchema, bool details)
         UnitFields &f = _units[kind];
         f.Vehicle = Find(_schema, kind, "vehicle");
         f.StatusFlags = Find(_schema, kind, "statusFlags");
+        f.Rides = Find(_schema, kind, "rides");
         f.Position = Find(_schema, kind, "position");
         f.Rotation = Find(_schema, kind, "rotation");
         f.Scale = Find(_schema, kind, "scale");
@@ -343,6 +347,13 @@ FrameMaker::FrameMaker(const State::Schema &viewSchema, bool details)
             f.ExtraFlags[i] = Find(_schema, kind, extraNames[i][3]);
             f.ExtraModel[i] = Find(_schema, kind, extraNames[i][4]);
         }
+
+        f.Effect = Find(_schema, kind, "effect");
+        f.EffectTime = Find(_schema, kind, "effectTime");
+        f.Maxrot = Find(_schema, kind, "maxrot");
+        f.ScaleStart = Find(_schema, kind, "scaleStart");
+        f.ScaleSpeed = Find(_schema, kind, "scaleSpeed");
+        f.ScaleAccel = Find(_schema, kind, "scaleAccel");
 
         f.Owner = Find(_schema, kind, "owner");
         f.Status = Find(_schema, kind, "status");
@@ -512,10 +523,42 @@ void FrameMaker::Add(Frame &frame, std::vector<Frame::Sector> &sectors, uint8_t 
         u.Type = kind - State::KIND_UNIT;
         get(f.Vehicle, &u.Vehicle, sizeof(u.Vehicle));
         get(f.StatusFlags, &u.StatusFlags, sizeof(u.StatusFlags));
+        get(f.Rides, &u.Rides, sizeof(u.Rides)); // Placed with it at the end
         getPosition(f.Position, u.Position);
         getRotation(f.Rotation, u.Rotation);
         get(f.Scale, &u.Scale, sizeof(u.Scale));
         get(f.Look, &u.Look, sizeof(u.Look));
+
+        // What runs by the clock, as the game works it out by the time its
+        // timer is at
+        uint8_t effect = NC_STACK_ypabact::CLOCK_EFFECT_NONE;
+        int32_t effectTime = 0;
+        get(f.Effect, &effect, sizeof(effect));
+        get(f.EffectTime, &effectTime, sizeof(effectTime));
+
+        switch ( effect )
+        {
+        case NC_STACK_ypabact::CLOCK_EFFECT_CREATION:
+            u.Scale = vec3f( NC_STACK_ypabact::CreationScale(effectTime - frame.Time) );
+            break;
+
+        case NC_STACK_ypabact::CLOCK_EFFECT_BEAMING:
+            u.Scale = vec3f( NC_STACK_ypabact::BeamingScale(frame.Time - effectTime) );
+            break;
+
+        case NC_STACK_ypabact::CLOCK_EFFECT_DESTRUCTION:
+        {
+            float start = 0.0, speed = 0.0, accel = 0.0;
+            get(f.ScaleStart, &start, sizeof(start));
+            get(f.ScaleSpeed, &speed, sizeof(speed));
+            get(f.ScaleAccel, &accel, sizeof(accel));
+            u.Scale = vec3f( NC_STACK_ypabact::DestructionScale(start, speed, accel, frame.Time - effectTime) );
+            break;
+        }
+
+        default:
+            break;
+        }
 
         for (uint8_t i = 0; i < 3; i++)
         {
@@ -531,6 +574,22 @@ void FrameMaker::Add(Frame &frame, std::vector<Frame::Sector> &sectors, uint8_t 
             get(f.ExtraScale[i], &e.Scale, sizeof(e.Scale));
             getPosition(f.ExtraPos[i], e.Position);
             getRotation(f.ExtraRotation[i], e.Rotation);
+
+            // A wreck's plasma, from as it started
+            if ( i == 0 && effect == NC_STACK_ypabact::CLOCK_EFFECT_PLASMA )
+            {
+                int32_t energyMax = 0;
+                float maxrot = 0.0;
+                get(f.EnergyMax, &energyMax, sizeof(energyMax));
+                get(f.Maxrot, &maxrot, sizeof(maxrot));
+
+                int duration = NC_STACK_ypabact::PlasmaDuration(energyMax);
+                int timeLeft = effectTime - frame.Time;
+
+                e.Scale = NC_STACK_ypabact::PlasmaScale(timeLeft, duration, e.Scale);
+                e.Rotation = mat3x3f( mat3x3::RotateY( NC_STACK_ypabact::PlasmaSpin(maxrot, duration - timeLeft) ) * mat3x3(e.Rotation) );
+            }
+
             frame.Extras.push_back(e);
         }
 
@@ -629,6 +688,19 @@ void FrameMaker::End(Frame &frame, std::vector<Frame::Sector> &sectors, const Fr
         frame.Infos.clear();
         std::sort(frame.Units.begin(), frame.Units.end(),
                   [](const Frame::Unit &a, const Frame::Unit &b) { return a.Id < b.Id; });
+    }
+
+    // A host station's guns, as it places them where they are on it
+    for (Frame::Unit &u : frame.Units)
+    {
+        const Frame::Unit *station = u.Rides ? frame.FindUnit(u.Rides) : NULL;
+
+        if ( station )
+        {
+            mat3x3 rotation(station->Rotation);
+            u.Position = vec3f( NC_STACK_yparobo::GunPosition(vec3d(station->Position), rotation, vec3d(u.Position)) );
+            u.Rotation = mat3x3f( mat3x3(u.Rotation) * rotation );
+        }
     }
 
     std::sort(frame.HostStations.begin(), frame.HostStations.end(),

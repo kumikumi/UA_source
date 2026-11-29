@@ -21,7 +21,7 @@ namespace Net
 
 // What those who watch a game and the game that's watched send each other,
 // to tell them from other sessions
-constexpr const char *VIEW_VERSION = "ua-view-4";
+constexpr const char *VIEW_VERSION = "ua-view-5";
 
 // What a watcher sends the game, each message beginning with its type,
 // unpacked; on the reliable channel:

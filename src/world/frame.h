@@ -38,6 +38,7 @@ struct Frame
         uint8_t Vehicle = 0;     // Its prototype; a missile's is a weapon
         uint8_t Look = 0;        // The model it shows, as NC_STACK_ypabact::ModelByIndex
         int32_t StatusFlags = 0; // BACT_STFLAG_*
+        uint32_t Rides = 0;      // The host station it's a gun on; 0 for none
         vec3f Position;
         mat3x3f Rotation;
         vec3f Scale;
@@ -251,8 +252,8 @@ public:
     // its sectors if they're the same.
     void Make(NC_STACK_ypaworld *world, uint32_t step, const Frame *before, Frame &out) const;
 
-    // Or one object of the view at a time, as recordings have them; then
-    // End
+    // Or one object of the view at a time, as recordings have them, the
+    // world's first, whose time what runs by the clock goes by; then End
     void Add(Frame &frame, std::vector<Frame::Sector> &sectors, uint8_t kind, uint32_t id, const std::string &data) const;
     void End(Frame &frame, std::vector<Frame::Sector> &sectors, const Frame *before) const;
 
@@ -271,8 +272,12 @@ protected:
 
     struct UnitFields
     {
-        Field Vehicle, StatusFlags, Position, Rotation, Scale, Look;
+        Field Vehicle, StatusFlags, Rides, Position, Rotation, Scale, Look;
         Field ExtraScale[3], ExtraPos[3], ExtraRotation[3], ExtraFlags[3], ExtraModel[3];
+
+        // What runs by the clock (NC_STACK_ypabact::ClockEffect), and what
+        // it goes by
+        Field Effect, EffectTime, Maxrot, ScaleStart, ScaleSpeed, ScaleAccel;
 
         // Details
         Field Owner, Status, Aggression, CommandId, Shield, Energy, EnergyMax, Parent;
