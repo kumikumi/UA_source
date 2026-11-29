@@ -54,7 +54,8 @@ public:
         uint8_t SecondaryType = 0;
         vec3d SecondaryPos;
 
-        // A commander's waypoints, the game's own
+        // A commander's waypoints: the game's own, or the frame's, while the
+        // scene has that frame
         const vec3d *Waypoints = NULL;
         int WaypointCount = 0;
         int CurrentWaypoint = 0;

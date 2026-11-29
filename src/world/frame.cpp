@@ -110,6 +110,17 @@ const Frame::HostStation *Frame::FindHostStation(uint32_t id) const
     return &*it;
 }
 
+const Frame::Route *Frame::FindRoute(uint32_t unit) const
+{
+    auto it = std::lower_bound(Routes.begin(), Routes.end(), unit,
+                               [](const Route &r, uint32_t unit) { return r.Unit < unit; });
+
+    if ( it == Routes.end() || it->Unit != unit )
+        return NULL;
+
+    return &*it;
+}
+
 const Frame::Construction *Frame::FindConstruction(uint32_t sector) const
 {
     for (const Construction &c : Constructions)
@@ -146,6 +157,7 @@ void Frame::Between(const Frame &a, const Frame &b, float t, Frame &out)
     out.SuperItems = nearer.SuperItems;
     out.Infos = nearer.Infos;
     out.HostStations = nearer.HostStations;
+    out.Routes = nearer.Routes;
     out.Vehicles = nearer.Vehicles;
     out.Buildings = nearer.Buildings;
     out.Upgrade = nearer.Upgrade;
@@ -379,6 +391,9 @@ FrameMaker::FrameMaker(const State::Schema &viewSchema, bool details)
         f.SoundsOn = Find(_schema, kind, "soundsOn");
         f.SoundStarts = Find(_schema, kind, "soundStarts");
         f.EngineVolume = Find(_schema, kind, "engineVolume");
+        f.RouteCount = Find(_schema, kind, "routeCount");
+        f.RouteCurrent = Find(_schema, kind, "routeCurrent");
+        f.Route = Find(_schema, kind, "route");
 
         f.Create = Find(_schema, kind, "energyLife");
         f.Beam = Find(_schema, kind, "energyMove");
@@ -625,6 +640,24 @@ void FrameMaker::Add(Frame &frame, std::vector<Frame::Sector> &sectors, uint8_t 
         get(f.SoundStarts, info.SoundStarts.data(), info.SoundStarts.size());
         get(f.EngineVolume, &info.EngineVolume, sizeof(info.EngineVolume));
 
+        uint8_t routeCount = 0;
+        get(f.RouteCount, &routeCount, sizeof(routeCount));
+
+        if ( routeCount )
+        {
+            int16_t places[64] = {};
+            get(f.Route, places, sizeof(places));
+
+            Frame::Route route;
+            route.Unit = id;
+            get(f.RouteCurrent, &route.Current, sizeof(route.Current));
+
+            for (int i = 0; i < std::min((int)routeCount, 32); i++)
+                route.Points.emplace_back(places[i * 2] * 4.0, 0.0, places[i * 2 + 1] * 4.0);
+
+            frame.Routes.push_back(std::move(route));
+        }
+
         if ( f.Create.Found )
         {
             Frame::HostStation h;
@@ -690,6 +723,9 @@ void FrameMaker::End(Frame &frame, std::vector<Frame::Sector> &sectors, const Fr
 
     std::sort(frame.HostStations.begin(), frame.HostStations.end(),
               [](const Frame::HostStation &a, const Frame::HostStation &b) { return a.Unit < b.Unit; });
+
+    std::sort(frame.Routes.begin(), frame.Routes.end(),
+              [](const Frame::Route &a, const Frame::Route &b) { return a.Unit < b.Unit; });
 
     std::sort(frame.Players.begin(), frame.Players.end(),
               [](const Frame::Player &a, const Frame::Player &b) { return a.Id < b.Id; });

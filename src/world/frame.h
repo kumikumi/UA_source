@@ -151,6 +151,15 @@ struct Frame
         int32_t Energy = 0;
     };
 
+    // The way a squad's commander takes, as the map shows it: its waypoints,
+    // at ground level, and the one it heads for
+    struct Route
+    {
+        uint32_t Unit = 0;
+        uint8_t Current = 0;
+        std::vector<vec3d> Points;
+    };
+
     // Someone playing a faction
     struct Player
     {
@@ -200,6 +209,7 @@ struct Frame
     // stations in the order of their ids
     std::vector<UnitInfo> Infos;
     std::vector<HostStation> HostStations;
+    std::vector<Route> Routes;   // With details, in the order of their units' ids
 
     // With details: the prototypes, by their indices
     std::vector<Prototype> Vehicles, Buildings;
@@ -233,6 +243,7 @@ struct Frame
     const UnitInfo *FindInfo(uint32_t id) const;
     const UnitInfo *InfoAt(size_t index) const { return index < Infos.size() ? &Infos[index] : NULL; }
     const HostStation *FindHostStation(uint32_t id) const;
+    const Route *FindRoute(uint32_t unit) const;
 
     // The frame t of the way from a to b, b following a or the other way
     // around: units and the camera moved and turned in between, as far as
@@ -284,6 +295,7 @@ protected:
         Field PrimaryType, Primary, PrimaryPos, SecondaryType, Secondary, GunFlags, ClockStart, WeaponTime, SalveCounter;
         Field GunAngle, GunLeftRight, Emitter;
         Field SoundsOn, SoundStarts, EngineVolume;
+        Field RouteCount, RouteCurrent, Route;
         Field Create, Beam, BuildSpare, VehicleSpare, ReloadPS, FillMode, LoadFlags, LossFlags;
     };
 

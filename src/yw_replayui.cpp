@@ -676,6 +676,14 @@ MapScene::Unit ReplayMapScene::UnitAt(size_t index) const
         }
     }
 
+    // The way its squad takes, as the map draws it from the waypoints
+    if ( const World::Frame::Route *route = _frame->FindRoute(f.Id) )
+    {
+        u.Waypoints = route->Points.data();
+        u.WaypointCount = route->Points.size();
+        u.CurrentWaypoint = route->Current;
+    }
+
     return u;
 }
 

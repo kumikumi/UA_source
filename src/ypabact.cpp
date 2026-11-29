@@ -4901,6 +4901,33 @@ void NC_STACK_ypabact::VisitView(World::State::Visitor &v)
     v.Field("shield", _shield, World::State::VIEW);
     v.Field("primaryPos", _primTpos, World::State::VIEW_ROUNDED);
 
+    // The way a squad's commander takes, as the map shows it: its waypoints'
+    // places by four units (as many as the map needs), and the one it heads
+    // for; none for those who follow it, or go straight. The internal part
+    // has them exact.
+    if ( _bact_type != BACT_TYPES_MISSLE && _bact_type != BACT_TYPES_ROBO && _bact_type != BACT_TYPES_GUN )
+    {
+        uint8_t routeCount = 0;
+        uint8_t routeCurrent = 0;
+        int16_t route[64] = {};
+
+        if ( !v.Reading() && IsCommander() && (_status_flg & BACT_STFLAG_WAYPOINT) )
+        {
+            routeCount = std::min((int)_waypoints_count, 32);
+            routeCurrent = _current_waypoint;
+
+            for (int i = 0; i < routeCount; i++)
+            {
+                route[i * 2] = std::max(-32768l, std::min(32767l, std::lround(_waypoints[i].x / 4.0)));
+                route[i * 2 + 1] = std::max(-32768l, std::min(32767l, std::lround(_waypoints[i].z / 4.0)));
+            }
+        }
+
+        v.Field("routeCount", routeCount, World::State::VIEW);
+        v.Field("routeCurrent", routeCurrent, World::State::VIEW);
+        v.Field("route", route, 64, World::State::VIEW);
+    }
+
     int32_t clockStart = v.Time() - _clock;
     v.Field("clockStart", clockStart, World::State::VIEW);
 
