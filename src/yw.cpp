@@ -891,6 +891,7 @@ void NC_STACK_ypaworld::ActivateNetworkGem(cellArea *cell, int gemId)
 void NC_STACK_ypaworld::RevokeNetworkGem(cellArea *cell, int gemId)
 {
     TMapGem &gem = _techUpgrades[gemId];
+    _protosChanges++;
 
     for ( uint8_t owner : {World::OWNER_RESIST, World::OWNER_GHOR, World::OWNER_MYKO, World::OWNER_TAER} )
     {
@@ -946,6 +947,8 @@ void NC_STACK_ypaworld::ActivateTechUpgrade(cellArea *cell)
         ActivateNetworkGem(cell, cell->PurposeIndex);
     else
         yw_ActivateWunderstein(cell, cell->PurposeIndex);
+
+    _protosChanges++;
 }
 
 void NC_STACK_ypaworld::yw_ActivateWunderstein(cellArea *cell, int gemid)

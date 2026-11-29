@@ -3135,6 +3135,10 @@ public:
 
     int8_t _playerOwner = 0;
 
+    // How many times tech upgrades changed the prototypes, given or taken: a
+    // server's clients get them anew then
+    uint32_t _protosChanges = 0;
+
     // The faction the level is made to be played as: faction 1, the
     // campaign's, unless the level says or has host stations
     uint8_t _levelPlayerOwner = 1;

@@ -96,6 +96,26 @@ static uint32_t checkResumeStep = 0; // --check-resume
 static Net::Server server;
 static uint32_t servedStep = 0;
 
+// The prototypes' changes and the views sent, as when the prototypes were
+// last served
+static uint32_t servedProtosChanges = UINT32_MAX;
+static uint32_t servedViews = UINT32_MAX;
+
+// The prototypes as tech upgrades have changed them, to those who haven't
+// had them so: when they changed, and to those who just got the view, as
+// they came, or the game went back or started again. Not looked into
+// otherwise: making them takes as long as a few steps.
+static void ServePrototypes()
+{
+    if ( !server.IsOpen() || !ypaworld->_recorder.IsRecording() ||
+         (ypaworld->_protosChanges == servedProtosChanges && server.ViewsSent() == servedViews) )
+        return;
+
+    servedProtosChanges = ypaworld->_protosChanges;
+    servedViews = server.ViewsSent();
+    server.SendPrototypes(World::State::WritePrototypes(ypaworld));
+}
+
 // Those who play at their machines: the player each client plays as, as
 // whom and which faction, their controls this step, the number of the last
 // of their controls the game went by (0 for none yet), and whether the log
@@ -327,10 +347,7 @@ static void ServeStep()
     servedStep = ypaworld->_recorder.Step();
     server.Step(ypaworld->_levelInfo.LevelID, ypaworld->_levelDescription, ypaworld->_recorder);
 
-    // The prototypes, as tech upgrades change them, twice a second: those
-    // who came since get them too
-    if ( servedStep % (World::CVStepsPerSecond / 2) == 0 )
-        server.SendPrototypes(World::State::WritePrototypes(ypaworld));
+    ServePrototypes();
 
     // To each client who plays, the unit they drive as the step left it,
     // all of it, and the controls it went by: their machine drives it on
@@ -365,7 +382,10 @@ static void ServeClients()
     server.Service();
 
     if ( server.IsOpen() && ypaworld->_recorder.IsRecording() )
+    {
         server.Welcome(ypaworld->_levelInfo.LevelID, ypaworld->_levelDescription, ypaworld->_recorder);
+        ServePrototypes();
+    }
 }
 
 // The level the command line starts the game in: --level, --load or the

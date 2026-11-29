@@ -710,6 +710,7 @@ bool Server::SendView(Client &client, int level, const std::string &levelDescrip
     Send(client, image);
     client.HasView = true;
     client.ViewEpoch = recorder.ViewEpoch();
+    _viewsSent++;
     return true;
 }
 

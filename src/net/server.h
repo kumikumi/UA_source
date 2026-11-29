@@ -190,9 +190,11 @@ public:
     // After the step: to a client who plays, the unit they control
     void SendUnit(uint32_t client, const World::ControlledUnit &unit);
 
-    // After the step: the prototypes as the game has them, to those who
-    // haven't had them so
+    // The prototypes as the game has them, to those who have the view and
+    // haven't had them so: when tech upgrades changed them, and after views
+    // went (ViewsSent), as to who joined or when the game went back
     void SendPrototypes(const std::string &protos);
+    uint32_t ViewsSent() const { return _viewsSent; }
 
     // Between steps: takes in those who come and go, keeps in touch, and
     // tells everyone of the lobby when it changed
@@ -268,6 +270,7 @@ protected:
     std::vector<Request> _requests;
     World::State::Schema _unitSchema;
     uint64_t _unpacked = 0, _sent = 0;
+    uint32_t _viewsSent = 0;
 
     Lobby _lobby;
     bool _lobbyChanged = false;
