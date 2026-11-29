@@ -1867,6 +1867,7 @@ public:
     // controlled. When no one plays it any more, its AI does.
     void LeaveFaction(World::Player *player);
 
+    // Someone plays this faction; never so for owner 0, which is no faction
     bool FactionHasPlayers(uint8_t owner) const;
 
     // Someone at another machine plays a faction from now on: a new player

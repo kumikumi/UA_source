@@ -6759,6 +6759,11 @@ void NC_STACK_ypaworld::setYW_doEnergyRecalc(int doRecalc)
 
 bool NC_STACK_ypaworld::FactionHasPlayers(uint8_t owner) const
 {
+    // Owner 0 is no faction: the neutral sectors' owner, and a player's who
+    // plays none, as a server's own player
+    if ( !owner )
+        return false;
+
     for ( const std::unique_ptr<World::Player> &player : _players )
     {
         if ( player->Owner == owner )
