@@ -56,6 +56,7 @@ class NC_STACK_button;
 namespace Net
 {
 class Client;
+class LanFinder;
 class ServerProcess;
 }
 
@@ -92,8 +93,21 @@ namespace UIWidgets {
         TXT_MENU_TITLE = 1204,
         TXT_MENU_DESCR_LINE1 = 1222,
         TXT_MENU_DESCR_LINE2 = 1223,
-        BTN_CREATE_SESSTION = 1202,
+        BTN_NEXT = 1201,
+        BTN_CREATE_SERVER = 1202,
+        BTN_CANCEL = 1203,
+        BTN_HELP = 1218,
+        TXT_CALLSIGN = 1228,
+        BTN_CONNECT_IP = 1229,
+        BTN_REFRESH = 1230,
         TXTBOX = 1200
+    };
+    enum NETWORK_MENU_EVENT_IDS{
+        BTN_NEXT_UP = 1200,
+        BTN_CREATE_SERVER_UP = 1201,
+        BTN_CANCEL_UP = 1202,
+        BTN_CONNECT_IP_UP = 1211,
+        BTN_REFRESH_UP = 1212
     };
 
 }
@@ -482,12 +496,14 @@ friend class World::Parsers::ShellSoundParser;
 public:
     enum
     {
-        NETSCREEN_MODE_SELECT = 0,
-        NETSCREEN_ENTER_NAME  = 2,
-        NETSCREEN_ENTER_IP = 5,
+        NETSCREEN_SERVERS = 0, // The games on the local network, and the call sign
         NETSCREEN_CHOOSE_MAP  = 3,
         NETSCREEN_INSESSION = 4,
     };
+
+    // The confirm dialog's mode that asks for the address of a server to
+    // join
+    static constexpr int CONFIRM_SERVER_ADDRESS = 8;
     
     enum
     {
@@ -681,6 +697,14 @@ public:
     int netFaction = -1;
     bool netStartAtOnce = false;
 
+    // The games found on the local network, while their list shows, and the
+    // server of the one chosen (netSel its row); the address typed in the
+    // box that asks for one
+    Net::LanFinder *netFinder = NULL;
+    uint64_t netSelServer = 0;
+    std::string netAddress;
+    int16_t netAddressCurPos = 0;
+
     std::deque<std::string> msgBuffers;
     std::string lastSender;
 
@@ -769,8 +793,16 @@ public:
     void ShowToolTip(int id);
 
     // The network screens and the lobby (yw_lobby.cpp)
-    void NetModeChosen();
-    void NetCallsignChosen();
+    void ShowServerList();
+    void UpdateServerList();
+    void RefreshServerList();
+    void BackToServerList();
+    void StopLookingForGames();
+    void TakeCallsign();
+    void JoinSelectedServer();
+    void ShowAddressBox();
+    void ConnectToTypedAddress();
+    void CreateServer();
     bool StartNetworkGame(int hostLevel, uint16_t port, const std::string &address, const std::string &callsign, int faction);
     void ConnectToServer(std::string address);
     void AfterMapChoose();
@@ -787,6 +819,8 @@ public:
     void LeaveNetwork();
     void ExitFromNetworkToMain();
     void HideConfirmDialog();
+    void ConfirmDialogOk();
+    void ConfirmDialogCancel();
     void ShowOptionsMenu();
     void GameShellUiOpenNetwork();
     int IsSaveGameOutdated();
@@ -834,12 +868,12 @@ public:
         return (GFXFlags & World::GFX_FLAG_WINDOWED) != 0;
     }
 
-    // The player name on the load/save screen, or the name, address or chat
-    // line on the network screens, takes typed characters.
+    // The player name on the load/save screen, or the call sign, address or
+    // chat line on the network screens, takes typed characters.
     bool IsTypingText() const
     {
         return (EnvMode == ENVMODE_SELPLAYER && diskScreenMode) ||
-               (EnvMode == ENVMODE_NETPLAY && nInputMode);
+               (EnvMode == ENVMODE_NETPLAY && (nInputMode || confirmMode == CONFIRM_SERVER_ADDRESS));
     }
 
     bool IsVsyncFlag()

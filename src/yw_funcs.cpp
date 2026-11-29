@@ -9,6 +9,8 @@
 #include "font.h"
 #include "button.h"
 #include "env.h"
+#include "net/lan.h"
+#include "net/server.h"
 #include "loaders.h"
 #include "system/inivals.h"
 
@@ -1984,12 +1986,104 @@ void FormatEmptyListItems(NC_STACK_ypaworld *yw, GuiList *lstvw, CmdStream *pos,
         FormatListItem(yw, lstvw, pos, " ");
 }
 
+// The games found on the local network: who hosts each, its level, who's in
+// it, whether it runs, and how far it is
+static void DrawServerList(NC_STACK_ypaworld *yw, UserData *usr)
+{
+    GuiList &list = usr->network_listvw;
+    const int rows = list.maxShownEntries;
+
+    list.itemBlock.clear();
+    list.SetRect(yw, -2, -2);
+    list.ItemsPreLayout(yw, &list.itemBlock, 0, "uvw");
+
+    int rowWidth = list.entryWidth - 2 * yw->_fontBorderW;
+    int count = usr->netFinder ? usr->netFinder->Games().size() : 0;
+    int index = 0;
+
+    // As many rows as there are games now, not as there were
+    list.numEntries = count;
+    list.shownEntries = std::min(count, rows);
+    list.firstShownEntries = std::max(0, std::min((int)list.firstShownEntries, count - (int)list.shownEntries));
+
+    if ( usr->netFinder )
+    {
+        for ( const Net::LanFinder::Found &found : usr->netFinder->Games() )
+        {
+            if ( index >= list.firstShownEntries && index < list.firstShownEntries + list.shownEntries )
+            {
+                const Net::LanGame &game = found.Game;
+                bool selected = index == usr->netSel;
+                int fontId = selected ? 9 : 0;
+                int fill = selected ? 99 : 102;
+
+                std::string state;
+
+                if ( game.Version != Net::VERSION )
+                    state = Locale::Text::Netdlg(Locale::NETDLG_OTHERVERSION);
+                else if ( game.Started )
+                    state = Locale::Text::Netdlg(Locale::NETDLG_INPROGRESS);
+                else
+                    state = Locale::Text::Netdlg(Locale::NETDLG_INLOBBY);
+
+                std::string texts[5] = {game.Name.empty() ? found.Address : game.Name,
+                                        game.LevelName,
+                                        fmt::sprintf("%d/%d", (int)game.Players, (int)game.MaxPlayers),
+                                        state,
+                                        fmt::sprintf("%d ms", (int)found.Ping)};
+
+                // Who and the level on the left, the rest on the right; the
+                // row's ends before the first and after the last
+                const float widths[5] = {0.26, 0.36, 0.1, 0.16, 0.12};
+                const int16_t flags[5] = {0x20 | 4 | 1, 0x20 | 4, 0x20 | 8, 0x20 | 8, 0x20 | 8 | 2};
+                FontUA::ColumnItem columns[5];
+
+                for (int i = 0; i < 5; i++)
+                {
+                    columns[i].txt = texts[i];
+                    columns[i].fontID = fontId;
+                    columns[i].spaceChar = fill;
+                    columns[i].width = rowWidth * widths[i];
+                    columns[i].prefixChar = selected ? 98 : 102;
+                    columns[i].postfixChar = selected ? 100 : 102;
+                    columns[i].flags = flags[i];
+                }
+
+                columns[4].width = rowWidth - columns[0].width - columns[1].width - columns[2].width - columns[3].width;
+
+                const SDL_Color &color = yw->_iniColors[selected ? 62 : 61];
+
+                FontUA::select_tileset(&list.itemBlock, 0);
+                FontUA::store_u8(&list.itemBlock, 123);
+                FontUA::set_txtColor(&list.itemBlock, color.r, color.g, color.b);
+                FontUA::FormateColumnItem(yw, &list.itemBlock, 5, columns);
+                FontUA::select_tileset(&list.itemBlock, 0);
+                FontUA::store_u8(&list.itemBlock, 125);
+                FontUA::next_line(&list.itemBlock);
+            }
+
+            index++;
+        }
+    }
+
+    for (int i = list.shownEntries; i < rows; i++)
+        FormatListItem(yw, &list, &list.itemBlock, (i == 0) ? Locale::Text::Netdlg(Locale::NETDLG_LOOKING) : " ");
+
+    list.ItemsPostLayout(yw, &list.itemBlock, 0, "xyz");
+
+    FontUA::set_end(&list.itemBlock);
+
+    GFX::Engine.ProcessDrawSeq(list.cmdCommands, &list.cmdInclude);
+}
+
 void DrawNetworkList(NC_STACK_ypaworld *yw, UserData *usr)
 {
-    const std::array<std::string, 2> connNames
-    { "Host the game"
-    , "Connect to game"};
-    
+    if ( usr->netSelMode == UserData::NETSCREEN_SERVERS )
+    {
+        DrawServerList(yw, usr);
+        return;
+    }
+
     bool slct = false;
 
     usr->network_listvw.itemBlock.clear();
@@ -2019,25 +2113,6 @@ void DrawNetworkList(NC_STACK_ypaworld *yw, UserData *usr)
 
         switch(usr->netSelMode)
         {
-        case 0: //provider
-        {
-            if (i < 2)
-            {
-                str1 = connNames[i];
-                brk = false;
-                
-                if (usr->netSel == -1 && i == 0)
-                {
-                    usr->netName = str1;
-                    usr->network_button->SetText(UIWidgets::NETWORK_MENU_WIDGET_IDS::TXTBOX, usr->netName);
-                    usr->netSel = 0;
-                }
-            }
-            else
-                str1 = "----";
-        }
-        break;
-
         case UserData::NETSCREEN_CHOOSE_MAP: //level
             if ( i < (int)usr->mapDescriptions.size() )
             {
@@ -2107,8 +2182,7 @@ void DrawNetworkList(NC_STACK_ypaworld *yw, UserData *usr)
             }
             break;
 
-        case 2:
-        case 4:
+        case UserData::NETSCREEN_INSESSION:
             if ( i < (int)usr->msgBuffers.size() )
             {
                 str1 = usr->msgBuffers[ i ];
@@ -2139,7 +2213,7 @@ void DrawNetworkList(NC_STACK_ypaworld *yw, UserData *usr)
             uint8_t prefixChar;
             uint8_t postfixChar;
 
-            if ( usr->netSel != i || usr->netSelMode == UserData::NETSCREEN_INSESSION || usr->netSelMode == UserData::NETSCREEN_ENTER_NAME )
+            if ( usr->netSel != i || usr->netSelMode == UserData::NETSCREEN_INSESSION )
             {
                 fontID = 0;
                 spaceChar = 102;
@@ -2159,17 +2233,6 @@ void DrawNetworkList(NC_STACK_ypaworld *yw, UserData *usr)
 
             switch(usr->netSelMode)
             {
-            case UserData::NETSCREEN_MODE_SELECT:
-                items[0].fontID = fontID;
-                items[0].spaceChar = spaceChar;
-                items[0].prefixChar = prefixChar;
-                items[0].postfixChar = postfixChar;
-                items[0].txt = str1;
-                items[0].flags = 0x27;
-                items[0].width = wdth;
-                itemsCount = 1;
-                break;
-
             case UserData::NETSCREEN_CHOOSE_MAP:
             {
                 TileMap *tiles = GFX::Engine.GetTileset(8);
@@ -2223,7 +2286,6 @@ void DrawNetworkList(NC_STACK_ypaworld *yw, UserData *usr)
             }
             break;
 
-            case UserData::NETSCREEN_ENTER_NAME:
             case UserData::NETSCREEN_INSESSION:
                 items[0].width = usr->network_listvw.entryWidth - 2 * usr->p_YW->_fontBorderW;
                 items[0].fontID = fontID;
@@ -2242,7 +2304,7 @@ void DrawNetworkList(NC_STACK_ypaworld *yw, UserData *usr)
             FontUA::select_tileset(&usr->network_listvw.itemBlock, 0);
             FontUA::store_u8(&usr->network_listvw.itemBlock, 123);
 
-            if ( usr->netSel != i || usr->netSelMode == UserData::NETSCREEN_INSESSION || usr->netSelMode == UserData::NETSCREEN_ENTER_NAME )
+            if ( usr->netSel != i || usr->netSelMode == UserData::NETSCREEN_INSESSION )
                 FontUA::set_txtColor(&usr->network_listvw.itemBlock, yw->_iniColors[61].r, yw->_iniColors[61].g, yw->_iniColors[61].b );
             else
                 FontUA::set_txtColor(&usr->network_listvw.itemBlock, yw->_iniColors[62].r, yw->_iniColors[62].g, yw->_iniColors[62].b );
@@ -2521,9 +2583,7 @@ void DrawGameShellControls(NC_STACK_ypaworld *yw, UserData *usr)
 
     case ENVMODE_NETPLAY:
         usr->network_button->Draw();
-
-        if ( usr->netSelMode != UserData::NETSCREEN_ENTER_NAME && usr->netSelMode != UserData::NETSCREEN_ENTER_IP)
-            DrawNetworkList(yw, usr);
+        DrawNetworkList(yw, usr);
         break;
 
     case ENVMODE_SELLOCALE:
@@ -2693,7 +2753,7 @@ void UserData::clear()
 
     netListY = 0;
 
-    netSelMode = NETSCREEN_MODE_SELECT;
+    netSelMode = NETSCREEN_SERVERS;
     netSel = 0;
     nInputMode = 0;
     netName.clear();

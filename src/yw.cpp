@@ -4720,7 +4720,7 @@ bool NC_STACK_ypaworld::CreateNetworkControls()
                                     btn_64arg.tileset_disabled = 16;
                                     btn_64arg.width = menuListWidth;
                                     btn_64arg.button_type = NC_STACK_button::TYPE_CAPTION;
-                                    btn_64arg.caption = Locale::Text::Netdlg(Locale::NETDLG_SELPROV);
+                                    btn_64arg.caption = Locale::Text::Netdlg(Locale::NETDLG_GAMES);
                                     btn_64arg.caption2.clear();
                                     btn_64arg.downCode = 0;
                                     btn_64arg.upCode = 0;
@@ -4732,7 +4732,7 @@ bool NC_STACK_ypaworld::CreateNetworkControls()
                                     {
                                         btn_64arg.xpos = 0;
                                         btn_64arg.ypos = buttonsSpace + _fontH;
-                                        btn_64arg.caption = Locale::Text::Netdlg(Locale::NETDLG_TXT2);
+                                        btn_64arg.caption = Locale::Text::Netdlg(Locale::NETDLG_GAMESFOUND);
                                         btn_64arg.caption2.clear();
                                         btn_64arg.button_id = UIWidgets::NETWORK_MENU_WIDGET_IDS::TXT_MENU_DESCR_LINE1;
                                         btn_64arg.txt_r = _iniColors[60].r;
@@ -4743,7 +4743,7 @@ bool NC_STACK_ypaworld::CreateNetworkControls()
                                         {
                                             btn_64arg.xpos = 0;
                                             btn_64arg.ypos = 2 * (_fontH + buttonsSpace);
-                                            btn_64arg.caption = Locale::Text::Netdlg(Locale::NETDLG_TXT3);
+                                            btn_64arg.caption = Locale::Text::Netdlg(Locale::NETDLG_GAMESCHOOSE);
                                             btn_64arg.caption2.clear();
                                             btn_64arg.button_id = UIWidgets::NETWORK_MENU_WIDGET_IDS::TXT_MENU_DESCR_LINE2;
 
@@ -4753,14 +4753,14 @@ bool NC_STACK_ypaworld::CreateNetworkControls()
                                                 btn_64arg.tileset_up = 18;
                                                 btn_64arg.button_type = NC_STACK_button::TYPE_BUTTON;
                                                 btn_64arg.tileset_disabled = 30;
-                                                btn_64arg.xpos = netMenuWidth * 0.3;
-                                                btn_64arg.ypos = (buttonsSpace + _fontH) * 15.2;
-                                                btn_64arg.width = netMenuWidth * 0.4;
-                                                btn_64arg.caption = Locale::Text::Netdlg(Locale::NETDLG_NEW);
-                                                btn_64arg.button_id = UIWidgets::NETWORK_MENU_WIDGET_IDS::BTN_CREATE_SESSTION;
+                                                btn_64arg.xpos = 0;
+                                                btn_64arg.ypos = bottomButtonsY + _fontH;
+                                                btn_64arg.width = button1LineWidth;
+                                                btn_64arg.caption = Locale::Text::Netdlg(Locale::NETDLG_CREATESERVER);
+                                                btn_64arg.button_id = UIWidgets::NETWORK_MENU_WIDGET_IDS::BTN_CREATE_SERVER;
                                                 btn_64arg.flags = NC_STACK_button::FLAG_BORDER | NC_STACK_button::FLAG_CENTER | NC_STACK_button::FLAG_TEXT;
                                                 btn_64arg.downCode = 1251;
-                                                btn_64arg.upCode = 1201;
+                                                btn_64arg.upCode = UIWidgets::NETWORK_MENU_EVENT_IDS::BTN_CREATE_SERVER_UP;
                                                 btn_64arg.caption2.clear();
                                                 btn_64arg.pressedCode = 0;
                                                 btn_64arg.txt_r = _iniColors[68].r;
@@ -4946,21 +4946,47 @@ bool NC_STACK_ypaworld::CreateNetworkControls()
                                                                                                                 btn_64arg.tileset_disabled = 16;
                                                                                                                 btn_64arg.button_type = NC_STACK_button::TYPE_CAPTION;
                                                                                                                 btn_64arg.xpos = 0;
-                                                                                                                btn_64arg.ypos = (14 * (vertMenuSpace + _fontH));
-                                                                                                                btn_64arg.width = menuListWidth;
-                                                                                                                btn_64arg.caption = Locale::Text::Advanced(Locale::ADV_REFRESHSESS);
+                                                                                                                btn_64arg.ypos = 3 * (vertMenuSpace + _fontH);
+                                                                                                                btn_64arg.width = netMenuWidth * 0.3;
+                                                                                                                btn_64arg.caption = Locale::Text::Netdlg(Locale::NETDLG_CALLSIGN);
                                                                                                                 btn_64arg.caption2.clear();
                                                                                                                 btn_64arg.downCode = 0;
                                                                                                                 btn_64arg.upCode = 0;
                                                                                                                 btn_64arg.pressedCode = 0;
-                                                                                                                btn_64arg.button_id = 1228;
+                                                                                                                btn_64arg.button_id = UIWidgets::NETWORK_MENU_WIDGET_IDS::TXT_CALLSIGN;
                                                                                                                 btn_64arg.flags = NC_STACK_button::FLAG_TEXT;
-                                                                                                                btn_64arg.txt_r = _iniColors[60].r;
-                                                                                                                btn_64arg.txt_g = _iniColors[60].g;
-                                                                                                                btn_64arg.txt_b = _iniColors[60].b;
+                                                                                                                btn_64arg.txt_r = _iniColors[68].r;
+                                                                                                                btn_64arg.txt_g = _iniColors[68].g;
+                                                                                                                btn_64arg.txt_b = _iniColors[68].b;
+
+                                                                                                                // The list of games' own buttons in the bottom row, placed as it
+                                                                                                                // shows
+                                                                                                                NC_STACK_button::WidgetDesc rowButton = btn_64arg;
+                                                                                                                rowButton.tileset_down = 19;
+                                                                                                                rowButton.tileset_up = 18;
+                                                                                                                rowButton.tileset_disabled = 30;
+                                                                                                                rowButton.button_type = NC_STACK_button::TYPE_BUTTON;
+                                                                                                                rowButton.ypos = bottomButtonsY + _fontH;
+                                                                                                                rowButton.width = button1LineWidth;
+                                                                                                                rowButton.downCode = 1251;
+                                                                                                                rowButton.flags = NC_STACK_button::FLAG_BORDER | NC_STACK_button::FLAG_CENTER | NC_STACK_button::FLAG_TEXT;
 
                                                                                                                 if ( _GameShell->network_button->Add(&btn_64arg) )
-                                                                                                                    allAdded = 1;
+                                                                                                                {
+                                                                                                                    rowButton.caption = Locale::Text::Netdlg(Locale::NETDLG_CONNECTIP);
+                                                                                                                    rowButton.button_id = UIWidgets::NETWORK_MENU_WIDGET_IDS::BTN_CONNECT_IP;
+                                                                                                                    rowButton.upCode = UIWidgets::NETWORK_MENU_EVENT_IDS::BTN_CONNECT_IP_UP;
+
+                                                                                                                    if ( _GameShell->network_button->Add(&rowButton) )
+                                                                                                                    {
+                                                                                                                        rowButton.caption = Locale::Text::Netdlg(Locale::NETDLG_REFRESH);
+                                                                                                                        rowButton.button_id = UIWidgets::NETWORK_MENU_WIDGET_IDS::BTN_REFRESH;
+                                                                                                                        rowButton.upCode = UIWidgets::NETWORK_MENU_EVENT_IDS::BTN_REFRESH_UP;
+
+                                                                                                                        if ( _GameShell->network_button->Add(&rowButton) )
+                                                                                                                            allAdded = 1;
+                                                                                                                    }
+                                                                                                                }
                                                                                                             }
                                                                                                         }
                                                                                                     }
@@ -5347,6 +5373,8 @@ void NC_STACK_ypaworld::ShowGameShellPage()
         break;
     case ENVMODE_NETPLAY:
         _GameShell->network_button->ShowScreen();
+        GuiWinClose( &_GameShell->network_listvw );
+        GuiWinOpen( &_GameShell->network_listvw );
         break;
     case ENVMODE_INPUT:
         _GameShell->ShowInputSettings();

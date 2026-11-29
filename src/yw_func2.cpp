@@ -1,9 +1,11 @@
 #include <inttypes.h>
 #include <string.h>
+#include <algorithm>
 
 #include "includes.h"
 #include "yw.h"
 #include "net/client.h"
+#include "net/lan.h"
 #include "yw_internal.h"
 #include "font.h"
 #include "button.h"
@@ -24,6 +26,76 @@ extern int buttonsSpace;
 
 extern int netMenuWidth;
 extern int subBarButtonWidth;
+extern int bottomButtonsY;
+extern int button1LineWidth;
+extern int bottomSecondBtnPosX;
+extern int bottomThirdBtnPosX;
+
+// The longest call sign, as the network game keeps it; lobby message; and
+// server address
+static const size_t CallsignMaxSize = 20;
+static const size_t ChatMaxSize = 38;
+static const size_t AddressMaxSize = 63;
+
+// A line typed on the network screens: characters at the cursor, which the
+// arrows move, Backspace and Delete taking them out
+static void EditTypedText(TInputState *input, std::string &text, int16_t &cursor, size_t maxSize)
+{
+    cursor = std::max(0, std::min((int)cursor, (int)text.size()));
+
+    if ( text.size() < maxSize && input->chr > ' ' && input->chr != '*' )
+    {
+        text.insert(cursor, 1, input->chr);
+        cursor++;
+    }
+
+    if ( input->KbdLastHit == Input::KC_BACKSPACE && cursor > 0 )
+    {
+        text.erase(cursor - 1, 1);
+        cursor--;
+    }
+    else if ( input->KbdLastHit == Input::KC_LEFT && cursor > 0 )
+    {
+        cursor--;
+    }
+    else if ( input->KbdLastHit == Input::KC_RIGHT && cursor < (int)text.size() )
+    {
+        cursor++;
+    }
+    else if ( input->KbdLastHit == Input::KC_DELETE && cursor < (int)text.size() )
+    {
+        text.erase(cursor, 1);
+    }
+}
+
+// The line as it shows, its cursor in it
+static std::string WithCursor(std::string text, int cursor)
+{
+    text.insert(std::max(0, std::min(cursor, (int)text.size())), 1, '_');
+    return text;
+}
+
+// Ctrl+V in the box asking for an address: the clipboard's text, when it's
+// one word, as an address is; joining finds out whether it is one
+static void PasteAddress(std::string &text, int16_t &cursor)
+{
+    char *clipboard = SDL_GetClipboardText();
+
+    if ( !clipboard )
+        return;
+
+    std::string address = clipboard;
+    SDL_free(clipboard);
+
+    address.erase(0, address.find_first_not_of(" \t\r\n"));
+    address.erase(address.find_last_not_of(" \t\r\n") + 1);
+
+    if ( !address.empty() && address.size() <= AddressMaxSize && address.find_first_of(" \t\r\n") == std::string::npos )
+    {
+        text = address;
+        cursor = text.size();
+    }
+}
 
 void RenderBriefingVehicle(NC_STACK_ypaworld *yw, bool clockwise, int rot, vec3d *pos, baseRender_msg *arg)
 {
@@ -651,8 +723,7 @@ void UserData::GameShellUiOpenNetwork()
 
     EnvMode = ENVMODE_NETPLAY;
 
-    p_YW->GuiWinClose( &network_listvw );
-    p_YW->GuiWinOpen( &network_listvw );
+    ShowServerList();
 }
 
 
@@ -1410,11 +1481,8 @@ void UserData::ShowToolTip(int id)
     case 1201:
         switch ( netSelMode )
         {
-        case NETSCREEN_MODE_SELECT:
-            p_YW->SetShowingTooltip(Locale::TIP_MENU_NETSELPROV);
-            break;
-        case NETSCREEN_ENTER_NAME:
-            p_YW->SetShowingTooltip(Locale::TIP_MENU_NETPLNAME);
+        case NETSCREEN_SERVERS:
+            p_YW->SetShowingTooltip(Locale::TIP_MENU_NETJOIN);
             break;
         case NETSCREEN_CHOOSE_MAP:
             p_YW->SetShowingTooltip(Locale::TIP_MENU_NETSELLVL);
@@ -1427,32 +1495,28 @@ void UserData::ShowToolTip(int id)
         }
         break;
 
-    case 1202:
-        if ( netSelMode == NETSCREEN_INSESSION )
-        {
-            p_YW->SetShowingTooltip(Locale::TIP_MENU_SENDTOALL);
-        }
+    case UIWidgets::NETWORK_MENU_WIDGET_IDS::BTN_CREATE_SERVER:
+        p_YW->SetShowingTooltip(Locale::TIP_MENU_NETCREATE);
+        break;
+
+    case UIWidgets::NETWORK_MENU_WIDGET_IDS::BTN_CONNECT_IP:
+        p_YW->SetShowingTooltip(Locale::TIP_MENU_NETCONNECTIP);
+        break;
+
+    case UIWidgets::NETWORK_MENU_WIDGET_IDS::BTN_REFRESH:
+        p_YW->SetShowingTooltip(Locale::TIP_MENU_NETREFRESH);
         break;
 
     case 1203:
-        p_YW->SetShowingTooltip(Locale::TIP_MENU_NETCLOSE);
+        if ( netSelMode == NETSCREEN_SERVERS )
+            p_YW->SetShowingTooltip(Locale::TIP_MENU_NETCLOSE);
+        else
+            p_YW->SetShowingTooltip(Locale::TIP_MENU_NETBACKLIST);
         break;
 
     case 1205:
-        switch ( netSelMode )
-        {
-        case NETSCREEN_ENTER_NAME:
-            p_YW->SetShowingTooltip(Locale::TIP_MENU_NETBACKPROV);
-            break;
-        case NETSCREEN_CHOOSE_MAP:
-            p_YW->SetShowingTooltip(Locale::TIP_MENU_NETBACKSESS);
-            break;
-        case NETSCREEN_INSESSION:
+        if ( netSelMode == NETSCREEN_INSESSION )
             p_YW->SetShowingTooltip(Locale::TIP_MENU_NETFACTION);
-            break;
-        default:
-            break;
-        }
         break;
 
     case 1206:
@@ -2156,6 +2220,53 @@ int IsValidFileNameChar(char ch)
 
 
 
+// The confirm dialog's OK: it closes, and what it asked about is done. The
+// box asking for an address stays until one is typed.
+void UserData::ConfirmDialogOk()
+{
+    int mode = confirmMode;
+
+    if ( mode == CONFIRM_SERVER_ADDRESS && netAddress.empty() )
+        return;
+
+    HideConfirmDialog();
+
+    switch ( mode )
+    {
+    case 1:
+        sub_bar_button->HideScreen();
+
+        envAction.action = EnvAction::ACTION_LOAD;
+        envAction.params[0] = 0;
+        break;
+    case 2:
+        StartNetGame();
+        break;
+    case 3:
+        SaveProfile();
+        break;
+    case 6:
+        CreateNewProfile();
+        break;
+    case 7:
+        DeleteSelectedReplay();
+        break;
+    case CONFIRM_SERVER_ADDRESS:
+        ConnectToTypedAddress();
+        break;
+    default:
+        break;
+    }
+}
+
+void UserData::ConfirmDialogCancel()
+{
+    if ( confirmMode == 3 || confirmMode == 6 )
+        diskScreenMode = 0;
+
+    HideConfirmDialog();
+}
+
 void UserData::GameShellUiHandleInput()
 {
     int confirmShown = 0;
@@ -2353,6 +2464,17 @@ void UserData::GameShellUiHandleInput()
     if ( confirmMode )
         confirmShown = 1;
 
+    // The box asking for a server's address takes what's typed
+    if ( confirmMode == CONFIRM_SERVER_ADDRESS )
+    {
+        EditTypedText(Input, netAddress, netAddressCurPos, AddressMaxSize);
+
+        if ( Input->KbdLastHit == Input::KC_V && Input::Engine.GetKeyState(Input::KC_CTRL) )
+            PasteAddress(netAddress, netAddressCurPos);
+
+        confirm_button->SetText(1303, WithCursor(netAddress, netAddressCurPos));
+    }
+
     NC_STACK_button::ResCode r = confirm_button->ProcessWidgetsEvents(Input);
 
     if ( r )
@@ -2361,87 +2483,18 @@ void UserData::GameShellUiHandleInput()
             ShowToolTip(r.btn);
 
         if ( r.code == 1350 ) // OK
-        {
-            switch ( confirmMode )
-            {
-            case 1:
-            {
-                sub_bar_button->HideScreen();
-
-                envAction.action = EnvAction::ACTION_LOAD;
-                envAction.params[0] = 0;
-            }
-            break;
-
-            case 2:
-                StartNetGame();
-                break;
-            case 3:
-                SaveProfile();
-                break;
-            case 4:
-                HideConfirmDialog();
-                break;
-            case 6:
-                CreateNewProfile();
-                break;
-            case 7:
-                DeleteSelectedReplay();
-                break;
-            default:
-                break;
-            }
-            HideConfirmDialog();
-        }
+            ConfirmDialogOk();
         else if ( r.code == 1351 ) // Cancel
-        {
-            if ( confirmMode == 3 || confirmMode == 6 )
-                diskScreenMode = 0;
-
-            HideConfirmDialog();
-        }
+            ConfirmDialogCancel();
     }
 
     if ( confirmMode )
     {
         if ( Input->HotKeyID == 24 )
-        {
-            if ( confirmMode == 3 || confirmMode == 6 )
-                diskScreenMode = 0;
-            HideConfirmDialog();
-        }
+            ConfirmDialogCancel();
+
         if ( Input->KbdLastHit == Input::KC_RETURN )
-        {
-            printf("Line = %d\n", __LINE__);
-            switch ( confirmMode )
-            {
-            case 1:
-            {
-                sub_bar_button->HideScreen();
-                envAction.action = EnvAction::ACTION_LOAD;
-                envAction.params[0] = 0;
-            }
-            break;
-            case 2:
-                StartNetGame();
-                break;
-            case 3:
-                SaveProfile();
-                break;
-            case 4:
-                HideConfirmDialog();
-                break;
-            case 6:
-                CreateNewProfile();
-                break;
-            case 7:
-                DeleteSelectedReplay();
-                break;
-            default:
-                break;
-            }
-            HideConfirmDialog();
-        }
+            ConfirmDialogOk();
     }
 
     if ( confirmShown )
@@ -3520,23 +3573,16 @@ void UserData::GameShellUiHandleInput()
 
     switch ( netSelMode )
     {
-    case NETSCREEN_MODE_SELECT:
-        nInputMode = 0;
+    case NETSCREEN_SERVERS:
+        nInputMode = 1;
         network_listvw.maxShownEntries = 12;
-        netListY = 3 * (p_YW->_fontH + vertMenuSpace);
+        netListY = 4.5 * (p_YW->_fontH + vertMenuSpace); // Under the call sign
+        UpdateServerList();
         break;
     case NETSCREEN_CHOOSE_MAP:
         nInputMode = 0;
         network_listvw.maxShownEntries = 12;
         netListY = 3 * (p_YW->_fontH + vertMenuSpace);
-        break;
-    case NETSCREEN_ENTER_NAME:
-        network_listvw.maxShownEntries = 12;
-        nInputMode = 1;
-        break;
-    case NETSCREEN_ENTER_IP:
-        network_listvw.maxShownEntries = 12;
-        nInputMode = 1;
         break;
     case NETSCREEN_INSESSION:
         nInputMode = 1;
@@ -3554,9 +3600,14 @@ void UserData::GameShellUiHandleInput()
         if ( r.btn )
             ShowToolTip(r.btn);
 
-        if ( r.code == 103 || r.code == 1202 )
+        if ( r.code == UIWidgets::NETWORK_MENU_EVENT_IDS::BTN_CANCEL_UP )
         {
-            ExitFromNetworkToMain();
+            // From the list of games to the title menu, from the level to
+            // host or a lobby back to the list
+            if ( netSelMode == NETSCREEN_SERVERS )
+                ExitFromNetworkToMain();
+            else
+                BackToServerList();
         }
         else if ( r.code == 1204 )
         {
@@ -3577,64 +3628,23 @@ void UserData::GameShellUiHandleInput()
 
         switch ( netSelMode )
         {
-        case NETSCREEN_MODE_SELECT:
-            if ( r.code == 1200 )
+        case NETSCREEN_SERVERS:
+            switch ( r.code )
             {
-                NetModeChosen();
-            }
-            else if ( r.code == 1250 )
-            {
-                p_YW->_helpURL = Locale::Text::Help(Locale::HELP_NETSELPROV);
-            }
-            break;
-
-        case NETSCREEN_ENTER_IP:
-            if ( r.code == 1200 ){
-                if ( !netName.empty() )
-                {
-                    std::string ip = netName;
-                    netName = "";
-                    ConnectToServer(ip);
-                }
-                else
-                {
-                    netName = "127.0.0.1";
-                    netNameCurPos = netName.size();
-                }
-            }
-            break;
-
-        case NETSCREEN_ENTER_NAME:
-            if ( r.code == 1200 )
-            {
-                NetCallsignChosen();
-            }
-            else if ( r.code == 1201 )
-            {
-//                if ( str17_NOT_FALSE )
-//                {
-//                    windd_dlgBox v339;
-//                    memset(&v339, 0, sizeof(windd_dlgBox));
-//
-//                    v339.title = get_lang_string(413, "ENTER CALLSIGN");
-//                    v339.ok = get_lang_string(2, "OK");
-//                    v339.cancel = get_lang_string(3, "CANCEL");
-//                    v339.maxLen = 32;
-//                    v339.timer_func = NULL;
-//                    v339.startText = netName;
-//
-//                    windd->ShowTextInputDialog(&v339);
-//
-//                    if ( v339.result )
-//                    {
-//                        strncpy(netName, v339.result, 64);
-//                        netName[63] = 0;
-//                    }
-//                }
-            }
-            else if ( r.code == 1250 )
-            {
-                p_YW->_helpURL = Locale::Text::Help(Locale::HELP_NETNAME);
+            case UIWidgets::NETWORK_MENU_EVENT_IDS::BTN_NEXT_UP:
+                JoinSelectedServer();
+                break;
+            case UIWidgets::NETWORK_MENU_EVENT_IDS::BTN_CONNECT_IP_UP:
+                ShowAddressBox();
+                break;
+            case UIWidgets::NETWORK_MENU_EVENT_IDS::BTN_REFRESH_UP:
+                RefreshServerList();
+                break;
+            case UIWidgets::NETWORK_MENU_EVENT_IDS::BTN_CREATE_SERVER_UP:
+                CreateServer();
+                break;
+            default:
+                break;
             }
             break;
 
@@ -3699,8 +3709,9 @@ void UserData::GameShellUiHandleInput()
 
             switch ( netSelMode )
             {
-            case NETSCREEN_MODE_SELECT:
-                nInputMode = 0;
+            case NETSCREEN_SERVERS:
+                if ( netFinder && netSel >= 0 && netSel < (int)netFinder->Games().size() )
+                    netSelServer = netFinder->Games()[netSel].Id;
                 break;
             case NETSCREEN_CHOOSE_MAP:
                 if ( netSel >= 0 && netSel < (int)mapDescriptions.size() )
@@ -3713,8 +3724,6 @@ void UserData::GameShellUiHandleInput()
             default:
                 break;
             }
-
-            netNameCurPos = netName.size();
         }
 
         network_listvw.Formate(p_YW);
@@ -3725,81 +3734,15 @@ void UserData::GameShellUiHandleInput()
         if ( Input->KbdLastHit != Input::KC_NONE || Input->chr || Input->HotKeyID >= 0 )
         {
             if ( nInputMode )
-            {
-                
-                uint32_t maxNameLen;
-
-                if ( netSelMode == NETSCREEN_ENTER_NAME )
-                    maxNameLen = 32;
-                else
-                    maxNameLen = 38;
-
-                if ( netName.size() < maxNameLen )
-                {
-                    if ( Input->chr > ' ' && Input->chr != '*' )
-                    {
-                        if (netNameCurPos <= (int)netName.size())
-                        {
-                            netName.insert(netNameCurPos, 1, Input->chr);
-                            netNameCurPos++;
-                        }                           
-                    }
-                }
-
-                if ( Input->KbdLastHit == Input::KC_BACKSPACE && netNameCurPos > 0 )
-                {
-                    if (netNameCurPos > 0 && (int)netName.size() >= netNameCurPos)
-                    {
-                        netName.erase(netNameCurPos - 1, 1);                        
-                        netNameCurPos--;
-                    }
-                }
-                else if ( Input->KbdLastHit == Input::KC_LEFT )
-                {
-                    if ( netNameCurPos > 0 )
-                        netNameCurPos--;
-                }
-                else if ( Input->KbdLastHit == Input::KC_RIGHT )
-                {
-                    if ( netNameCurPos < (int)netName.size() )
-                        netNameCurPos++;
-                }
-                else if ( Input->KbdLastHit == Input::KC_DELETE && netNameCurPos < (int)netName.size() )
-                {
-                    if ( netNameCurPos < (int)netName.size() )
-                        netName.erase(netNameCurPos, 1);
-                }
-            }
+                EditTypedText(Input, netName, netNameCurPos, netSelMode == NETSCREEN_SERVERS ? CallsignMaxSize : ChatMaxSize);
 
             if ( Input->KbdLastHit == Input::KC_RETURN )
             {
                 switch ( netSelMode )
                 {
-                case NETSCREEN_MODE_SELECT:
-                    NetModeChosen();
+                case NETSCREEN_SERVERS:
+                    JoinSelectedServer();
                     break;
-
-                case NETSCREEN_ENTER_NAME:
-                    if ( !netName.empty() )
-                        NetCallsignChosen();
-                    break;
-                
-                case NETSCREEN_ENTER_IP:
-                    {
-                        if ( !netName.empty() )
-                        {
-                            std::string ip = netName;
-                            netName = "";
-                            ConnectToServer(ip);
-                        }
-                        else
-                        {
-                            netName = "127.0.0.1";
-                            netNameCurPos = netName.size();
-                        }
-                    }
-                    break;
-
                 case NETSCREEN_CHOOSE_MAP:
                     AfterMapChoose();
                     break;
@@ -3812,48 +3755,14 @@ void UserData::GameShellUiHandleInput()
             }
             else if ( Input->KbdLastHit == Input::KC_ESCAPE )
             {
-                ExitFromNetworkToMain();
+                if ( netSelMode == NETSCREEN_SERVERS )
+                    ExitFromNetworkToMain();
+                else
+                    BackToServerList();
             }
 
-            if ( Input->HotKeyID == 43 && !nInputMode )
-            {
-                switch ( netSelMode )
-                {
-                case NETSCREEN_MODE_SELECT:
-                    p_YW->_helpURL = Locale::Text::Help(Locale::HELP_NETSELPROV);
-                    break;
-                case NETSCREEN_ENTER_NAME:
-                    p_YW->_helpURL = Locale::Text::Help(Locale::HELP_NETNAME);
-                    break;
-                case NETSCREEN_CHOOSE_MAP:
-                    p_YW->_helpURL = Locale::Text::Help(Locale::HELP_NETSELLVL);
-                    break;
-                case NETSCREEN_INSESSION:
-                    p_YW->_helpURL = Locale::Text::Help(Locale::HELP_NETSTRTSCR);
-                    break;
-                default:
-                    break;
-                }
-            }
-            
-            if ( netSelMode == NETSCREEN_ENTER_IP && Input->KbdLastHit == Input::KC_V && Input::Engine.GetKeyState(Input::KC_CTRL) )
-            {
-                char * clpbrd = SDL_GetClipboardText();
-                if (clpbrd)
-                {
-                    // An address is one word; joining finds out whether it is one
-                    std::string addr = clpbrd;
-                    addr.erase(0, addr.find_first_not_of(" \t\r\n"));
-                    addr.erase(addr.find_last_not_of(" \t\r\n") + 1);
-
-                    if (!addr.empty() && addr.size() < 64 && addr.find_first_of(" \t\r\n") == std::string::npos)
-                    {
-                        netName = addr;
-                        netNameCurPos = netName.size();
-                    }
-                    SDL_free(clpbrd);
-                }
-            }
+            if ( Input->HotKeyID == 43 && !nInputMode && netSelMode == NETSCREEN_CHOOSE_MAP )
+                p_YW->_helpURL = Locale::Text::Help(Locale::HELP_NETSELLVL);
 
             if ( netSel != -1 ){
                 network_listvw.PosOnSelected(netSel);
@@ -3863,161 +3772,134 @@ void UserData::GameShellUiHandleInput()
         }
     }
 
-    enableState.butID = 1201;
-    network_button->Enable(&enableState);
-
-    enableState.butID = 1205;
-    network_button->Disable(&enableState);
-
-    enableState.butID = UIWidgets::NETWORK_MENU_WIDGET_IDS::BTN_CREATE_SESSTION;
-    network_button->Disable(&enableState);
-
-    enableState.butID = 1203;
-    network_button->Enable(&enableState);
-
-    enableState.butID = 1225;
-    network_button->Disable(&enableState);
-
-    enableState.butID = 1226;
-    network_button->Disable(&enableState);
-
-    enableState.butID = 1227;
-    network_button->Disable(&enableState);
-
-    network_button->SetText(1201, Locale::Text::Common(Locale::CMN_OK));
-
-    enableState.butID = 1220;
-    network_button->Disable(&enableState);
-
-    enableState.butID = 1206;
-    network_button->Disable(&enableState);
-
-    enableState.butID = 1207;
-    network_button->Disable(&enableState);
-
-    enableState.butID = 1208;
-    network_button->Disable(&enableState);
-
-    enableState.butID = 1209;
-    network_button->Disable(&enableState);
-
-    enableState.butID = 1219;
-    network_button->Disable(&enableState);
-
-    enableState.butID = 1221;
-    network_button->Disable(&enableState);
-
+    // Shown on the screens that have them: hidden first
     enableState.state = 0;
-    enableState.butID = 1210;
-    network_button->Disable(&enableState);
 
-    enableState.butID = 1211;
-    network_button->Disable(&enableState);
+    static const int HiddenFirst[] = {1205, 1225, 1226, 1227, 1220, 1206, 1207, 1208, 1209, 1219, 1221,
+                                      1210, 1211, 1212, 1213, 1214, 1215, 1216, 1217,
+                                      UIWidgets::NETWORK_MENU_WIDGET_IDS::TXT_CALLSIGN,
+                                      UIWidgets::NETWORK_MENU_WIDGET_IDS::BTN_CONNECT_IP,
+                                      UIWidgets::NETWORK_MENU_WIDGET_IDS::BTN_REFRESH,
+                                      UIWidgets::NETWORK_MENU_WIDGET_IDS::BTN_CREATE_SERVER};
 
-    enableState.butID = 1212;
-    network_button->Disable(&enableState);
-
-    enableState.butID = 1213;
-    network_button->Disable(&enableState);
-
-    enableState.butID = 1214;
-    network_button->Disable(&enableState);
-
-    enableState.butID = 1215;
-    network_button->Disable(&enableState);
-
-    enableState.butID = 1216;
-    network_button->Disable(&enableState);
-
-    enableState.butID = 1217;
-    network_button->Disable(&enableState);
-
-    if ( netSelMode != NETSCREEN_MODE_SELECT )
+    for ( int id : HiddenFirst )
     {
-        enableState.butID = 1228;
+        enableState.butID = id;
         network_button->Disable(&enableState);
+    }
+
+    // The bottom row: on the list of games Join, Connect by IP, Refresh,
+    // Create Server and Cancel, on the others Next, Cancel and Help
+    placement.ypos = -1;
+
+    if ( netSelMode == NETSCREEN_SERVERS )
+    {
+        static const int Row[] = {UIWidgets::NETWORK_MENU_WIDGET_IDS::BTN_NEXT,
+                                  UIWidgets::NETWORK_MENU_WIDGET_IDS::BTN_CONNECT_IP,
+                                  UIWidgets::NETWORK_MENU_WIDGET_IDS::BTN_REFRESH,
+                                  UIWidgets::NETWORK_MENU_WIDGET_IDS::BTN_CREATE_SERVER,
+                                  UIWidgets::NETWORK_MENU_WIDGET_IDS::BTN_CANCEL};
+
+        int count = sizeof(Row) / sizeof(Row[0]);
+        int width = (3 * button1LineWidth + 2 * buttonsSpace - (count - 1) * buttonsSpace) / count;
+
+        for (int i = 0; i < count; i++)
+        {
+            placement.butID = Row[i];
+            placement.xpos = i * (width + buttonsSpace);
+            placement.width = width;
+            network_button->setXYWidth(&placement);
+
+            enableState.butID = Row[i];
+            network_button->Enable(&enableState);
+        }
+
+        enableState.butID = UIWidgets::NETWORK_MENU_WIDGET_IDS::BTN_HELP;
+        network_button->Disable(&enableState);
+
+        network_button->SetText(UIWidgets::NETWORK_MENU_WIDGET_IDS::BTN_NEXT, Locale::Text::Netdlg(Locale::NETDLG_JOINGAME));
+
+        // Nothing to join yet: shown, but not to be pressed
+        if ( !netFinder || netFinder->Games().empty() )
+        {
+            enableState.state = 1;
+            enableState.butID = UIWidgets::NETWORK_MENU_WIDGET_IDS::BTN_NEXT;
+            network_button->Disable(&enableState);
+            enableState.state = 0;
+        }
     }
     else
     {
-        network_button->SetText(1228, " ");
+        const std::array<std::pair<int, int>, 3> row
+        {{ {UIWidgets::NETWORK_MENU_WIDGET_IDS::BTN_NEXT, 0},
+           {UIWidgets::NETWORK_MENU_WIDGET_IDS::BTN_CANCEL, bottomSecondBtnPosX},
+           {UIWidgets::NETWORK_MENU_WIDGET_IDS::BTN_HELP, bottomThirdBtnPosX} }};
 
-        enableState.butID = 1228;
-        network_button->Enable(&enableState);
+        for ( const auto &button : row )
+        {
+            placement.butID = button.first;
+            placement.xpos = button.second;
+            placement.width = button1LineWidth;
+            network_button->setXYWidth(&placement);
+
+            enableState.butID = button.first;
+            network_button->Enable(&enableState);
+        }
+
+        network_button->SetText(UIWidgets::NETWORK_MENU_WIDGET_IDS::BTN_NEXT, Locale::Text::Common(Locale::CMN_OK));
     }
+
+    // The line typed: the call sign right of its label above the list of
+    // games, the message left of Send in the lobby
+    enableState.butID = UIWidgets::NETWORK_MENU_WIDGET_IDS::TXTBOX;
 
     if ( !nInputMode )
     {
-        enableState.butID = UIWidgets::NETWORK_MENU_WIDGET_IDS::TXTBOX;
         network_button->Disable(&enableState);
     }
     else
     {
-        enableState.butID = UIWidgets::NETWORK_MENU_WIDGET_IDS::TXTBOX;
         network_button->Enable(&enableState);
 
-        placement.xpos = -1;
         placement.butID = UIWidgets::NETWORK_MENU_WIDGET_IDS::TXTBOX;
 
-        if ( netSelMode == NETSCREEN_ENTER_NAME || netSelMode == NETSCREEN_ENTER_IP)
+        if ( netSelMode == NETSCREEN_SERVERS )
         {
-            placement.width = netMenuWidth;
             placement.ypos = 3 * (vertMenuSpace + p_YW->_fontH);
+
+            std::string label = Locale::Text::Netdlg(Locale::NETDLG_CALLSIGN);
+            int labelWidth = std::max(GFX::Engine.GetTileset(16)->GetWidth(label), GFX::Engine.GetTextWidth(label)) + p_YW->_fontH;
+
+            NC_STACK_button::WidgetPlacement labelPlacement;
+            labelPlacement.butID = UIWidgets::NETWORK_MENU_WIDGET_IDS::TXT_CALLSIGN;
+            labelPlacement.xpos = 0;
+            labelPlacement.ypos = placement.ypos;
+            labelPlacement.width = labelWidth;
+            network_button->setXYWidth(&labelPlacement);
+
+            enableState.butID = UIWidgets::NETWORK_MENU_WIDGET_IDS::TXT_CALLSIGN;
+            network_button->Enable(&enableState);
+
+            placement.xpos = labelWidth;
+            placement.width = netMenuWidth * 0.4;
         }
         else
         {
-            placement.width = netMenuWidth * 0.8;
+            placement.xpos = 0;
             placement.ypos = 14 * (vertMenuSpace + p_YW->_fontH);
+            placement.width = netMenuWidth * 0.8;
         }
 
         network_button->setXYWidth(&placement);
-
-        std::string tmp = netName;
-        if (tmp.size() >= (size_t)netNameCurPos)
-            tmp.insert(netNameCurPos, 1, '_');
-        
-        network_button->SetText(UIWidgets::NETWORK_MENU_WIDGET_IDS::TXTBOX, tmp);
+        network_button->SetText(UIWidgets::NETWORK_MENU_WIDGET_IDS::TXTBOX, WithCursor(netName, netNameCurPos));
     }
-
-    placement.xpos = -1;
-    placement.width = -1;
-    placement.butID = UIWidgets::NETWORK_MENU_WIDGET_IDS::BTN_CREATE_SESSTION;
-
-    if ( netSelMode == 2 )
-    {
-        placement.ypos = 4 * (vertMenuSpace + p_YW->_fontH);
-    }
-    else
-    {
-        placement.ypos = (vertMenuSpace + p_YW->_fontH) * 15.2;
-    }
-
-    network_button->setXYWidth(&placement);
 
     switch ( netSelMode )
     {
-    case NETSCREEN_MODE_SELECT:
-        enableState.state = 0;
-        enableState.butID = 1205;
-
-        network_button->Disable(&enableState);
-
-        network_button->SetText(UIWidgets::NETWORK_MENU_WIDGET_IDS::TXT_MENU_TITLE, Locale::Text::Netdlg(Locale::NETDLG_SELPROV));
-
-        network_button->SetText(UIWidgets::NETWORK_MENU_WIDGET_IDS::TXT_MENU_DESCR_LINE1, Locale::Text::Netdlg(Locale::NETDLG_TXT2));
-
-        network_button->SetText(UIWidgets::NETWORK_MENU_WIDGET_IDS::TXT_MENU_DESCR_LINE2, Locale::Text::Netdlg(Locale::NETDLG_TXT3));
-        break;
-
-    case NETSCREEN_ENTER_NAME:
-        network_button->SetText(UIWidgets::NETWORK_MENU_WIDGET_IDS::TXT_MENU_TITLE, Locale::Text::Netdlg(Locale::NETDLG_ENTERPL));
-        network_button->SetText(UIWidgets::NETWORK_MENU_WIDGET_IDS::TXT_MENU_DESCR_LINE1, Locale::Text::Netdlg(Locale::NETDLG_TXT11));
-        network_button->SetText(UIWidgets::NETWORK_MENU_WIDGET_IDS::TXT_MENU_DESCR_LINE2, Locale::Text::Netdlg(Locale::NETDLG_TXT12));
-        break;
-
-    case NETSCREEN_ENTER_IP:
-        network_button->SetText(UIWidgets::NETWORK_MENU_WIDGET_IDS::TXT_MENU_TITLE, Locale::Text::Netdlg(Locale::NETDLG_ADDRESS));
-        network_button->SetText(UIWidgets::NETWORK_MENU_WIDGET_IDS::TXT_MENU_DESCR_LINE1, Locale::Text::Netdlg(Locale::NETDLG_ENTERADDRESS));
-        network_button->SetText(UIWidgets::NETWORK_MENU_WIDGET_IDS::TXT_MENU_DESCR_LINE2, " ");
+    case NETSCREEN_SERVERS:
+        network_button->SetText(UIWidgets::NETWORK_MENU_WIDGET_IDS::TXT_MENU_TITLE, Locale::Text::Netdlg(Locale::NETDLG_GAMES));
+        network_button->SetText(UIWidgets::NETWORK_MENU_WIDGET_IDS::TXT_MENU_DESCR_LINE1, Locale::Text::Netdlg(Locale::NETDLG_GAMESFOUND));
+        network_button->SetText(UIWidgets::NETWORK_MENU_WIDGET_IDS::TXT_MENU_DESCR_LINE2, Locale::Text::Netdlg(Locale::NETDLG_GAMESCHOOSE));
         break;
 
     case NETSCREEN_CHOOSE_MAP:

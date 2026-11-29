@@ -1,17 +1,21 @@
+#include <algorithm>
 #include <cstdlib>
 #include <SDL3/SDL_timer.h>
 
 #include "yw.h"
 #include "button.h"
 #include "net/client.h"
+#include "net/lan.h"
 #include "net/serverprocess.h"
 #include "log.h"
 #include "fmtlib/printf.h"
 
-// The network screens: hosting or joining a game, the call sign, the level
-// a host chooses, and the lobby, where everyone chooses what to play and the
-// one who hosts starts the game. The game itself runs in a server, which a
-// host's machine starts (Net::ServerProcess); everyone joins it as a client.
+// The network screens: the games on the local network, which can be joined
+// as they're found, or another server by its address, the call sign; the
+// level a host chooses; and the lobby, where everyone chooses what to play
+// and the one who hosts starts the game. The game itself runs in a server,
+// which a host's machine starts (Net::ServerProcess); everyone joins it as a
+// client.
 
 void AddChatMessage(NC_STACK_ypaworld *yw, const std::string &sender, const std::string &text);
 void PlayChatVoiceSample(NC_STACK_ypaworld *yw, int arg);
@@ -46,47 +50,127 @@ std::string UserData::LobbyFactionName(uint8_t owner)
     }
 }
 
-// Host (0) or join (1), as chosen on the first screen: the call sign next
-void UserData::NetModeChosen()
+// The first network screen: the games found on the local network, looked
+// for while it shows, and the call sign, typed there
+void UserData::ShowServerList()
 {
-    if ( netSel != 0 && netSel != 1 )
+    netSelMode = NETSCREEN_SERVERS;
+    netSel = 0;
+    netSelServer = 0;
+    network_listvw.firstShownEntries = 0;
+    network_listvw.selectedEntry = 0;
+
+    netName = netPlayerName;
+    netNameCurPos = netName.size();
+
+    if ( !netFinder )
+        netFinder = new Net::LanFinder;
+
+    p_YW->GuiWinClose( &network_listvw );
+    p_YW->GuiWinOpen( &network_listvw );
+}
+
+// The games found so far, the one chosen kept chosen as others come and go:
+// the first, until another is, and the one in its row when it's gone
+void UserData::UpdateServerList()
+{
+    if ( !netFinder )
         return;
 
-    isHost = netSel == 0;
-    netSelMode = NETSCREEN_ENTER_NAME;
+    netFinder->Update();
+
+    const std::vector<Net::LanFinder::Found> &games = netFinder->Games();
+    int row = -1;
+
+    for (size_t i = 0; i < games.size(); i++)
+    {
+        if ( games[i].Id == netSelServer )
+            row = i;
+    }
+
+    if ( row < 0 )
+        row = std::max(0, std::min((int)netSel, (int)games.size() - 1));
+
+    netSel = row;
+    netSelServer = row < (int)games.size() ? games[row].Id : 0;
+    network_listvw.selectedEntry = row;
+}
+
+// Refresh: the games looked for anew, the first chosen
+void UserData::RefreshServerList()
+{
+    if ( netFinder )
+        netFinder->Refresh();
+
+    netSel = 0;
+    netSelServer = 0;
+}
+
+// Out of the level to host, or the lobby, back to the list of games
+void UserData::BackToServerList()
+{
+    LeaveNetwork();
+    ShowServerList();
+}
+
+void UserData::StopLookingForGames()
+{
+    delete netFinder;
+    netFinder = NULL;
+}
+
+// The call sign typed on the list of games, for the game joined or hosted
+// next: the one before, if nothing was typed
+void UserData::TakeCallsign()
+{
+    if ( netSelMode == NETSCREEN_SERVERS && !netName.empty() )
+        netPlayerName = netName;
+}
+
+// Join: the game chosen in the list
+void UserData::JoinSelectedServer()
+{
+    if ( !netFinder || netSel < 0 || netSel >= (int)netFinder->Games().size() )
+        return;
+
+    std::string address = netFinder->Games()[netSel].Address;
+
+    TakeCallsign();
+    ConnectToServer(address);
+}
+
+// Connect by IP: a box asks for the server's address, the one typed last
+// to begin with
+void UserData::ShowAddressBox()
+{
+    netAddressCurPos = netAddress.size();
+    ShowConfirmDialog(CONFIRM_SERVER_ADDRESS, Locale::Text::Netdlg(Locale::NETDLG_SERVERADDRESS), " ", 0);
+}
+
+// The box's address, once it has closed
+void UserData::ConnectToTypedAddress()
+{
+    if ( netAddress.empty() )
+        return;
+
+    TakeCallsign();
+    ConnectToServer(netAddress);
+}
+
+// Create Server: the level to host it on next
+void UserData::CreateServer()
+{
+    TakeCallsign();
+    StopLookingForGames();
+
+    isHost = true;
     netSel = -1;
+    netSelMode = NETSCREEN_CHOOSE_MAP;
     network_listvw.firstShownEntries = 0;
     network_listvw.selectedEntry = 0;
 
     p_YW->GuiWinClose( &network_listvw );
-
-    netName = netPlayerName;
-    netNameCurPos = netName.size();
-}
-
-// The call sign typed (or the one before, if nothing was): the host chooses
-// the level next, the others the address to join
-void UserData::NetCallsignChosen()
-{
-    if ( !netName.empty() )
-    {
-        netPlayerName = netName;
-        netName = "";
-    }
-
-    if ( isHost )
-    {
-        netSel = -1;
-        network_listvw.firstShownEntries = 0;
-        netSelMode = NETSCREEN_CHOOSE_MAP;
-        p_YW->GuiWinOpen( &network_listvw );
-    }
-    else
-    {
-        netSelMode = NETSCREEN_ENTER_IP;
-        netName = "";
-        netNameCurPos = 0;
-    }
+    p_YW->GuiWinOpen( &network_listvw );
 }
 
 // From the title menu to the network game the command line hosts (a level,
@@ -98,19 +182,15 @@ bool UserData::StartNetworkGame(int hostLevel, uint16_t port, const std::string 
 {
     GameShellUiOpenNetwork();
 
-    netSel = hostLevel ? 0 : 1;
-    NetModeChosen();
-
     if ( !callsign.empty() )
         netName = callsign;
-
-    NetCallsignChosen();
 
     netPort = port;
     netFaction = faction;
 
     if ( hostLevel )
     {
+        CreateServer();
         netLevelID = hostLevel;
         netLevelName = p_YW->GetLevelName(hostLevel);
         netSel = 0;
@@ -119,6 +199,7 @@ bool UserData::StartNetworkGame(int hostLevel, uint16_t port, const std::string 
     }
     else
     {
+        TakeCallsign();
         ConnectToServer(address);
     }
 
@@ -152,6 +233,8 @@ void UserData::ConnectToServer(std::string address)
 
     if ( netFaction >= 0 )
         netClient->JoinFaction(netFaction);
+
+    StopLookingForGames();
 
     netSel = -1;
     netSelMode = NETSCREEN_INSESSION;
@@ -243,10 +326,10 @@ void UserData::UpdateNetwork()
     if ( !netClient->Update() )
     {
         // The host left, or the server ended or can't be reached: back to
-        // the first network screen
+        // the list of games
         bool hosted = netServer != NULL;
         LeaveNetwork();
-        p_YW->GuiWinOpen( &network_listvw );
+        ShowServerList();
 
         ShowConfirmDialog(4, Locale::Text::Netdlg(hosted ? Locale::NETDLG_SERVERENDED : Locale::NETDLG_GAMEENDED), "", 1);
         return;
@@ -390,12 +473,14 @@ void UserData::CloseNetwork()
     }
 }
 
-// Out of the network game, whatever stage it's at, back to its first screen
+// Out of the network game, whatever stage it's at, back to its first screen,
+// which then looks for games when it shows again
 void UserData::LeaveNetwork()
 {
     CloseNetwork();
+    StopLookingForGames();
 
-    netSelMode = NETSCREEN_MODE_SELECT;
+    netSelMode = NETSCREEN_SERVERS;
     network_listvw.firstShownEntries = 0;
     netSel = -1;
     nInputMode = 0;

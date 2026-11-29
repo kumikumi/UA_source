@@ -231,28 +231,21 @@ enum NETDLG
 {
     NETDLG_NEXT     = 0,
     NETDLG_BACK     = 1,
-    NETDLG_NEW      = 2,
     NETDLG_CANCEL   = 3,
     NETDLG_SEND     = 5,
     NETDLG_JOIN     = 6,
     NETDLG_START    = 7,
     NETDLG_READY    = 9,
-    NETDLG_SELPROV  = 10,
     NETDLG_SELSESS  = 11,
     NETDLG_SELLVL   = 12,
-    NETDLG_ENTERPL  = 13,
     NETDLG_STARTOR  = 14,
     NETDLG_WAITOR   = 15,
     NETDLG_CONNECT  = 21,
     NETDLG_SELRACE  = 24,
-    NETDLG_TXT2     = 25,
-    NETDLG_TXT3     = 26,
     NETDLG_TXT5     = 28,
     NETDLG_TXT6     = 29,
     NETDLG_TXT8     = 31,
     NETDLG_TXT9     = 32,
-    NETDLG_TXT11    = 34,
-    NETDLG_TXT12    = 35,
 
     // The port's network game: its lobby, joining, the viewer playing it
     NETDLG_LOBBYCHOOSE    = 43, // How to choose a faction, or to watch
@@ -264,14 +257,28 @@ enum NETDLG
     NETDLG_WATCH          = 49,
     NETDLG_FACTION        = 50, // A faction with no name: %d its number
     NETDLG_CANTJOIN       = 51, // %s the address
-    NETDLG_ADDRESS        = 52,
-    NETDLG_ENTERADDRESS   = 53,
     NETDLG_SERVERENDED    = 54,
     NETDLG_GAMEENDED      = 55,
     NETDLG_PLAYFACTION    = 56, // %s the faction
     NETDLG_LIVE           = 57,
     NETDLG_ENDED          = 58,
     NETDLG_HOSTPAUSED     = 59,
+
+    // The list of games on the local network, and the box that asks for a
+    // server's address
+    NETDLG_GAMES          = 60,
+    NETDLG_GAMESFOUND     = 61, // How the games show up
+    NETDLG_GAMESCHOOSE    = 62, // What can be done with them
+    NETDLG_CALLSIGN       = 63,
+    NETDLG_JOINGAME       = 64,
+    NETDLG_CONNECTIP      = 65,
+    NETDLG_REFRESH        = 66,
+    NETDLG_CREATESERVER   = 67,
+    NETDLG_LOOKING        = 68, // While none is found
+    NETDLG_INLOBBY        = 69, // A game's state
+    NETDLG_INPROGRESS     = 70, // A game's state
+    NETDLG_OTHERVERSION   = 71, // A game's state: it can't be joined
+    NETDLG_SERVERADDRESS  = 72,
 
     NETDLG_MAX
 };
@@ -432,6 +439,11 @@ enum TIP
     TIP_MENU_REPLAYVIEW     = 57,
     TIP_MENU_REPLAYDELETE   = 58,
     TIP_MENU_NETFACTION     = 59, // The lobby's last choice: another faction, or watching
+    TIP_MENU_NETJOIN        = 60,
+    TIP_MENU_NETCONNECTIP   = 61,
+    TIP_MENU_NETREFRESH     = 62,
+    TIP_MENU_NETCREATE      = 63,
+    TIP_MENU_NETBACKLIST    = 84,
     
     TIP_MENU_WINDOWED       = 85,
     
@@ -451,7 +463,6 @@ enum TIP
     TIP_MENU_LANGCHOOSE     = 108,
     TIP_MENU_LANGEXIT       = 109,
     TIP_MENU_SELNEWLEVEL    = 110,
-    TIP_MENU_SENDTOALL      = 111,
     TIP_MENU_SELRESIST      = 112,
     TIP_MENU_SELGHOR        = 113,
     TIP_MENU_SELMYKO        = 114,
@@ -485,14 +496,10 @@ enum TIP
     TIP_MENU_BACKTOLVLSEL   = 139,
     TIP_MENU_NETCLOSE       = 140,
     TIP_MENU_NETHELP        = 141,
-    TIP_MENU_NETSELPROV     = 142,
-    TIP_MENU_NETPLNAME      = 143,
     TIP_MENU_NETSELLVL      = 144,
     TIP_MENU_NETSELSESS     = 145,
     TIP_MENU_NETSTART       = 146,
-    TIP_MENU_NETBACKPROV    = 147,
     TIP_MENU_NETBACKPLAYER  = 148,
-    TIP_MENU_NETBACKSESS    = 149,
 
     TIP_MENU_151            = 151,
     TIP_MENU_152            = 152,
@@ -573,8 +580,6 @@ enum ADVICE
 enum HELPS
 {
     HELP_MAIN       = 0,
-    HELP_NETSELPROV = 3,
-    HELP_NETNAME    = 4,
     HELP_NETSELSESS = 5,
     HELP_NETSELLVL  = 6,
     HELP_NETSTRTSCR = 7,
@@ -717,7 +722,6 @@ enum ADV
 {
     ADV_ERRHEAD = 0,
     ADV_ERRNOSESS = 1,
-    ADV_REFRESHSESS = 2,
     ADV_COMPUTER = 3,
     ADV_HASHMISS = 4,
     ADV_HOSTLATENCY = 5,
