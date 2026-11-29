@@ -50,32 +50,6 @@ JoinResult Client::Connect(const std::string &address, const std::string &name, 
     return result;
 }
 
-bool Client::Join(const std::string &address, const std::string &name, uint32_t timeoutMs, bool inLobbyToo)
-{
-    uint64_t deadline = SDL_GetTicks() + timeoutMs;
-
-    if ( Connect(address, name, timeoutMs) != JOIN_OK )
-        return false;
-
-    // The level and the view, before anything can be shown; in the lobby,
-    // until the game starts
-    while ( !_reader.HasView() && (SDL_GetTicks() < deadline || (inLobbyToo && _hasLobby && !_lobby.Started)) )
-    {
-        if ( !Update() )
-            return false;
-
-        SDL_Delay(5);
-    }
-
-    if ( !_reader.HasView() )
-    {
-        ypa_log_out("Client: %s sent no view\n", address.c_str());
-        return false;
-    }
-
-    return true;
-}
-
 std::vector<Client::Chat> Client::TakeChat()
 {
     std::vector<Chat> taken;

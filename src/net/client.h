@@ -38,11 +38,6 @@ public:
     // the server to take them in. What comes after comes with Update.
     JoinResult Connect(const std::string &address, const std::string &name, uint32_t timeoutMs);
 
-    // Joins the game at the address, as name, and waits up to timeoutMs
-    // for the game's level and view, or for as long as it's in the lobby if
-    // inLobbyToo. False, after logging why, when that doesn't come.
-    bool Join(const std::string &address, const std::string &name, uint32_t timeoutMs, bool inLobbyToo = false);
-
     // Who's there and what they play, once it came
     bool HasLobby() const { return _hasLobby; }
     const Lobby &GetLobby() const { return _lobby; }
