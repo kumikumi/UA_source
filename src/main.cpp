@@ -2324,12 +2324,11 @@ int main(int argc, char *argv[])
         // Headless, the simulation steps leave out the controls and the
         // in-game interface. Else the benchmark runs fullscreen: the
         // display's resolution every time, and frame times that vary much
-        // less than in a window. A level goes as the profile has it, which
-        // the intro would have set.
+        // less than in a window. A level goes as the profile has it.
         if ( headless )
             ypaworld->setYW_dontRender(true);
-        else
-            ypaworld->SetWindowed( !benchmark.IsActive() && userdata.IsWindowedFlag() );
+        else if ( benchmark.IsActive() )
+            ypaworld->SetWindowed(false);
 
         bool started = false;
 

@@ -6389,11 +6389,13 @@ size_t NC_STACK_ypaworld::LoadSettings(const std::string &fileName, const std::s
         return 0;
     }
     
-    if ( playIntro )
-    {
+    // As the game starts, the window as the profile has it, intro or not:
+    // from then on, the profile has it as the window is (UpdateScreenSize)
+    if ( updateGameShell && !_GameShell->HasInited )
         SetWindowed( _GameShell->IsWindowedFlag() );
+
+    if ( playIntro )
         PlayIntroMovie();
-    }
 
     if ( updateGameShell && !_GameShell->HasInited && !OpenGameShell() ) // Init menus
     {
