@@ -986,14 +986,10 @@ int init_classesLists_and_variables()
 {
     ypa_log__ypa_general_log();
 
-    // Headless, nothing draws or reads input to log: started again, these
-    // would be emptied under a game running in the same folder, as a
-    // server's host
+    // Headless, nothing draws to log: started again, it would be emptied
+    // under a game running in the same folder, as a server's host
     if ( !headless )
-    {
         init_d3dlog();
-        init_dinputlog();
-    }
 
     Nucleus::ClassList.push_back( Nucleus::MakeClassDescr<NC_STACK_nucleus>() );
     Nucleus::ClassList.push_back( Nucleus::MakeClassDescr<NC_STACK_rsrc>() );
