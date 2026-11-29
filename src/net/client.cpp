@@ -28,6 +28,11 @@ Client::~Client()
 
 JoinResult Client::Connect(const std::string &address, const std::string &name, uint32_t timeoutMs)
 {
+    // A stream of its own for each try, as hosting tries until its server
+    // answers
+    if ( _unpacker )
+        inflateEnd(_unpacker.get());
+
     _unpacker.reset(new z_stream_s());
     if ( inflateInit(_unpacker.get()) != Z_OK )
     {
