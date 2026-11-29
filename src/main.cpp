@@ -1948,8 +1948,10 @@ static void RunHeadlessJoin()
         return;
     }
 
-    // To play, or only to watch
+    // To play, or only to watch; in the lobby, ready at once, with no one
+    // here to say so
     client.JoinFaction(netStart.Faction);
+    client.SetReady(true);
 
     uint64_t deadline = SDL_GetTicks() + 10000;
 
