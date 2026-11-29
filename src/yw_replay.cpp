@@ -318,13 +318,12 @@ void NC_STACK_ypaworld::EndReplay()
     _levelInfo.State = TLevelInfo::STATE_MENU;
 }
 
-// The step at a point of the track
-// Live, steps are shown this many behind the latest that came; when as
-// many more behind, it plays twice as fast; this far behind, it jumps
-constexpr double LiveLagSteps = 3.0;
+// Live, fallen this many steps behind the latest that came, it plays twice
+// as fast; this far behind, it jumps
 constexpr double LiveCatchUpSteps = 30.0;
 constexpr double LiveJumpSteps = 5 * World::CVStepsPerSecond;
 
+// The step at a point of the track
 static double ReplayStepAt(const ReplayBar &bar, const World::FrameSource &replay, int x)
 {
     double t = (double)(x - bar.TrackX0) / std::max(1, bar.TrackX1 - bar.TrackX0);
@@ -1325,13 +1324,14 @@ void NC_STACK_ypaworld::ReplayFrame(TUpdateArgs *arg)
 
     if ( _replay->Live() )
     {
-        // What came, shown a few steps behind the latest so that steps
-        // coming unevenly still play evenly. Fallen behind, as after a
-        // stall, it plays faster up to there; far behind, it jumps.
+        // What came, played on at the game's speed up to the latest step,
+        // as a level is drawn up to its last. A step that comes late holds
+        // it there until it does. Fallen behind, as after a stall, it plays
+        // faster up to there; far behind, it jumps.
         if ( !_replayLiveEnded && !_replay->Update() )
             _replayLiveEnded = true;
 
-        double newest = (double)_replay->LastStep() - LiveLagSteps;
+        double newest = (double)_replay->LastStep();
         double behind = newest - _replayPosition;
 
         rate = 1.0 + std::max(0.0, behind / LiveCatchUpSteps);
