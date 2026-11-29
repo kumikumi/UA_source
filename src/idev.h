@@ -20,7 +20,7 @@ public:
     NC_STACK_idev() {};
     virtual ~NC_STACK_idev() {};
 
-    virtual const std::string ClassName() const {
+    virtual const std::string ClassName() const override {
         return __ClassName;
     };
 

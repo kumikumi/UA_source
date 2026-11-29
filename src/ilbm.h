@@ -30,16 +30,16 @@ struct VBMP_type
 class NC_STACK_ilbm: public NC_STACK_bitmap
 {
 public:
-    virtual size_t Init(IDVList &stak);
-    virtual size_t LoadingFromIFF(IFFile **file);
-    virtual size_t SavingIntoIFF(IFFile **pmfile);
-    virtual rsrc * CreateResource(IDVList &stak);
-    virtual size_t SaveResource(TSaveResourceParams *arg);
+    virtual size_t Init(IDVList &stak) override;
+    virtual size_t LoadingFromIFF(IFFile **file) override;
+    virtual size_t SavingIntoIFF(IFFile **pmfile) override;
+    virtual rsrc * CreateResource(IDVList &stak) override;
+    virtual size_t SaveResource(TSaveResourceParams *arg) override;
 
     NC_STACK_ilbm() {};
     virtual ~NC_STACK_ilbm() {};
     
-    virtual const std::string ClassName() const {
+    virtual const std::string ClassName() const override {
         return __ClassName;
     };
 

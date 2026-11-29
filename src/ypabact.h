@@ -361,8 +361,8 @@ public:
         TA_IGNORE
     };
 public:
-    virtual size_t Init(IDVList &stak);
-    virtual size_t Deinit();
+    virtual size_t Init(IDVList &stak) override;
+    virtual size_t Deinit() override;
     virtual size_t SetParameters(IDVList &stak);
     virtual void Update(update_msg *arg);
 
@@ -503,7 +503,7 @@ public:
     NC_STACK_ypabact();
     virtual ~NC_STACK_ypabact();
     
-    virtual const std::string ClassName() const {
+    virtual const std::string ClassName() const override {
         return __ClassName;
     };
 

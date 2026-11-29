@@ -141,11 +141,11 @@ public:
     };
     
 public:
-    virtual size_t Init(IDVList &stak);
-    virtual size_t Deinit();
+    virtual size_t Init(IDVList &stak) override;
+    virtual size_t Deinit() override;
     
-    virtual size_t LoadingFromIFF(IFFile **file);
-    virtual size_t SavingIntoIFF(IFFile **file);
+    virtual size_t LoadingFromIFF(IFFile **file) override;
+    virtual size_t SavingIntoIFF(IFFile **file) override;
     
     virtual void AddKid(NC_STACK_base *kid);
     virtual void ChangeParentTo(NC_STACK_base *parent, TF::TForm3D *tform);
@@ -166,7 +166,7 @@ public:
 
     virtual ~NC_STACK_base();
     
-    virtual const std::string ClassName() const {
+    virtual const std::string ClassName() const override {
         return __ClassName;
     };
 

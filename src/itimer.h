@@ -14,7 +14,7 @@ public:
     NC_STACK_itimer() {};
     virtual ~NC_STACK_itimer() {};
     
-    virtual const std::string ClassName() const {
+    virtual const std::string ClassName() const override {
         return __ClassName;
     };
 

@@ -36,8 +36,8 @@ struct TSaveResourceParams
 class NC_STACK_rsrc: public NC_STACK_nucleus
 {
 public:
-    virtual size_t Init(IDVList &stak);
-    virtual size_t Deinit();
+    virtual size_t Init(IDVList &stak) override;
+    virtual size_t Deinit() override;
     virtual rsrc * CreateResource(IDVList &stak);
     virtual size_t FreeResource(rsrc *res);
     virtual size_t SaveResource(TSaveResourceParams *arg) {
@@ -52,7 +52,7 @@ public:
 
     virtual ~NC_STACK_rsrc() {};
     
-    virtual const std::string ClassName() const {
+    virtual const std::string ClassName() const override {
         return __ClassName;
     };
 

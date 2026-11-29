@@ -21,19 +21,19 @@ public:
     static constexpr const char * __ClassName = "winp.class";
 
 public:
-    virtual size_t Init(IDVList &stak);
-    virtual size_t Deinit();
+    virtual size_t Init(IDVList &stak) override;
+    virtual size_t Deinit() override;
     
-    virtual bool GetState();
-    virtual float GetSlider();
+    virtual bool GetState() override;
+    virtual float GetSlider() override;
     
-    virtual bool BindKey(const std::string &keyName);
-    virtual void ResetSlider();
+    virtual bool BindKey(const std::string &keyName) override;
+    virtual void ResetSlider() override;
 
     NC_STACK_winp() {};
     virtual ~NC_STACK_winp() {};
     
-    virtual const std::string ClassName() const {
+    virtual const std::string ClassName() const override {
         return __ClassName;
     };
   

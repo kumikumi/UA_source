@@ -128,8 +128,8 @@ public:
 
 // Methods
 public:
-    virtual size_t Init(IDVList &stak);
-    virtual size_t Deinit();
+    virtual size_t Init(IDVList &stak) override;
+    virtual size_t Deinit() override;
     virtual size_t Add(WidgetDesc *arg);
     virtual size_t Remove(int butID);
     virtual size_t Enable(WidgetState *arg);
@@ -154,7 +154,7 @@ public:
     };
     virtual ~NC_STACK_button() {};
 
-    virtual const std::string ClassName() const {
+    virtual const std::string ClassName() const override {
         return __ClassName;
     };
 

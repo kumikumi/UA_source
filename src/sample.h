@@ -7,14 +7,14 @@
 class NC_STACK_sample: public NC_STACK_rsrc
 {
 public:
-    virtual size_t Init(IDVList &stak);
-    virtual rsrc * CreateResource(IDVList &stak);
-    virtual size_t FreeResource(rsrc *pres);
+    virtual size_t Init(IDVList &stak) override;
+    virtual rsrc * CreateResource(IDVList &stak) override;
+    virtual size_t FreeResource(rsrc *pres) override;
 
     NC_STACK_sample() {};
     virtual ~NC_STACK_sample() {};
     
-    virtual const std::string ClassName() const {
+    virtual const std::string ClassName() const override {
         return __ClassName;
     };
 

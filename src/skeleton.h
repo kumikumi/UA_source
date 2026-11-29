@@ -78,16 +78,16 @@ struct TSkeletonTransformParams
 class NC_STACK_skeleton: public NC_STACK_rsrc
 {
 public:
-    virtual size_t Init(IDVList &stak);
-    virtual rsrc * CreateResource(IDVList &stak);
-    virtual size_t FreeResource(rsrc *pres);
+    virtual size_t Init(IDVList &stak) override;
+    virtual rsrc * CreateResource(IDVList &stak) override;
+    virtual size_t FreeResource(rsrc *pres) override;
     virtual size_t RecalcPolygonPlane(int *arg);
     virtual size_t TransformAndCull(TSkeletonTransformParams *arg);
 
     NC_STACK_skeleton() {};
     virtual ~NC_STACK_skeleton() {};
     
-    virtual const std::string ClassName() const {
+    virtual const std::string ClassName() const override {
         return __ClassName;
     };
 

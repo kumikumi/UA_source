@@ -33,16 +33,16 @@ public:
     };
     
 public:
-    virtual size_t Init(IDVList &stak);
-    virtual size_t Deinit();
-    virtual size_t LoadingFromIFF(IFFile **file);
-    virtual size_t SavingIntoIFF(IFFile **file);
+    virtual size_t Init(IDVList &stak) override;
+    virtual size_t Deinit() override;
+    virtual size_t LoadingFromIFF(IFFile **file) override;
+    virtual size_t SavingIntoIFF(IFFile **file) override;
     virtual size_t AttachToList(AdeList &lst);
 
     NC_STACK_ade() {};
     virtual ~NC_STACK_ade() {};
     
-    virtual const std::string ClassName() const {
+    virtual const std::string ClassName() const override {
         return __ClassName;
     };
 

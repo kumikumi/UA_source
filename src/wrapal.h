@@ -117,9 +117,9 @@ public:
 protected:
     walsmpl(waldev *dev);
 
-    virtual size_t _read(void *buf, size_t bufsz, int32_t *endTs);
-    virtual void _rewind();
-    virtual void _reset();
+    virtual size_t _read(void *buf, size_t bufsz, int32_t *endTs) override;
+    virtual void _rewind() override;
+    virtual void _reset() override;
 
     void *_start;
     size_t _len;
@@ -140,8 +140,8 @@ protected:
     walmus(waldev *dev);
     ~walmus();
 
-    virtual size_t _read(void *buf, size_t bufsz, int32_t *endTs);
-    virtual void _rewind();
+    virtual size_t _read(void *buf, size_t bufsz, int32_t *endTs) override;
+    virtual void _rewind() override;
 
     OggVorbis_File m_vorbis;
     FSMgr::FileHandle *hndl;

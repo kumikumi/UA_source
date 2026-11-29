@@ -9,16 +9,16 @@ class NC_STACK_bitmap: public NC_STACK_rsrc
 {
     
 public:
-    virtual size_t Init(IDVList &stak);
-    virtual size_t Deinit();
-    virtual rsrc * CreateResource(IDVList &stak);
-    virtual size_t FreeResource(rsrc *pres);
+    virtual size_t Init(IDVList &stak) override;
+    virtual size_t Deinit() override;
+    virtual rsrc * CreateResource(IDVList &stak) override;
+    virtual size_t FreeResource(rsrc *pres) override;
     virtual void SetTime(int32_t timeStamp, int32_t frameTime) {};
 
     NC_STACK_bitmap() {};
     virtual ~NC_STACK_bitmap() {};
     
-    virtual const std::string ClassName() const {
+    virtual const std::string ClassName() const override {
         return __ClassName;
     };
 

@@ -6,13 +6,13 @@
 class NC_STACK_wav: public NC_STACK_sample
 {
 public:
-    virtual rsrc * CreateResource(IDVList &stak);
+    virtual rsrc * CreateResource(IDVList &stak) override;
 
     NC_STACK_wav() {
     };
     virtual ~NC_STACK_wav() {};
     
-    virtual const std::string ClassName() const {
+    virtual const std::string ClassName() const override {
         return __ClassName;
     };
 

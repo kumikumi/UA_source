@@ -348,8 +348,8 @@ enum UPGRADE_TYPES
 class AssignParser : public ScriptParser::DataHandler
 {
 public:
-	virtual int Handle(ScriptParser::Parser &parser, const std::string &p1, const std::string &p2);
-	virtual bool IsScope(ScriptParser::Parser &parser, const std::string &word, const std::string &opt) { return !StriCmp(word, "begin_assign"); };
+	virtual int Handle(ScriptParser::Parser &parser, const std::string &p1, const std::string &p2) override;
+	virtual bool IsScope(ScriptParser::Parser &parser, const std::string &word, const std::string &opt) override { return !StriCmp(word, "begin_assign"); };
 
 	static ScriptParser::DataHandler *MakeParser() {return new AssignParser;};
 };
@@ -1843,8 +1843,8 @@ public:
     };
     
 public:
-    virtual size_t Init(IDVList &stak);
-    virtual size_t Deinit();
+    virtual size_t Init(IDVList &stak) override;
+    virtual size_t Deinit() override;
     bool PausedFrame(TUpdateArgs *arg);
     bool SimulationStep(TUpdateArgs *arg);
     void RenderFrame(TUpdateArgs *arg, float stepFraction);
@@ -2141,7 +2141,7 @@ public:
     NC_STACK_ypaworld();
     virtual ~NC_STACK_ypaworld() {};
     
-    virtual const std::string ClassName() const {
+    virtual const std::string ClassName() const override {
         return __ClassName;
     };
 
