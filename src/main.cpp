@@ -183,8 +183,8 @@ static bool restartAsked = false;
 // Before a step, and while the host has stopped the game: what the clients
 // asked for since the last time. A client who joins a faction becomes a new
 // player of it, who goes when they join another, only watch again or leave:
-// at once, stood still or not. What the host asks of the game waits for the
-// step.
+// at once, stood still or not. What the host asks of the game is done before
+// the step, or after it, or at once when it stands still.
 static void TakeClientsRequests()
 {
     if ( !hostNotice.empty() )
@@ -276,9 +276,9 @@ static void TakeClientsRequests()
 
 }
 
-// Before a step, as the host asked: the level as it was a while back,
-// played by those who play now, the controls they made since gone. Everyone
-// gets the view anew with the step.
+// Before a step, or while it stands still, as the host asked: the level as it
+// was a while back, played by those who play now, the controls they made
+// since gone. Everyone gets the view anew, with the step or at once.
 static void TakeGameBackIfAsked()
 {
     if ( rewindAsked && !restartAsked && ypaworld->RewindLevel() )
@@ -1950,6 +1950,27 @@ static std::string CheckResume(int32_t startTime, uint32_t step)
     return fmt::sprintf("Level %d at step %d: the same for %d steps after it\n", level, step, (int)played.size());
 }
 
+// The host started the level again: as the server started it, played by
+// those who play now, and everyone gets it anew. Its view goes before its
+// first step, which then comes to everyone with its messages. False when it
+// can't be started.
+static bool RestartServedLevel()
+{
+    restartAsked = false;
+    ypaworld->DeleteLevel();
+
+    if ( !StartDirectLevel() )
+        return false;
+
+    server.ViewAnew();
+    server.DropControls();
+    servedStep = UINT32_MAX; // The new level's steps start over
+    MatchClientsPlayers();
+    ServeClients();
+    hostNotice = "THE HOST STARTED THE LEVEL AGAIN.";
+    return true;
+}
+
 // Runs the level in steps, back to back, with an empty input, until it ends
 static void RunHeadless()
 {
@@ -1974,9 +1995,20 @@ static void RunHeadless()
                 if ( now >= due && !server.Paused() )
                     break;
 
-                // Stood still, those who change faction do so at once
+                // Stood still, what's asked is done at once: those who
+                // change faction do, and the host's game goes back or
+                // starts again, still standing still there
                 if ( server.Paused() )
+                {
                     TakeClientsRequests();
+                    TakeGameBackIfAsked();
+
+                    if ( restartAsked && !RestartServedLevel() )
+                    {
+                        outcome = "ended, as it couldn't be started again";
+                        break;
+                    }
+                }
 
                 ServeClients();
                 SDL_DelayNS(1000000);
@@ -1984,6 +2016,9 @@ static void RunHeadless()
                 if ( server.Paused() )
                     startTicks += SDL_GetTicksNS() - now;
             }
+
+            if ( !outcome.empty() )
+                break;
 
             if ( server.LeaderLeft() )
             {
@@ -1995,32 +2030,19 @@ static void RunHeadless()
         HeadlessStep();
         steps++;
 
-        // The host started the level again: as the server started it,
-        // played by those who play now, and everyone gets it anew
+        // Asked to start the level again during the step: after it, then
+        // on at the game's speed, not catching up with the time it took
         if ( restartAsked )
         {
             uint64_t restartTicks = SDL_GetTicksNS();
 
-            restartAsked = false;
-            ypaworld->DeleteLevel();
-
-            if ( !StartDirectLevel() )
+            if ( !RestartServedLevel() )
             {
                 outcome = "ended, as it couldn't be started again";
                 break;
             }
 
-            // Not caught up with after: it goes on at the game's speed
             startTicks += SDL_GetTicksNS() - restartTicks;
-
-            // Its view goes before its first step, which then comes to
-            // everyone with its messages
-            server.ViewAnew();
-            server.DropControls();
-            servedStep = UINT32_MAX; // The new level's steps start over
-            MatchClientsPlayers();
-            ServeClients();
-            hostNotice = "THE HOST STARTED THE LEVEL AGAIN.";
             continue;
         }
 

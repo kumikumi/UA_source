@@ -804,10 +804,15 @@ void NC_STACK_ypaworld::HandleReplayInput(TInputState *inpt)
 
     int key = inpt->KbdLastHit;
 
-    // Live, the pause key stops the game, the host's, whose any key then
-    // lets it go on, as in a level; and what's shown can't be gone back in
-    // or sped up
-    if ( LivePaused() && key != Input::KC_NONE && replay.Hosts() )
+    // Live, the pause key stops the game, the host's, whose rewind key then
+    // takes it back, where it stays stopped, and any other key lets it go
+    // on, as in a level; and what's shown can't be gone back in or sped up
+    if ( LivePaused() && replay.Hosts() && inpt->HotKeyID == 47 )
+    {
+        LiveRewindKey(inpt);
+        key = Input::KC_NONE;
+    }
+    else if ( LivePaused() && key != Input::KC_NONE && replay.Hosts() )
     {
         _replay->AskPause(false);
         key = Input::KC_NONE;
@@ -1734,25 +1739,26 @@ void NC_STACK_ypaworld::LiveRewindKey(TInputState *inpt)
         LogMessage(0, 10, 0, "ONLY THE HOST CAN TAKE THE GAME BACK");
 }
 
-// Playing a network game its host has stopped: a key of the host's lets it
-// go on, as any key ends a pause in a level; the others have the game's
-// menu, in the interface's own time
+// Playing a network game its host has stopped: everyone has the game's
+// menu, in the interface's own time, the host's with Restart. Out of it, the
+// host's rewind key takes the game back, where it stays stopped, and any
+// other key lets it go on, as any key ends a pause in a level.
 void NC_STACK_ypaworld::PausedLiveKeys(TInputState *inpt)
 {
-    if ( _replay->Hosts() )
-    {
-        if ( inpt->KbdLastHit != Input::KC_NONE )
-            _replay->AskPause(false);
-
-        return;
-    }
-
     int32_t gameTime = _timeStamp;
     _timeStamp = _replayClock;
 
-    HandlePausedMenuInput(inpt);
+    bool menu = HandlePausedMenuInput(inpt);
 
     _timeStamp = gameTime;
+
+    if ( !menu && _replay->Hosts() )
+    {
+        if ( inpt->HotKeyID == 47 )
+            LiveRewindKey(inpt);
+        else if ( inpt->KbdLastHit != Input::KC_NONE )
+            _replay->AskPause(false);
+    }
 
     // Left from the game's menu
     if ( _levelInfo.State == TLevelInfo::STATE_ABORTED )

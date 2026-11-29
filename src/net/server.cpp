@@ -748,10 +748,11 @@ void Server::Welcome(int level, const std::string &levelDescription, const World
     bool sent = false;
 
     // Those who have the view get on with the next step; who they play as,
-    // when that changed, they're told at once
+    // when that changed, and the view, when it was taken anew while the
+    // game stood still, they're told at once
     for ( std::unique_ptr<Client> &client : _clients )
     {
-        if ( client->HasView && !client->PlayerToSend )
+        if ( client->HasView && client->ViewEpoch == recorder.ViewEpoch() && !client->PlayerToSend )
             continue;
 
         SendView(*client, level, levelDescription, recorder, image);

@@ -2074,12 +2074,13 @@ public:
     // Watching or playing a network game, as opposed to a replay
     bool PlayingNetworkGame() const { return _replay && _replay->Live(); }
 
-    // The network game's host has stopped it. Playing it meanwhile, the
-    // host's keys go only to letting it go on, and others' only to the
-    // game's menu, to leave the game or watch it (PausedLiveKeys).
+    // The network game's host has stopped it. Playing it meanwhile, the keys
+    // go only to the game's menu, to leave the game or watch it, and for the
+    // host, to start the level again there, to take the game back, or to
+    // let it go on (PausedLiveKeys).
     bool LivePaused() const { return PlayingNetworkGame() && _replay->Paused(); }
     void PausedLiveKeys(TInputState *inpt);
-    void HandlePausedMenuInput(TInputState *inpt);
+    bool HandlePausedMenuInput(TInputState *inpt);
     void LivePauseKey();
     void LiveRewindKey(TInputState *inpt);
 
