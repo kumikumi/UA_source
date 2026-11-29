@@ -297,6 +297,8 @@ void NC_STACK_ypaworld::EndReplay()
     if ( _replayPlaying )
         StopPlaying();
 
+    SetWatchMenus(false);
+
     CloseReplayWindows();
     FreeHud(this);
 
@@ -747,6 +749,28 @@ void NC_STACK_ypaworld::HandleReplayInput(TInputState *inpt)
     // The windows tell anew what they're about
     ClearTooltip();
 
+    // Watching a network game, Esc opens the game's menu, to leave the game
+    // or, the host's, start it again: while it or its dialog is open, the
+    // keys go to it alone. Its clock is the interface's.
+    if ( _watchMenus )
+    {
+        int32_t gameTime = _timeStamp;
+        _timeStamp = _replayClock;
+
+        bool menu = HandleGameMenuInput(inpt);
+
+        _timeStamp = gameTime;
+
+        if ( _levelInfo.State == TLevelInfo::STATE_ABORTED )
+            _replayLeave = true;
+
+        if ( menu )
+        {
+            inpt->KbdLastHit = Input::KC_NONE;
+            inpt->HotKeyID = -1;
+        }
+    }
+
     const World::FrameSource &replay = *_replay;
     ReplayBar bar = LayOutReplayBar(this);
     const Common::Point &mouse = inpt->ClickInf.move.ScreenPos;
@@ -1029,7 +1053,7 @@ void NC_STACK_ypaworld::DrawReplayControls()
     FontUA::set_txtColor(&cmds, txt.r, txt.g, txt.b);
 
     // The replay's keys at the left, the way to look's at the right
-    std::string keys = Locale::Text::Advanced(_replay->Live() ? Locale::ADV_LIVEKEYS : Locale::ADV_REPLAYKEYS);
+    std::string keys = Locale::Text::Advanced(_replay->Live() ? Locale::ADV_LIVEMENUKEYS : Locale::ADV_REPLAYKEYS);
     std::string modeKeys = Locale::Text::HUD(_replayCamera.CameraMode == ReplayCamera::FREE ? Locale::HUDSTR_REPLAYFREEKEYS
                                                                                               : Locale::HUDSTR_REPLAYVIEWKEYS);
     int half = (bar.TrackX1 - bar.TrackX0) / 2;
@@ -1288,6 +1312,9 @@ void NC_STACK_ypaworld::ReplayFrame(TUpdateArgs *arg)
             StartPlaying();
     }
 
+    // Watching a network game, the game's menu is there too
+    SetWatchMenus(_replay->Live() && !_replayPlaying);
+
     if ( !_replayPlaying )
         HandleReplayInput(arg->Input);
 
@@ -1469,6 +1496,8 @@ void NC_STACK_ypaworld::HearReplayFrame(TUpdateArgs *arg, double rate, bool jump
 // viewer's, following the player played as, its orders sent to the game
 void NC_STACK_ypaworld::StartPlaying()
 {
+    // The game's interface has its menu with the rest
+    SetWatchMenus(false);
     CloseReplayWindows();
     FreeHud(this);
 
@@ -1749,7 +1778,7 @@ void NC_STACK_ypaworld::PausedLiveKeys(TInputState *inpt)
     int32_t gameTime = _timeStamp;
     _timeStamp = _replayClock;
 
-    bool menu = HandlePausedMenuInput(inpt);
+    bool menu = HandleGameMenuInput(inpt);
 
     _timeStamp = gameTime;
 

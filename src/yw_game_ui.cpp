@@ -7039,7 +7039,7 @@ void ExitMenuLayoutItems(NC_STACK_ypaworld *yw, int pressedFlags, int disabledFl
     ExitMenuLayoutButton(yw, &exit_menu.itemBlock, disabledFlags & 0x100, pressedFlags & 0x100, Locale::Text::Common(Locale::CMN_EXITMISN));
     // Playing a game played elsewhere, Save goes back to watching it
     ExitMenuLayoutButton(yw, &exit_menu.itemBlock, disabledFlags & 0x200, pressedFlags & 0x200,
-                         yw->PlayingLive() ? Locale::Text::Netdlg(Locale::NETDLG_WATCH) : Locale::Text::Common(Locale::CMN_SAVE));
+                         yw->PlayingNetworkGame() ? Locale::Text::Netdlg(Locale::NETDLG_WATCH) : Locale::Text::Common(Locale::CMN_SAVE));
     ExitMenuLayoutButton(yw, &exit_menu.itemBlock, disabledFlags & 0x400, pressedFlags & 0x400, Locale::Text::Common(Locale::CMN_LOAD));
     ExitMenuLayoutButton(yw, &exit_menu.itemBlock, disabledFlags & 0x800, pressedFlags & 0x800, Locale::Text::Common(Locale::CMN_RESTART));
     ExitMenuLayoutButton(yw, &exit_menu.itemBlock, disabledFlags & 0x1000, pressedFlags & 0x1000, Locale::Text::Common(Locale::CMN_CONTINUE));
@@ -7116,7 +7116,7 @@ void NC_STACK_ypaworld::ExitMenuHandleInput(TInputState *inpt)
                 break;
 
             case 11:
-                if ( PlayingLive() )
+                if ( PlayingNetworkGame() )
                     _replay->AskRestart();
                 else
                     _levelInfo.State = TLevelInfo::STATE_RESTART;
@@ -7159,11 +7159,11 @@ void NC_STACK_ypaworld::ExitMenuHandleInput(TInputState *inpt)
         if ( UserUnitOf(this).Status == BACT_STATUS_DEAD || (_GameShell && _GameShell->DirectStart) )
             disabledFlags |= 0x200;
 
-        // Nor is a game played here that runs at another machine saved or
-        // loaded from this one: it's only watched again. Its host starts it
-        // again, for everyone.
-        if ( PlayingLive() )
-            disabledFlags = (disabledFlags & ~0xA00) | 0x400 | (_replay->Hosts() ? 0 : 0x800);
+        // Nor is a game that runs at another machine saved or loaded from
+        // this one: played, Save is Watch; watched, there's no other. Its
+        // host starts it again, for everyone.
+        if ( PlayingNetworkGame() )
+            disabledFlags = (disabledFlags & ~0xA00) | 0x400 | (PlayingLive() ? 0 : 0x200) | (_replay->Hosts() ? 0 : 0x800);
 
         if ( inpt->ClickInf.selected_btn == &exit_menu )
         {
@@ -7608,22 +7608,35 @@ void NC_STACK_ypaworld::HandleGuiWindows(TInputState *inpt)
     }
 }
 
-// The game's menu while the network game's host has stopped it: Esc or the
-// bottom bar's menu button opens and closes it, and its dialog takes Enter
-// and Esc. Nothing else of the interface goes on. True when the menu took
-// the keys: it was open, or opened or closed.
-bool NC_STACK_ypaworld::HandlePausedMenuInput(TInputState *inpt)
+// The game's menu, alone: Esc or the bottom bar's menu button, where there's
+// one, opens and closes it, and its dialog takes Enter and Esc. Nothing else
+// of the interface goes on. True when the menu took the keys: it was open,
+// or opened or closed.
+bool NC_STACK_ypaworld::HandleGameMenuInput(TInputState *inpt)
 {
     TClickBoxInf *winpt = &inpt->ClickInf;
     bool took = !exit_menu.IsClosed() || !lstvw2.IsClosed();
 
     ClearTooltip();
-    TakeDialogKeys(inpt);
+
+    // Enter and Esc go to its dialog, when that's open: no other dialog is
+    // there meanwhile
+    if ( !lstvw2.IsClosed() && (inpt->KbdLastHit == Input::KC_RETURN || inpt->KbdLastHit == Input::KC_ESCAPE) )
+    {
+        _kbdLastKeyHit = inpt->KbdLastHit;
+        inpt->KbdLastHit = Input::KC_NONE;
+        inpt->KbdLastDown = Input::KC_NONE;
+        inpt->HotKeyID = -1;
+    }
+    else
+    {
+        _kbdLastKeyHit = Input::KC_NONE;
+    }
 
     bool menuButton = winpt->selected_btn == &bzda && winpt->selected_btnID == 10 &&
                       (winpt->flag & TClickBoxInf::FLAG_BTN_UP);
 
-    if ( (inpt->HotKeyID == 24 && lstvw2.IsClosed()) || menuButton )
+    if ( ((inpt->HotKeyID == 24 || inpt->KbdLastHit == Input::KC_ESCAPE) && lstvw2.IsClosed()) || menuButton )
     {
         if ( exit_menu.IsClosed() )
             OpenExitMenu(this);
@@ -7640,6 +7653,32 @@ bool NC_STACK_ypaworld::HandlePausedMenuInput(TInputState *inpt)
     }
 
     return took;
+}
+
+// Watching a network game: the game's menu and its dialog, with nothing
+// else of the game's interface, which makes them with the rest once the
+// game is played (GUI_Open)
+void NC_STACK_ypaworld::SetWatchMenus(bool open)
+{
+    if ( open == _watchMenus )
+        return;
+
+    if ( open )
+    {
+        create_exit_menu(this);
+        CreateConfirmWindow(this);
+        GuiWinAttach(&exit_menu);
+        GuiWinAttach(&lstvw2);
+    }
+    else
+    {
+        GuiWinDetach(&lstvw2);
+        GuiWinDetach(&exit_menu);
+        FreeExitMenu(this);
+        FreeConfirmWindow(this);
+    }
+
+    _watchMenus = open;
 }
 
 void NC_STACK_ypaworld::HandleGuiInput(TInputState *inpt)

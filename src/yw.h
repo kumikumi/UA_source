@@ -2080,7 +2080,12 @@ public:
     // let it go on (PausedLiveKeys).
     bool LivePaused() const { return PlayingNetworkGame() && _replay->Paused(); }
     void PausedLiveKeys(TInputState *inpt);
-    bool HandlePausedMenuInput(TInputState *inpt);
+
+    // The game's menu alone, with nothing else of the game's interface: for
+    // a network game watched, and one played while its host has stopped it
+    bool HandleGameMenuInput(TInputState *inpt);
+    void SetWatchMenus(bool open);
+    bool _watchMenus = false;
     void LivePauseKey();
     void LiveRewindKey(TInputState *inpt);
 
