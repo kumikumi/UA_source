@@ -176,16 +176,11 @@ public:
     static Common::Ini::Key TformZoomx;
     static Common::Ini::Key TformZoomy;
     
-    static Common::Ini::Key NetGmode;
-    static Common::Ini::Key NetVersionCheck;
     
     static Common::Ini::Key GameDebug;
     
     static Common::Ini::Key GameTimeLine;
     
-    static Common::Ini::Key NetGameExclusiveGem;
-    static Common::Ini::Key NetWaitStart;
-    static Common::Ini::Key NetKickoff;
     
     static Common::Ini::Key ParticlesLimit;
     

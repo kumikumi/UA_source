@@ -175,8 +175,6 @@ Common::Ini::Key IniConf::TformZoomx("tform.zoomx", Common::Ini::KT_DIGIT, (int3
 Common::Ini::Key IniConf::TformZoomy("tform.zoomy", Common::Ini::KT_DIGIT, (int32_t)200);
 
 // Windp keys
-Common::Ini::Key IniConf::NetGmode("net.gmode",  Common::Ini::KT_DIGIT);
-Common::Ini::Key IniConf::NetVersionCheck("net.versioncheck", Common::Ini::KT_BOOL, true);
 
 Common::Ini::Key IniConf::GameDebug("game.debug", Common::Ini::KT_BOOL);
 
@@ -184,9 +182,6 @@ Common::Ini::Key IniConf::GameDebug("game.debug", Common::Ini::KT_BOOL);
 Common::Ini::Key IniConf::GameTimeLine("game.timeline", Common::Ini::KT_DIGIT, (int32_t)600000);
 
 // Ypaworld keys
-Common::Ini::Key IniConf::NetGameExclusiveGem("netgame.exclusivegem", Common::Ini::KT_BOOL, true);
-Common::Ini::Key IniConf::NetWaitStart("net.waitstart", Common::Ini::KT_DIGIT, (int32_t)150000);
-Common::Ini::Key IniConf::NetKickoff("net.kickoff", Common::Ini::KT_DIGIT, (int32_t)20000);
 
 // Particles
 Common::Ini::Key IniConf::ParticlesLimit("particles.limit", Common::Ini::KT_DIGIT, (int32_t)5000);
@@ -350,16 +345,11 @@ void IniConf::Init()
         , &TformZoomx
         , &TformZoomy
 
-        , &NetGmode
-        , &NetVersionCheck
 
         , &GameDebug
 
         , &GameTimeLine
 
-        , &NetGameExclusiveGem
-        , &NetWaitStart
-        , &NetKickoff
 
         , &GfxColorEffects
         , &GfxColorEffPower1
