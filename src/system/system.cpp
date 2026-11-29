@@ -291,7 +291,21 @@ bool ProcessEvents()
 
         case SDL_EVENT_WINDOW_CLOSE_REQUESTED:
             return true;
-        
+
+        // Alt+Enter switches between fullscreen and a window, as on Windows
+        // and Linux; the game doesn't get that Enter. The game keeps the
+        // player's setting as the window is.
+        case SDL_EVENT_KEY_DOWN:
+            if ( (event.key.scancode == SDL_SCANCODE_RETURN || event.key.scancode == SDL_SCANCODE_KP_ENTER) &&
+                 (event.key.mod & SDL_KMOD_ALT) && !(event.key.mod & (SDL_KMOD_CTRL | SDL_KMOD_GUI)) )
+            {
+                if ( !event.key.repeat )
+                    SetFullscreen(!IsFullscreen());
+
+                continue;
+            }
+            break;
+
         case SDL_EVENT_QUIT:
             return true;
 
