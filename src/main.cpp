@@ -1187,6 +1187,10 @@ void ShutdownGame()
         ypaworld->Delete();
     }
 
+    // After a network game's client has left with its replay: a server this
+    // machine started then ends at once, as its host leaves
+    userdata.LeaveNetwork();
+
     // Recorded only for the debriefing, which is over
     if ( !temporaryRecording.empty() )
         std::remove(temporaryRecording.c_str());
@@ -2279,10 +2283,9 @@ int main(int argc, char *argv[])
 //        }
 
     }
-    
-    userdata.LeaveNetwork();
+
     ShutdownGame();
-    
+
     GFX::Engine.Deinit();
     System::Deinit();
 
