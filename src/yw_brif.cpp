@@ -1565,6 +1565,41 @@ void yw_DebriefKillsScore(NC_STACK_ypaworld *yw, TBriefengScreen *brf, CmdStream
     }
 }
 
+void yw_DebriefScore(NC_STACK_ypaworld *yw, TBriefengScreen *brf, CmdStream *in, int tableWidth)
+{
+    FontUA::set_txtColor(in, yw->_iniColors[67].r, yw->_iniColors[67].g, yw->_iniColors[67].b);
+
+    FontUA::ColumnItem columns[2];
+
+    columns[0].txt = Locale::Text::Advanced(Locale::ADV_SCOREMISSION);
+    columns[0].spaceChar = 32;
+    columns[0].prefixChar = 0;
+    columns[0].postfixChar = 0;
+    columns[0].width = tableWidth * 0.7;
+    columns[0].fontID = 15;
+    columns[0].flags = 36;
+
+    columns[1].txt = fmt::sprintf("%d", brf->StatsIngame[yw->_playerOwner].Score);
+    columns[1].fontID = 15;
+    columns[1].spaceChar = 32;
+    columns[1].prefixChar = 0;
+    columns[1].width = tableWidth * 0.3;
+    columns[1].postfixChar = 0;
+    columns[1].flags = 36;
+
+    FormateColumnItem(yw, in, 2, columns);
+
+    FontUA::next_line(in);
+
+    columns[0].txt = Locale::Text::Advanced(Locale::ADV_SCOREOVERALL);
+
+    columns[1].txt = fmt::sprintf("%d", brf->StatsIngame[yw->_playerOwner].Score + brf->StatsGlobal[yw->_playerOwner].Score);
+
+    FormateColumnItem(yw, in, 2, columns);
+
+    FontUA::next_line(in);
+}
+
 void yw_DebriefRenderTime(NC_STACK_ypaworld *yw, TBriefengScreen *brf, CmdStream *in, int tableWidth)
 {
     FontUA::set_txtColor(in, yw->_iniColors[67].r, yw->_iniColors[67].g, yw->_iniColors[67].b);
@@ -1634,6 +1669,7 @@ void yw_DebriefScoreTable(NC_STACK_ypaworld *yw, TBriefengScreen *brf, CmdStream
 
     FontUA::next_line(in);
 
+    yw_DebriefScore(yw, brf, in, tableWidth);
 
     FontUA::next_line(in);
 
