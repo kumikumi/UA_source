@@ -115,7 +115,7 @@ bool NC_STACK_ypaworld::StartReplay(const std::string &path, uint32_t startStep)
         return false;
 
     int level = replay->GetRecording().Level();
-    std::string description = RecordedLevel(replay->GetRecording());
+    std::string description = replay->GetRecording().LevelDescription();
 
     return StartViewer(std::move(replay), level, description, startStep);
 }
@@ -368,7 +368,7 @@ bool NC_STACK_ypaworld::LookFromNextUnit(const World::Frame &frame)
 
         if ( !other || other->Owner != cam.UnitOwner || other->Status == BACT_STATUS_DEAD ||
              other->Status == BACT_STATUS_CREATE || other->Status == BACT_STATUS_BEAM || u.Type == BACT_TYPES_MISSLE ||
-             (u.Type == BACT_TYPES_GUN && other->GunFlags >= 0 && (other->GunFlags & NC_STACK_ypagun::GUN_FLAGS_ROBO)) )
+             (u.Type == BACT_TYPES_GUN && (other->GunFlags & NC_STACK_ypagun::GUN_FLAGS_ROBO)) )
             continue;
 
         if ( u.Id > cam.Unit )
@@ -1072,7 +1072,7 @@ void NC_STACK_ypaworld::DrawReplayHud(const World::Frame &frame)
         subject.Rotation = _replayCamera.Rotation;
         subject.Energy = info->Energy;
         subject.EnergyMax = std::max(info->EnergyMax, 1);
-        subject.Shield = info->Shield >= 0 ? info->Shield : vhcl.shield;
+        subject.Shield = info->Shield;
 
         if ( vhcl.weapon != -1 && vhcl.weapon < (int)_weaponProtos.size() )
         {

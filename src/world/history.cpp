@@ -172,7 +172,7 @@ struct Replay::Player
     std::vector<std::pair<Common::Point, uint8_t>> TechUpgrades; // Each one's sector and kind
 
     // Where the view has what the events are found from: the world's
-    ViewField Time, Viewer, Upgrade, UpgradeTime, UpgradeVehicle, UpgradeWeapon, UpgradeBuilding;
+    ViewField Time, Upgrade, UpgradeTime, UpgradeVehicle, UpgradeWeapon, UpgradeBuilding;
 
     // A sector's
     ViewField SectorOwner, SectorPurpose;
@@ -244,7 +244,6 @@ bool Replay::Open(const std::string &path, const LevelLayout &level)
     const uint8_t anyUnit = State::KIND_UNIT + BACT_TYPES_BACT;
 
     p->Time = FindField(schema, State::KIND_WORLD, "time");
-    p->Viewer = FindField(schema, State::KIND_WORLD, "viewer");
     p->Upgrade = FindField(schema, State::KIND_WORLD, "upgrade");
     p->UpgradeTime = FindField(schema, State::KIND_WORLD, "upgradeTime");
     p->UpgradeVehicle = FindField(schema, State::KIND_WORLD, "upgradeVehicle");
@@ -408,7 +407,6 @@ void Replay::Player::FindEvents()
         return;
 
     const std::string &worldData = wit->second.Data;
-    uint32_t viewerId = Get<uint32_t>(worldData, Viewer);
     PendingTime = Get<uint32_t>(worldData, Time);
 
     for ( const auto &change : Reader->Changed() )
@@ -493,8 +491,8 @@ void Replay::Player::FindEvents()
                     }
 
                     PendingEvents.push_back(Event::Kill(owner, killerOwner,
-                                                        killer == viewerId || (killerFlags & BACT_STFLAG_ISVIEW),
-                                                        id == viewerId || (flags & BACT_STFLAG_ISVIEW),
+                                                        killerFlags & BACT_STFLAG_ISVIEW,
+                                                        flags & BACT_STFLAG_ISVIEW,
                                                         kind == State::KIND_UNIT + BACT_TYPES_ROBO, mapX, mapY));
                 }
             }

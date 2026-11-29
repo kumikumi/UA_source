@@ -215,7 +215,7 @@ void FrameSounds::Take(const Frame &frame, bool oneShots, const Drawn &drawn)
         const Frame::UnitInfo *info = frame.InfoAt(i);
 
         // The unit driven here as the frame drawn has it
-        if ( !info || !info->HasSounds || u.Id == drawn.Driven )
+        if ( !info || u.Id == drawn.Driven )
             continue;
 
         TakeUnit(Track(u), &u, *info, frame.Step, oneShots);
@@ -234,7 +234,7 @@ void FrameSounds::Resync(const Frame &frame)
     {
         const Frame::UnitInfo *info = frame.InfoAt(i);
 
-        if ( !info || !info->HasSounds )
+        if ( !info )
             continue;
 
         Unit &unit = Track(frame.Units[i]);
@@ -355,7 +355,7 @@ mat3x3 FrameSounds::Play(const Frame &frame, const FrameSource &source, const Dr
             const Frame::Unit *u = frame.FindUnit(drawn.Driven);
             const Frame::UnitInfo *info = frame.FindInfo(drawn.Driven);
 
-            if ( u && info && info->HasSounds )
+            if ( u && info )
                 TakeUnit(Track(*u), NULL, *info, frame.Step, drawn.Rate <= MaxStartRate);
         }
 

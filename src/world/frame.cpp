@@ -602,14 +602,7 @@ void FrameMaker::Add(Frame &frame, std::vector<Frame::Sector> &sectors, uint8_t 
         get(f.Status, &info.Status, sizeof(info.Status));
         get(f.Aggression, &info.Aggression, sizeof(info.Aggression));
         get(f.CommandId, &info.CommandId, sizeof(info.CommandId));
-
-        uint8_t shield = 0;
-        if ( f.Shield.Found )
-        {
-            get(f.Shield, &shield, sizeof(shield));
-            info.Shield = shield;
-        }
-
+        get(f.Shield, &info.Shield, sizeof(info.Shield));
         get(f.Energy, &info.Energy, sizeof(info.Energy));
         get(f.EnergyMax, &info.EnergyMax, sizeof(info.EnergyMax));
         get(f.Parent, &info.Parent, sizeof(info.Parent));
@@ -618,13 +611,7 @@ void FrameMaker::Add(Frame &frame, std::vector<Frame::Sector> &sectors, uint8_t 
         get(f.PrimaryPos, &info.PrimaryPos, sizeof(info.PrimaryPos));
         get(f.SecondaryType, &info.SecondaryType, sizeof(info.SecondaryType));
         get(f.Secondary, &info.Secondary, sizeof(info.Secondary));
-
-        if ( f.GunFlags.Found )
-        {
-            uint8_t gunFlags = 0;
-            get(f.GunFlags, &gunFlags, sizeof(gunFlags));
-            info.GunFlags = gunFlags;
-        }
+        get(f.GunFlags, &info.GunFlags, sizeof(info.GunFlags));
         get(f.ClockStart, &info.ClockStart, sizeof(info.ClockStart));
         get(f.WeaponTime, &info.WeaponTime, sizeof(info.WeaponTime));
         get(f.SalveCounter, &info.SalveCounter, sizeof(info.SalveCounter));
@@ -632,13 +619,9 @@ void FrameMaker::Add(Frame &frame, std::vector<Frame::Sector> &sectors, uint8_t 
         get(f.GunLeftRight, &info.GunLeftRight, sizeof(info.GunLeftRight));
         get(f.Emitter, &info.Emitter, sizeof(info.Emitter));
 
-        if ( f.SoundsOn.Found && f.SoundStarts.Found )
-        {
-            info.HasSounds = true;
-            get(f.SoundsOn, &info.SoundsOn, sizeof(info.SoundsOn));
-            get(f.SoundStarts, info.SoundStarts.data(), info.SoundStarts.size());
-            get(f.EngineVolume, &info.EngineVolume, sizeof(info.EngineVolume));
-        }
+        get(f.SoundsOn, &info.SoundsOn, sizeof(info.SoundsOn));
+        get(f.SoundStarts, info.SoundStarts.data(), info.SoundStarts.size());
+        get(f.EngineVolume, &info.EngineVolume, sizeof(info.EngineVolume));
 
         if ( f.Create.Found )
         {

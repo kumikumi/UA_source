@@ -95,7 +95,7 @@ struct Frame
         uint8_t Status = 0;      // BACT_STATUS_*
         uint8_t Aggression = 0;
         uint32_t CommandId = 0;  // Its squad's, by which the squad manager orders them
-        int16_t Shield = -1;     // Armour, in percent; -1 when not recorded
+        uint8_t Shield = 0;      // Armour, in percent
         int32_t Energy = 0;
         int32_t EnergyMax = 0;
         uint32_t Parent = 0;     // Its commander, or a commander's host station
@@ -104,7 +104,7 @@ struct Frame
         vec3f PrimaryPos;        // Where it heads for
         uint8_t SecondaryType = 0; // Of what it fights on the way
         uint32_t Secondary = 0;
-        int16_t GunFlags = -1;   // A gun's NC_STACK_ypagun::GUN_FLAGS_*; -1 when not recorded
+        uint8_t GunFlags = 0;    // A gun's NC_STACK_ypagun::GUN_FLAGS_*
         int32_t ClockStart = 0;  // The game time its clock started at
         int32_t WeaponTime = 0;  // Its clock at its last shot
         int32_t SalveCounter = 0;
@@ -114,8 +114,7 @@ struct Frame
 
         // What it sounds like, as the game decided (TSndCarrier): the sounds
         // it has on, how many times it started each, counting round, and its
-        // engine's volume. Recordings made before don't have them.
-        bool HasSounds = false;
+        // engine's volume
         uint16_t SoundsOn = 0;
         std::array<uint8_t, 12> SoundStarts = {};
         int16_t EngineVolume = 0;

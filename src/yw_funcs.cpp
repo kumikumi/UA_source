@@ -1915,16 +1915,6 @@ std::string NC_STACK_ypaworld::ReadLevelDescription(int levelId) const
     return text;
 }
 
-// A recording's level, as it keeps it; recorded before recordings kept
-// theirs, as its file has it now
-std::string NC_STACK_ypaworld::RecordedLevel(const World::Recording &recording) const
-{
-    if ( !recording.LevelDescription().empty() )
-        return recording.LevelDescription();
-
-    return ReadLevelDescription(recording.Level());
-}
-
 int NC_STACK_ypaworld::ParseLevelDescription(TLevelDescription *mapp, int levelId, const std::string &description)
 {
     *mapp = TLevelDescription();

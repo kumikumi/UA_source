@@ -467,7 +467,7 @@ struct TReplayFile
     std::string Name;     // Of the file
     std::string Date;     // When it was saved, as its name has it
     int Level = 0;
-    std::string LevelDescription; // As RecordedLevel gives it
+    std::string LevelDescription; // As the recording keeps it
     int32_t Duration = 0; // Game time, in 1/1024 s
     uint64_t Size = 0;    // Of the file, in bytes
 };
@@ -2154,7 +2154,7 @@ public:
     // class, made as yw_createUnit does, or not counted (MakeUnitObject);
     // a unit's models, sounds and effects from its prototype; and what is
     // worked out from the state once it is read. Of the level a description
-    // is of, as ReadLevelDescription and RecordedLevel give them.
+    // is of, as ReadLevelDescription and recordings give them.
     bool LoadLevelData(int levelId, const std::string &description);
     NC_STACK_ypabact *NewUnitObject(int type);
     NC_STACK_ypabact *MakeUnitObject(int type);
@@ -2355,7 +2355,6 @@ public:
     int ParseDebriefLevelDesc(TLevelDescription *mapproto, int levelId, const std::string &description);
     int ParseLevelDescription(TLevelDescription *mapp, int levelId, const std::string &description);
     std::string ReadLevelDescription(int levelId) const;
-    std::string RecordedLevel(const World::Recording &recording) const;
     bool InitBriefing(int lvlid);
     void FreeBriefing();
     void FreeBriefDataSet();

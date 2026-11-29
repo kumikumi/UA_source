@@ -71,7 +71,7 @@ enum RecordingEnd : uint8_t
 // KeyframeSteps-th step, where a game is saved and at the end; with
 // --record-full after every step. tool/recording.py reads recordings.
 //
-// The file: "UAREC", a zero byte and the u16 format version (3), then
+// The file: "UAREC", a zero byte and the u16 format version (4), then
 // chunks, each its 4-letter tag, u64 size and that many bytes. All of it is
 // little-endian.
 //
@@ -81,7 +81,6 @@ enum RecordingEnd : uint8_t
 //   LEVL  the level's description, as its file has it: what the level is
 //         made of, so that it doesn't need its file. The game's scripts it
 //         includes come from the game's data, as its set and sky do.
-//         Recordings made before they had it take the level's file as it is.
 //   SCHV  the view's fields of each kind of object, as State::WriteSchema
 //         writes them
 //   SCHI  the internal part's
@@ -314,7 +313,7 @@ public:
 
     const std::string &Path() const { return _path; }
     int Level() const { return _level; }
-    const std::string &LevelDescription() const { return _levelDescription; } // Empty when it has none
+    const std::string &LevelDescription() const { return _levelDescription; }
     const std::string &StartedFrom() const { return _startedFrom; }
     const State::Schema &ViewSchema() const { return _viewSchema; }
 

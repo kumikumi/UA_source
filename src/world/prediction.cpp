@@ -283,7 +283,6 @@ uint32_t Prediction::Apply(Frame &frame, uint32_t player, float fraction)
     info.SalveCounter = last.SalveCounter;
 
     // What it sounds like as it's driven here
-    info.HasSounds = last.HasSounds;
     info.SoundsOn = last.SoundsOn;
     info.SoundStarts = last.SoundStarts;
     info.EngineVolume = last.EngineVolume;

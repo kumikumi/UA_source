@@ -204,11 +204,11 @@ class Recording:
         if head[:6] != b"UAREC\0":
             sys.exit("%s: not a recording" % path)
         version, = struct.unpack("<H", head[6:8])
-        if version != 3:
-            sys.exit("%s: a recording of format %d, not 3" % (path, version))
+        if version != 4:
+            sys.exit("%s: a recording of format %d, not 4" % (path, version))
         self.keyframes, self.blocks, self.packed = [], [], collections.Counter()
         self.end = None  # How the level was left, when the recording says
-        self.level_description = None  # Recordings before they kept it have none
+        self.level_description = None
         total, p = os.path.getsize(path), 8
         while p + 12 <= total:
             self.file.seek(p)
@@ -244,6 +244,8 @@ class Recording:
                 break
         if not self.keyframes:
             sys.exit("%s: no keyframe" % path)
+        if not self.level_description:
+            sys.exit("%s: no description of its level" % path)
 
     def last_step(self):
         last = self.keyframes[-1][0] if self.keyframes else 0
@@ -327,8 +329,7 @@ def field_values(schema, kind, data):
 def summary(rec):
     print("%s: level %d, from %s; recorded on %s with %s, built %s"
           % (rec.path, rec.level, rec.started, rec.platform, rec.compiler, rec.built))
-    print("its level's description: %d bytes" % len(rec.level_description) if rec.level_description is not None else
-          "no description of its level: the level's file is taken as it is")
+    print("its level's description: %d bytes" % len(rec.level_description))
     tally = collections.Counter()
     last_time = [0]
 
@@ -449,10 +450,7 @@ def main(args):
     if len(args) == 1:
         summary(Recording(args[0]))
     elif len(args) == 2 and args[1] == "--level":
-        rec = Recording(args[0])
-        if rec.level_description is None:
-            sys.exit("%s keeps no description of its level" % args[0])
-        sys.stdout.buffer.write(rec.level_description)
+        sys.stdout.buffer.write(Recording(args[0]).level_description)
     elif len(args) == 2:
         compare(Recording(args[0]), Recording(args[1]))
     elif len(args) >= 3 and args[1] == "--at":

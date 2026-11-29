@@ -311,7 +311,7 @@ void UserData::FindReplays()
             continue;
 
         replay.Level = recording.Level();
-        replay.LevelDescription = p_YW->RecordedLevel(recording);
+        replay.LevelDescription = recording.LevelDescription();
         replay.Duration = (recording.LastStep() - recording.FirstStep()) * World::CVStepTicks;
         replay.Size = World::RecordingFileSize(replay.Path);
         replay.Date = ReplayDate(name);

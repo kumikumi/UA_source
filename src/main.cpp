@@ -1691,7 +1691,7 @@ static bool StartFromRecording(const std::string &path)
     World::State::Image view, internal;
 
     if ( !recording.ReadKeyframe(step, view, internal) ||
-         !World::State::Restore(ypaworld, ypaworld->RecordedLevel(recording), view, internal, true) )
+         !World::State::Restore(ypaworld, recording.LevelDescription(), view, internal, true) )
         return false;
 
     resumedFromRecording = true;

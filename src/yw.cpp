@@ -6135,7 +6135,7 @@ size_t NC_STACK_ypaworld::LoadGame(const std::string &saveFile)
         return 0;
     }
 
-    if ( !World::State::Restore(this, RecordedLevel(recording), view, internal, true) )
+    if ( !World::State::Restore(this, recording.LevelDescription(), view, internal, true) )
         return 0;
 
     if ( _GameShell && !_GameShell->DirectStart )
@@ -6173,7 +6173,7 @@ bool NC_STACK_ypaworld::RestartLevel()
         return false;
     }
 
-    if ( !World::State::Restore(this, RecordedLevel(recording), view, internal, false) )
+    if ( !World::State::Restore(this, recording.LevelDescription(), view, internal, false) )
         return false;
 
     return _recorder.ContinueFrom(this, session, recording, recording.FirstStep());
@@ -6943,7 +6943,7 @@ size_t NC_STACK_ypaworld::AdvancedCreateLevel(TLevelLoadRequest *arg)
         World::State::Image view, internal;
 
         loaded = recording.Open(won) && recording.ReadKeyframe(recording.Keyframes().back().Step, view, internal) &&
-                 World::State::Restore(this, RecordedLevel(recording), view, internal, false);
+                 World::State::Restore(this, recording.LevelDescription(), view, internal, false);
 
         if ( loaded )
         {

@@ -419,7 +419,7 @@ bool ReadStepMessages(const char *p, const char *end, std::vector<StepMessage> &
 // Recordings' files
 
 static const char Magic[6] = {'U', 'A', 'R', 'E', 'C', '\0'};
-static const uint16_t FormatVersion = 3;
+static const uint16_t FormatVersion = 4;
 
 // How many bytes of a keyframe are packed in a step, after its first: a
 // keyframe takes some tens of milliseconds to pack whole
@@ -1357,7 +1357,7 @@ bool Recording::Open(const std::string &path)
         }
     }
 
-    if ( !haveInfo || !State::ReadSchema(_viewSchemaBytes, _viewSchema) || _viewSchema.empty() ||
+    if ( !haveInfo || _levelDescription.empty() || !State::ReadSchema(_viewSchemaBytes, _viewSchema) || _viewSchema.empty() ||
          !MakeLayouts(_viewSchema, _viewLayouts) || !State::ReadSchema(_internalSchemaBytes, _internalSchema) ||
          _keyframes.empty() )
     {
