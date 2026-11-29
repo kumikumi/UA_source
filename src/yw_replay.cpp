@@ -1383,6 +1383,12 @@ void NC_STACK_ypaworld::ReplayFrame(TUpdateArgs *arg)
         if ( _replayHudShown )
             DrawPlayerNames(_replayFrame);
 
+        // Its host has stopped the network game, whose key lets it go on:
+        // under the windows, as the game's menu others can open meanwhile
+        if ( LivePaused() )
+            DrawPausedText(this, _replayClock, _replay->Hosts() ? Locale::Text::Common(Locale::CMN_PAUSED)
+                                                                : std::string("--- Game Paused by the Host ---"));
+
         // The interface animates in the viewer's own time, paused or not
         int32_t gameTime = _timeStamp;
         _timeStamp = _replayClock;
@@ -1421,11 +1427,6 @@ void NC_STACK_ypaworld::ReplayFrame(TUpdateArgs *arg)
 
     if ( !_replayPlaying )
         DrawReplayControls();
-
-    // Its host has stopped the network game, whose key lets it go on
-    if ( LivePaused() )
-        DrawPausedText(this, _replayClock, _replay->Hosts() ? Locale::Text::Common(Locale::CMN_PAUSED)
-                                                            : std::string("--- Game Paused by the Host ---"));
 
     DrawPerfOverlay(arg->Input);
 
@@ -1734,11 +1735,28 @@ void NC_STACK_ypaworld::LiveRewindKey(TInputState *inpt)
 }
 
 // Playing a network game its host has stopped: a key of the host's lets it
-// go on, as any key ends a pause in a level
+// go on, as any key ends a pause in a level; the others have the game's
+// menu, in the interface's own time
 void NC_STACK_ypaworld::PausedLiveKeys(TInputState *inpt)
 {
-    if ( inpt->KbdLastHit != Input::KC_NONE && _replay->Hosts() )
-        _replay->AskPause(false);
+    if ( _replay->Hosts() )
+    {
+        if ( inpt->KbdLastHit != Input::KC_NONE )
+            _replay->AskPause(false);
+
+        return;
+    }
+
+    int32_t gameTime = _timeStamp;
+    _timeStamp = _replayClock;
+
+    HandlePausedMenuInput(inpt);
+
+    _timeStamp = gameTime;
+
+    // Left from the game's menu
+    if ( _levelInfo.State == TLevelInfo::STATE_ABORTED )
+        _replayLeave = true;
 }
 
 // A step of the game's interface, as SimulationStep runs it, on the frame

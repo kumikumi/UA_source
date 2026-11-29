@@ -7608,6 +7608,34 @@ void NC_STACK_ypaworld::HandleGuiWindows(TInputState *inpt)
     }
 }
 
+// The game's menu while the network game's host has stopped it, for the
+// others: Esc or the bottom bar's menu button opens and closes it, and its
+// dialog takes Enter and Esc. Nothing else of the interface goes on.
+void NC_STACK_ypaworld::HandlePausedMenuInput(TInputState *inpt)
+{
+    TClickBoxInf *winpt = &inpt->ClickInf;
+
+    ClearTooltip();
+    TakeDialogKeys(inpt);
+
+    bool menuButton = winpt->selected_btn == &bzda && winpt->selected_btnID == 10 &&
+                      (winpt->flag & TClickBoxInf::FLAG_BTN_UP);
+
+    if ( (inpt->HotKeyID == 24 && lstvw2.IsClosed()) || menuButton )
+    {
+        if ( exit_menu.IsClosed() )
+            OpenExitMenu(this);
+        else
+            CloseExitMenu(this);
+    }
+
+    if ( winpt->flag & TClickBoxInf::FLAG_OK )
+    {
+        ConfirmDialogHandleInput(inpt);
+        ExitMenuHandleInput(inpt);
+    }
+}
+
 void NC_STACK_ypaworld::HandleGuiInput(TInputState *inpt)
 {
     TClickBoxInf *winpt = &inpt->ClickInf;
