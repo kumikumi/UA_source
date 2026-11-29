@@ -10275,9 +10275,12 @@ void DrawGameStatus(NC_STACK_ypaworld *yw)
 
 
 
-void RestoreWinStatus(NC_STACK_ypaworld *yw, NC_STACK_ypabact *bact1, NC_STACK_ypabact *bact2)
+// The windows as the player had them in a host station or in a unit, as
+// they get in the one or the other: from a unit of a type to one of
+// another, the one before destroyed or not
+void RestoreWinStatus(NC_STACK_ypaworld *yw, int typeBefore, bool deadBefore, int type)
 {
-    if ( bact2->_bact_type == BACT_TYPES_ROBO )
+    if ( type == BACT_TYPES_ROBO )
     {
         if ( yw->_roboMapStatus.Valid )
         {
@@ -10322,7 +10325,7 @@ void RestoreWinStatus(NC_STACK_ypaworld *yw, NC_STACK_ypabact *bact1, NC_STACK_y
             squadron_manager.SetRect(yw, -2, -2);
         }
     }
-    else if ( bact1->_bact_type == BACT_TYPES_ROBO )
+    else if ( typeBefore == BACT_TYPES_ROBO )
     {
         if ( yw->_vhclMapStatus.Valid )
         {
@@ -10367,7 +10370,7 @@ void RestoreWinStatus(NC_STACK_ypaworld *yw, NC_STACK_ypabact *bact1, NC_STACK_y
             squadron_manager.SetRect(yw, -2, -2);
         }
     }
-    else if ( bact1->_status == BACT_STATUS_DEAD )
+    else if ( deadBefore )
     {
         if ( yw->_vhclMapStatus.Valid )
         {
@@ -10387,11 +10390,11 @@ void RestoreWinStatus(NC_STACK_ypaworld *yw, NC_STACK_ypabact *bact1, NC_STACK_y
             }
         }
 
-        if ( bact2->_bact_type != BACT_TYPES_ROBO )
+        if ( type != BACT_TYPES_ROBO )
             yw->_invulnerable = 1;
     }
 
-    if ( bact2->_bact_type != BACT_TYPES_ROBO )
+    if ( type != BACT_TYPES_ROBO )
         robo_map.lockViewer = 1;
 }
 
@@ -11549,7 +11552,7 @@ void NC_STACK_ypaworld::PrepareUserInput(TInputState *inpt)
     if ( _timeStamp - _vehicleTakenControlTimestamp < 500 )
         inpt->Buttons.UnSet(0);
 
-    if ( _timeStamp - _vehicleTakenControlTimestamp > 5000 )
+    if ( _timeStamp - _vehicleTakenControlTimestamp > SpawnProtectionTime )
         _invulnerable = 0;
 
     if ( _shellConfIsParsed )

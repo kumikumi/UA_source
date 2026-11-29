@@ -85,6 +85,7 @@ struct Frame
     {
         int32_t State = 0;       // TMapSuperItem::STATE_*
         int32_t Radius = 0;
+        int32_t CountDown = 0;   // Game time left until it goes off
     };
 
     // What else there is to show of a unit than how it's drawn, as the
@@ -295,7 +296,7 @@ protected:
     Field _playerName;
     Field _sectorType, _sectorHealth, _sectorOwner, _sectorPurpose, _sectorPower, _powerStation, _stationPower;
     Field _constructing, _constructBuilding, _constructTime, _constructEnd;
-    Field _itemState, _itemRadius;
+    Field _itemState, _itemRadius, _itemCountDown;
     Field _vehicleEnable, _vehicleEnergy, _buildingEnable, _buildingEnergy;
     Field _upgrade, _upgradeTime, _upgradeVehicle, _upgradeWeapon, _upgradeBuilding;
     std::unordered_map<uint8_t, UnitFields> _units; // By kind

@@ -94,6 +94,11 @@ enum RecordingEnd : uint8_t
 //           ...  what changed of the view since the step before
 //           u16  messages shown, each i32 message id, i16 priority, u32
 //                unit id (0 for none), u16 length and the text
+//           u8   for each message the faction it's for (0 for everyone),
+//                255 for the player
+//                of the machine that played it (StepMessage::Owner); none
+//                in recordings from before, whose readers stop at the
+//                messages
 //   END   (with a space) u8 how the level was left (RecordingEnd)
 //
 // INFO, LEVL, SCHV and SCHI come first, then keyframes with the steps between
@@ -153,7 +158,7 @@ public:
     void Step(NC_STACK_ypaworld *world);
 
     // A message the game shows
-    void Message(const TInfoMessage &msg);
+    void Message(const TInfoMessage &msg, int owner);
 
     // Ends the recording with a keyframe of the level as it is now and how
     // it was left, and closes the file. Its path, or empty when nothing was
@@ -277,6 +282,7 @@ protected:
     bool _keyPending = false;
 
     std::string _messages; // Shown in the step under way
+    std::string _messageOwners; // And whose they are
     uint16_t _messageCount = 0;
 
     std::string _lastStepData;
@@ -297,6 +303,17 @@ struct StepMessage
     int16_t Priority = 0;
     uint32_t Unit = 0;   // The unit it's from, 0 for none
     std::string Text;
+    uint8_t Owner = NoOwner; // The faction it's for, 0 for everyone
+
+    // For the player at the machine that played it, or not recorded
+    static constexpr uint8_t NoOwner = 255;
+
+    // Whether for the players of a faction, as the machine that played it
+    // had its own player's
+    bool For(int owner, int localOwner) const
+    {
+        return Owner == 0 || Owner == owner || (Owner == NoOwner && owner == localOwner);
+    }
 };
 
 // Reads the messages after a step's changes, up to the step's end. False

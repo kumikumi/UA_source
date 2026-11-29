@@ -1322,6 +1322,13 @@ void NC_STACK_ypaworld::ReplayFrame(TUpdateArgs *arg)
         FreeDrawings();
     }
 
+    // The prototypes as tech upgrades have changed them, which the game's
+    // interface and the unit driven here go by
+    std::string protos;
+
+    if ( _replay->TakePrototypes(protos) && !World::State::ReadPrototypes(this, protos) )
+        ypa_log_out("The game's prototypes don't fit this build's\n");
+
     if ( drawn )
     {
         // The unit the player drives where they drive it, ahead of the game
@@ -1368,6 +1375,7 @@ void NC_STACK_ypaworld::ReplayFrame(TUpdateArgs *arg)
             // The game's interface as its steps left it (PlayStep), the HUD
             // under its windows as in the game; they're laid out by a step
             PlayFromFrame(_replayFrame);
+            PlayMessages();
             DrawReplayHud(_replayFrame);
 
             if ( _playStepped )
@@ -1420,14 +1428,7 @@ void NC_STACK_ypaworld::HearReplayFrame(TUpdateArgs *arg, double rate, bool jump
     heard.Driven = driven;
     heard.Interface = _replayPlaying;
 
-    // The messages are those of the player at the machine that played it:
-    // one who plays too hears them in the same faction only
-    if ( _replayPlaying )
-    {
-        const World::Frame::Player *local = _replayFrame.FindPlayer(_replayFrame.LocalPlayer);
-        const World::Frame::Player *self = _replayFrame.FindPlayer(_replay->Player());
-        heard.Voices = local && self && local->Owner == self->Owner;
-    }
+    heard.Voices = ReplayMessagesFaction(_replayFrame);
 
     _replayCameraCut = false;
     _cameraShake = _frameSounds->Play(_replayFrame, *_replay, heard);
@@ -1479,8 +1480,55 @@ void NC_STACK_ypaworld::StartPlaying()
     info_log.last_msg_time = _replayClock;
 
     _replayPlaying = true;
+    _playLoggedStep = (uint32_t)_replayPosition;
     FollowReplayPlayer(_replay->Player());
     GFX::Engine.SetCursor(1, 0);
+}
+
+int NC_STACK_ypaworld::ReplayMessagesFaction(const World::Frame &frame) const
+{
+    const World::Frame::Player *player = NULL;
+
+    if ( _replayPlaying )
+        player = frame.FindPlayer(_replay->Player());
+    else if ( _replayCamera.CameraMode == ReplayCamera::PLAYER )
+        player = frame.FindPlayer(_replayCamera.Player);
+
+    if ( !player && !_replayPlaying )
+        player = frame.FindPlayer(frame.LocalPlayer);
+
+    return (player && player->Owner) ? player->Owner : -1;
+}
+
+// The messages of the steps up to the one drawn, to the log of the game's
+// interface played here: those of the faction played, as the game's log has
+// its player's
+void NC_STACK_ypaworld::PlayMessages()
+{
+    int owner = ReplayMessagesFaction(_replayFrame);
+    const World::Frame::Player *local = _replayFrame.FindPlayer(_replayFrame.LocalPlayer);
+    int localOwner = local ? local->Owner : -1;
+    uint32_t upTo = _replayFrame.Step;
+
+    // Shown as it comes: those gone before don't come again
+    if ( upTo > _playLoggedStep + 60 || upTo < _playLoggedStep )
+        _playLoggedStep = upTo;
+
+    for (uint32_t step = _playLoggedStep + 1; step <= upTo; step++)
+    {
+        const World::Frame *frame = _replay->StepFrame(step);
+
+        if ( !frame )
+            continue;
+
+        for ( const World::StepMessage &msg : frame->Messages )
+        {
+            if ( owner >= 0 && msg.For(owner, localOwner) )
+                LogMessage(msg.Unit, msg.Priority, msg.Id, msg.Text);
+        }
+    }
+
+    _playLoggedStep = upTo;
 }
 
 void NC_STACK_ypaworld::StopPlaying()
@@ -1533,6 +1581,20 @@ void NC_STACK_ypaworld::PlayFromFrame(const World::Frame &frame)
         }
     }
 
+    // The bombs' and waves' countdowns, as the game's status shows them, in
+    // the colour of who set them off: the owner of their sector
+    for ( size_t i = 0; i < frame.SuperItems.size() && i < _levelInfo.SuperItems.size(); i++ )
+    {
+        TMapSuperItem &item = _levelInfo.SuperItems[i];
+        item.State = frame.SuperItems[i].State;
+        item.CountDown = frame.SuperItems[i].CountDown;
+
+        size_t sector = item.CellId.y * _mapSize.x + item.CellId.x;
+
+        if ( frame.Sectors && sector < frame.Sectors->size() )
+            item.ActivateOwner = (*frame.Sectors)[sector].Owner;
+    }
+
     // The last tech upgrade, timed by the interface's own clock
     _upgradeId = frame.Upgrade.Id;
     _upgradeTimeStamp = _replayClock - (frame.Time - (int32_t)frame.Upgrade.Time);
@@ -1547,6 +1609,22 @@ void NC_STACK_ypaworld::PlayFromFrame(const World::Frame &frame)
 
     if ( _playScene.UserUnit(unit) && unit.Id && unit.Id != _playUnit )
     {
+        // The windows as they were in a unit of its kind before
+        const World::Frame::UnitInfo *before = NULL;
+        int typeBefore = -1;
+
+        for ( size_t i = 0; _playUnit && i < frame.Units.size(); i++ )
+        {
+            if ( frame.Units[i].Id == _playUnit )
+            {
+                before = frame.InfoAt(i);
+                typeBefore = frame.Units[i].Type;
+            }
+        }
+
+        if ( _playUnit && _playStepped )
+            RestoreWinStatus(this, typeBefore, !before || before->Status == BACT_STATUS_DEAD, unit.Type);
+
         if ( _playUnit )
             _prevUnitId = _playUnit;
 

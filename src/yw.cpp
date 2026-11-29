@@ -498,6 +498,12 @@ bool NC_STACK_ypaworld::SimulationStep(TUpdateArgs *arg)
     if ( UserUnit() )
         _ownerOldCellUserUnit = UserUnit()->_pSector->owner;
 
+    for ( std::unique_ptr<World::Player> &player : _players )
+    {
+        if ( player->Unit && player.get() != _localPlayer )
+            player->OldSectorOwner = player->Unit->_pSector->owner;
+    }
+
     uint32_t updateStart = profiler_begin();
     uint64_t simStart = System::PerfStats::Now();
     
@@ -865,6 +871,7 @@ void NC_STACK_ypaworld::ActivateNetworkGem(cellArea *cell, int gemId)
         _buildProtos[buildId].EnableMask |= 1 << cell->owner;
 
     TInfoMessage msg;
+    msg.Owner = cell->owner;
     msg.txt = Locale::Text::Feedback(Locale::FEEDBACK_TECHUP);
     msg.unit = 0;
     msg.Priority = 48;
@@ -900,6 +907,7 @@ void NC_STACK_ypaworld::RevokeNetworkGem(cellArea *cell, int gemId)
     std::string msgText = Locale::Text::Feedback(Locale::FEEDBACK_TECHDOWN) + gem.MsgDefault;
 
     TInfoMessage msg;
+    msg.Owner = 0; // Every race loses it
     msg.unit = 0;
     msg.Priority = 80;
     msg.txt = msgText;
@@ -965,6 +973,7 @@ void NC_STACK_ypaworld::yw_ActivateWunderstein(cellArea *cell, int gemid)
     }
 
     TInfoMessage msg;
+    msg.Owner = cell->owner;
     msg.unit = NULL;
     msg.Priority = 48;
     msg.txt = Locale::Text::Feedback(Locale::FEEDBACK_TECHUP);
@@ -1044,15 +1053,16 @@ void WarnPowerStationAttacked(NC_STACK_ypaworld *yw, const cellArea &cell, TSect
 {
     if ( cell.PurposeType == cellArea::PT_POWERSTATION )
     {
-        if ( cell.owner == yw->LocalOwner() )
+        if ( yw->FactionHasPlayers(cell.owner) )
         {
             if ( arg->unit )
             {
-                if ( yw->LocalOwner() != arg->unit->_owner && yw->_timeStamp - yw->_msgTimestampPSUnderAtk > 5000 )
+                if ( cell.owner != arg->unit->_owner && yw->_timeStamp - yw->_msgTimestampPSUnderAtk > 5000 )
                 {
                     yw->_msgTimestampPSUnderAtk = yw->_timeStamp;
 
                     TInfoMessage msg;
+                    msg.Owner = cell.owner;
                     msg.unit = NULL;
                     msg.Priority = 77;
                     msg.MsgID = 33;
@@ -1445,45 +1455,23 @@ void NC_STACK_ypaworld::MoveToDeadCache(NC_STACK_ypabact *bacto)
 }
 
 
+// Whether a unit is near where any player looks from: units there collide
+// with others, make debris and the machine gun's impacts. A world that
+// decides nothing, as a client's, makes none of its own.
 size_t NC_STACK_ypaworld::IsNearViewer(NC_STACK_ypabact *bact)
 {
-    if ( UserUnit() )
+    if ( !_decides )
+        return 0;
+
+    for ( const std::unique_ptr<World::Player> &player : _players )
     {
-        Common::Point dist = UserUnit()->_cellId.AbsDistance( bact->_cellId );
+        if ( !player->Unit )
+            continue;
+
+        Common::Point dist = player->Unit->_cellId.AbsDistance( bact->_cellId );
+
         if ( dist.x + dist.y <= (_renderSectors - 1) / 2 )
             return 1;
-    }
-
-    for ( NC_STACK_ypabact* &station : _unitsList ) //Robos
-    {
-        if ( station->_status_flg & BACT_STFLAG_ISVIEW )
-        {
-            Common::Point dist = station->_cellId.AbsDistance( bact->_cellId );
-            if ( dist.x + dist.y <= (_renderSectors - 1) / 2 )
-                return 1;
-        }
-
-        
-        for ( NC_STACK_ypabact* &comm : station->_kidList ) // Squad comms
-        {
-            if ( comm->_status_flg & BACT_STFLAG_ISVIEW )
-            {
-                Common::Point dist = comm->_cellId.AbsDistance( bact->_cellId );
-                if ( dist.x + dist.y <= (_renderSectors - 1) / 2 )
-                    return 1;
-            }
-
-
-            for ( NC_STACK_ypabact* &unit : comm->_kidList ) // Squad units
-            {
-                if ( unit->_status_flg & BACT_STFLAG_ISVIEW )
-                {
-                    Common::Point dist = unit->_cellId.AbsDistance( bact->_cellId );
-                    if ( dist.x + dist.y <= (_renderSectors - 1) / 2 )
-                        return 1;
-                }
-            }
-        }
     }
 
     return 0;
@@ -5520,22 +5508,44 @@ void NC_STACK_ypaworld::ProcessGameShell()
 }
 
 
+// The faction a message is for: as it says, else its unit's; one without
+// either is for the player here only (-1 when there's none)
+static int MessageOwner(NC_STACK_ypaworld *yw, const TInfoMessage *msg)
+{
+    if ( msg->Owner >= 0 )
+        return msg->Owner;
+
+    if ( msg->unit )
+        return msg->unit->_owner;
+
+    return yw->LocalOwner();
+}
+
+// A message to the players of its faction: in the recording, which those at
+// other machines get theirs from, and in the log and voice of the player
+// here when it's theirs
 void NC_STACK_ypaworld::ShowMessage(TInfoMessage *arg)
 {
-    _recorder.Message(*arg);
+    int owner = MessageOwner(this, arg);
+    _recorder.Message(*arg, owner);
+
+    if ( owner != 0 && owner != LocalOwner() )
+        return;
 
     if ( arg->MsgID )
         VoiceMessagePlayMsg(arg->unit, arg->Priority, arg->MsgID);
 
-    if ( arg->unit )
-        info_log.last_sender_gid = arg->unit->_gid;
-    else
-        info_log.last_sender_gid = 0;
+    LogMessage(arg->unit ? arg->unit->_gid : 0, arg->Priority, arg->MsgID, arg->txt);
+}
+
+void NC_STACK_ypaworld::LogMessage(uint32_t unitId, int priority, int msgId, const std::string &text)
+{
+    info_log.last_sender_gid = unitId;
 
     info_log.last_msg_time = _timeStamp;
-    info_log.last_msg_id = arg->MsgID;
+    info_log.last_msg_id = msgId;
 
-    if ( !arg->txt.empty() )
+    if ( !text.empty() )
     {
         TInfoLogMsg *entry;
 
@@ -5575,17 +5585,14 @@ void NC_STACK_ypaworld::ShowMessage(TInfoMessage *arg)
 
         info_log.last_msg_duration = 5000;
         info_log.last_msg_lines = 1;
-        info_log.last_msg_prio = arg->Priority;
+        info_log.last_msg_prio = priority;
 
-        if ( arg->unit )
-            entry->id = arg->unit->_gid;
-        else
-            entry->id = 0;
+        entry->id = unitId;
 
         entry->displayTime = 7000;
         entry->timestamp = _timeStamp;
 
-        const char *src = arg->txt.c_str();
+        const char *src = text.c_str();
 
         int len = 0;
 
@@ -5620,10 +5627,7 @@ void NC_STACK_ypaworld::ShowMessage(TInfoMessage *arg)
 
                 entry = &info_log.msgs[ info_log.msg_count ];
 
-                if ( arg->unit )
-                    entry->id = arg->unit->_gid;
-                else
-                    entry->id = 0;
+                entry->id = unitId;
 
                 entry->displayTime = 7000;
                 entry->timestamp = 0;
@@ -7593,6 +7597,7 @@ int NC_STACK_ypaworld::PlaceMessage(TRoboMessage *arg)
     infoMsg.Priority = arg->priority;
     infoMsg.unit = arg->unit;
     infoMsg.MsgID = arg->msgID;
+    infoMsg.Owner = arg->owner;
     
     switch ( arg->msgID )
     {
@@ -7672,9 +7677,15 @@ void NC_STACK_ypaworld::SetPlayerUnit(World::Player *player, NC_STACK_ypabact *u
     NC_STACK_ypabact *before = player->Unit;
     player->Unit = unit;
 
-    // The rest is this machine's interface, following the local player
+    // The rest is this machine's interface, following the local player,
+    // whose spawn protection RestoreWinStatus gives; another's is their own
     if ( player != _localPlayer )
+    {
+        if ( before && before->_status == BACT_STATUS_DEAD && unit->_bact_type != BACT_TYPES_ROBO )
+            player->ProtectedUntil = _timeStamp + SpawnProtectionTime;
+
         return;
+    }
 
     if ( before )
         _prevUnitId = before->_gid;
@@ -7692,7 +7703,7 @@ void NC_STACK_ypaworld::SetPlayerUnit(World::Player *player, NC_STACK_ypabact *u
     FFeedback_VehicleChanged();
 
     if ( before )
-        RestoreWinStatus(this, before, unit);
+        RestoreWinStatus(this, before->_bact_type, before->_status == BACT_STATUS_DEAD, unit->_bact_type);
 }
 
 void NC_STACK_ypaworld::setYW_screenW(int w)
@@ -7769,9 +7780,20 @@ int NC_STACK_ypaworld::getYW_destroyFX()
     return _fxLimit;
 }
 
-int NC_STACK_ypaworld::getYW_invulnerable()
+// Whether a player looking from the unit is protected, as they are for a
+// while after they got in it when theirs was destroyed
+bool NC_STACK_ypaworld::SpawnProtected(const NC_STACK_ypabact *unit) const
 {
-    return _invulnerable;
+    for ( const std::unique_ptr<World::Player> &player : _players )
+    {
+        if ( player->Unit != unit )
+            continue;
+
+        if ( player.get() == _localPlayer ? _invulnerable : _timeStamp < player->ProtectedUntil )
+            return true;
+    }
+
+    return false;
 }
 
 

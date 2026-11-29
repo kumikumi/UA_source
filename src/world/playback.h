@@ -62,6 +62,10 @@ public:
     // The unit they control as the game last had it, once: false when no
     // new one came since; and the fields of units' state in the game's build
     virtual bool TakeControlledUnit(ControlledUnit &out) { return false; }
+
+    // The prototypes as the game has them since tech upgrades changed them
+    // (State::WritePrototypes), once: false when none came since
+    virtual bool TakePrototypes(std::string &out) { return false; }
     virtual const State::Schema *UnitSchema() const { return NULL; }
 };
 

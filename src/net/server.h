@@ -62,10 +62,13 @@ enum ClientMessage : uint8_t
 //        (LOBBY_READY, LOBBY_LEADER), their name. Texts are u8 their size
 //        and their bytes.
 //   'M'  a message in the lobby: u32 from whom, their name, the text
+//   'P'  the prototypes, as World::State::WritePrototypes writes them: to
+//        who joins, and to all again when tech upgrades have changed them
 enum ServerMessage : uint8_t
 {
     SERVER_LOBBY = 'L',
     SERVER_CHAT = 'M',
+    SERVER_PROTOTYPES = 'P',
 };
 
 enum LobbyFlags : uint8_t
@@ -162,6 +165,10 @@ public:
     // After the step: to a client who plays, the unit they control
     void SendUnit(uint32_t client, const World::ControlledUnit &unit);
 
+    // After the step: the prototypes as the game has them, to those who
+    // haven't had them so
+    void SendPrototypes(const std::string &protos);
+
     // Between steps: takes in those who come and go, keeps in touch, and
     // tells everyone of the lobby when it changed
     void Service();
@@ -208,6 +215,7 @@ protected:
         uint32_t ViewEpoch = 0; // Of the recorder's view they have
         uint32_t Player = 0;    // Who they play as
         bool PlayerToSend = false;
+        uint64_t ProtosHash = 0;   // Of the prototypes they have; 0 for none
         std::deque<World::PlayerControls> Controls; // Waiting to be taken
         World::PlayerControls Taken;                 // The last taken
         uint32_t ControlsNumber = 0; // The newest that came

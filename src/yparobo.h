@@ -34,6 +34,7 @@ struct TRoboMessage
     int param2;
     int param3;
     int priority;
+    int owner = -1; // The faction it's for; -1 for its unit's
 };
 
 struct robo_loct1

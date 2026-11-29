@@ -581,6 +581,38 @@ void Server::SendUnit(uint32_t client, const World::ControlledUnit &unit)
         Send(*c, World::ViewStream::Unit(unit));
 }
 
+// 64-bit FNV-1a
+static uint64_t Hash(const std::string &data)
+{
+    uint64_t hash = 14695981039346656037ull;
+
+    for ( unsigned char c : data )
+    {
+        hash ^= c;
+        hash *= 1099511628211ull;
+    }
+
+    return hash;
+}
+
+void Server::SendPrototypes(const std::string &protos)
+{
+    uint64_t hash = Hash(protos);
+    std::string msg;
+
+    for ( std::unique_ptr<Client> &client : _clients )
+    {
+        if ( !client->HasView || client->ToldOver || client->ProtosHash == hash )
+            continue;
+
+        if ( msg.empty() )
+            msg = std::string(1, (char)SERVER_PROTOTYPES) + protos;
+
+        Send(*client, msg);
+        client->ProtosHash = hash;
+    }
+}
+
 void Server::Service()
 {
     if ( !_session.IsOpen() )

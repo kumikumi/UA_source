@@ -1768,6 +1768,8 @@ struct TInfoMessage
     int Priority;
     std::string txt;
     int MsgID;
+    int Owner = -1; // The faction it's for, 0 for everyone; -1 for its
+                    // unit's, or without one, for the player here only
 };
 
 struct TReloadRatios
@@ -1985,6 +1987,10 @@ public:
     // the message log and out loud; some are left out when said just before.
     // Returns whether it was said.
     int PlaceMessage(TRoboMessage *msg);
+
+    // A message as a step shows it, to the log here and the voice heard
+    // with it, from a unit or none (0)
+    void LogMessage(uint32_t unitId, int priority, int msgId, const std::string &text);
 
     // A player looks from a unit now: their camera and HUD go there
     void SetPlayerUnit(World::Player *player, NC_STACK_ypabact *unit);
@@ -2208,7 +2214,11 @@ public:
     virtual int getYW_screenH();
     virtual TLevelInfo &GetLevelInfo();
     virtual int getYW_destroyFX();
-    virtual int getYW_invulnerable();
+    bool SpawnProtected(const NC_STACK_ypabact *unit) const;
+
+    // How long a player who got in another unit after theirs was destroyed
+    // takes no damage
+    static constexpr int32_t SpawnProtectionTime = 5000;
 
 protected:
     int LevelCommonLoader(TLevelDescription *mapp, int levelID, const std::string &description);
@@ -2945,9 +2955,16 @@ public:
     uint32_t _playUnit = 0;        // The player's unit in the frame before
     bool _playSelectNewSquad = false; // A squad was ordered: select it once it comes
     std::vector<uint32_t> _playSquadsBefore;
+    uint32_t _playLoggedStep = 0;  // The last step whose messages went to the log
 
     void StartPlaying();
     void StopPlaying();
+    void PlayMessages();
+
+    // The faction whose messages are heard, and logged when played: the one
+    // played, else the followed player's, else the one the machine that
+    // played it had its own player in; -1 for none
+    int ReplayMessagesFaction(const World::Frame &frame) const;
     void PlayInterfaceStep(TInputState *inpt);
     void PlayFromFrame(const World::Frame &frame);
 

@@ -272,6 +272,11 @@ static void ServeStep()
     servedStep = ypaworld->_recorder.Step();
     server.Step(ypaworld->_levelInfo.LevelID, ypaworld->_levelDescription, ypaworld->_recorder);
 
+    // The prototypes, as tech upgrades change them, twice a second: those
+    // who came since get them too
+    if ( servedStep % (World::CVStepsPerSecond / 2) == 0 )
+        server.SendPrototypes(World::State::WritePrototypes(ypaworld));
+
     // To each client who plays, the unit they drive as the step left it,
     // all of it, and the controls it went by: their machine drives it on
     // from there

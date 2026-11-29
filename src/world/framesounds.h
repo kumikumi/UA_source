@@ -46,7 +46,8 @@ public:
         uint32_t Viewer = 0;    // The unit looked from, heard as the game has a player's
         uint32_t Driven = 0;    // The unit the player drives here ahead of the game
                                 // (World::Prediction): heard as the frame drawn has it
-        bool Voices = true;     // The messages' voices are for who watches
+        int Voices = -1;        // The faction whose messages' voices are
+                                // heard (StepMessage::For); -1 for none
         bool Interface = false; // The game's interface is played: its own sounds
     };
 

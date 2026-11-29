@@ -221,10 +221,16 @@ void FrameSounds::Take(const Frame &frame, bool oneShots, const Drawn &drawn)
         TakeUnit(Track(u), &u, *info, frame.Step, oneShots);
     }
 
-    if ( oneShots && drawn.Voices )
+    if ( oneShots && drawn.Voices >= 0 )
     {
+        const Frame::Player *local = frame.FindPlayer(frame.LocalPlayer);
+        int localOwner = local ? local->Owner : -1;
+
         for ( const StepMessage &msg : frame.Messages )
-            Say(frame, msg);
+        {
+            if ( msg.For(drawn.Voices, localOwner) )
+                Say(frame, msg);
+        }
     }
 }
 

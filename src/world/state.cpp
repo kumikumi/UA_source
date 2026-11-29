@@ -1576,6 +1576,96 @@ static bool MakeUnits(NC_STACK_ypaworld *world, const std::vector<std::pair<Part
     return true;
 }
 
+// A prototype of a kind, by its index, visited; false when there's none
+static bool VisitPrototype(Visitor &v, NC_STACK_ypaworld *world, uint8_t kind, size_t index)
+{
+    if ( kind == KIND_VEHICLE && index < world->_vhclProtos.size() )
+        VisitVehicle(v, world->_vhclProtos[index]);
+    else if ( kind == KIND_WEAPON && index < world->_weaponProtos.size() )
+        VisitWeapon(v, world->_weaponProtos[index]);
+    else if ( kind == KIND_BUILDING && index < world->_buildProtos.size() )
+        VisitBuilding(v, world->_buildProtos[index]);
+    else
+        return false;
+
+    return true;
+}
+
+std::string WritePrototypes(NC_STACK_ypaworld *world)
+{
+    std::string out;
+    const std::pair<uint8_t, size_t> kinds[] = { {KIND_VEHICLE, world->_vhclProtos.size()},
+                                                 {KIND_WEAPON, world->_weaponProtos.size()},
+                                                 {KIND_BUILDING, world->_buildProtos.size()} };
+
+    for ( const auto &kind : kinds )
+    {
+        for (size_t i = 0; i < kind.second; i++)
+        {
+            Visitor v(Visitor::WRITE, world, PART_ALL);
+            VisitPrototype(v, world, kind.first, i);
+
+            uint16_t index = i;
+            uint32_t size = v.Out().size();
+            out += (char)kind.first;
+            out.append((const char *)&index, 2);
+            out.append((const char *)&size, 4);
+            out += v.Out();
+        }
+    }
+
+    return out;
+}
+
+bool ReadPrototypes(NC_STACK_ypaworld *world, const std::string &data)
+{
+    struct Proto
+    {
+        uint8_t Kind;
+        uint16_t Index;
+        std::string Data;
+    };
+
+    std::vector<Proto> protos;
+    size_t at = 0;
+
+    // Each one the size this build writes it, before any is read
+    while ( at < data.size() )
+    {
+        if ( at + 7 > data.size() )
+            return false;
+
+        Proto p;
+        uint32_t size;
+        p.Kind = data[at];
+        memcpy(&p.Index, data.data() + at + 1, 2);
+        memcpy(&size, data.data() + at + 3, 4);
+        at += 7;
+
+        if ( size > data.size() - at )
+            return false;
+
+        p.Data = data.substr(at, size);
+        at += size;
+
+        Visitor mine(Visitor::WRITE, world, PART_ALL);
+
+        if ( !VisitPrototype(mine, world, p.Kind, p.Index) || mine.Out().size() != size )
+            return false;
+
+        protos.push_back(std::move(p));
+    }
+
+    for ( const Proto &p : protos )
+    {
+        Visitor v(Visitor::READ, world, PART_ALL);
+        v.SetData(&p.Data);
+        VisitPrototype(v, world, p.Kind, p.Index);
+    }
+
+    return true;
+}
+
 // Reads an object of an image of a part into the level. False, after
 // logging why, when it doesn't read back.
 static bool ReadObject(NC_STACK_ypaworld *world, const std::map<uint32_t, NC_STACK_ypabact *> &units, Part part,

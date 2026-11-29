@@ -992,7 +992,7 @@ void NC_STACK_ypabact::AI_layer2(update_msg *arg)
             NC_STACK_ypabact *enemy = GetSectorTarget(_cellId);
             if ( enemy )
             {
-                if ( enemy->_bact_type != BACT_TYPES_ROBO && IsCommander() && _owner == _world->LocalOwner() && enemy->_commandID != _fe_cmdID && _clock - _fe_time > 45000 )
+                if ( enemy->_bact_type != BACT_TYPES_ROBO && IsCommander() && _world->FactionHasPlayers(_owner) && enemy->_commandID != _fe_cmdID && _clock - _fe_time > 45000 )
                 {
                     bool isRoboGun = false;
                     if ( enemy->_bact_type == BACT_TYPES_GUN )
@@ -2416,7 +2416,7 @@ void NC_STACK_ypabact::FightWithBact(TFightTarget *arg)
             {
                 _status_flg &= ~BACT_STFLAG_FIGHT_P;
 
-                if ( (IsCommander() && _owner == _world->LocalOwner()) && _status != BACT_STATUS_IDLE && !(_status_flg & BACT_STFLAG_ESCAPE) )
+                if ( (IsCommander() && _world->FactionHasPlayers(_owner)) && _status != BACT_STATUS_IDLE && !(_status_flg & BACT_STFLAG_ESCAPE) )
                 {
                     TRoboMessage roboMsg;
                     roboMsg.unit = this;
@@ -2472,7 +2472,7 @@ void NC_STACK_ypabact::FightWithSect(TFightTarget *arg)
         assess.priority = 0;
     }
 
-    int isUserLeader = IsCommander() && _owner == _world->LocalOwner();
+    int isUserLeader = IsCommander() && _world->FactionHasPlayers(_owner);
 
     float targetDist = (_position.XZ() - cellPos->XZ()).length();
 
@@ -2891,7 +2891,7 @@ void NC_STACK_ypabact::Die()
     {
         TRoboMessage roboMsg;
 
-        if ( _owner == _world->LocalOwner() )
+        if ( _world->FactionHasPlayers(_owner) )
         {
             if ( _bact_type == BACT_TYPES_GUN )
             {
@@ -2930,7 +2930,7 @@ void NC_STACK_ypabact::Die()
         }
         else
         {
-            if ( _killer && _killer->_owner == _world->LocalOwner() && _killer->_bact_type != BACT_TYPES_ROBO )
+            if ( _killer && _world->FactionHasPlayers(_killer->_owner) && _killer->_bact_type != BACT_TYPES_ROBO )
             {
                 roboMsg.msgID = 5;
                 roboMsg.unit = _killer;
@@ -3415,11 +3415,9 @@ void NC_STACK_ypabact::ModifyEnergy(TEnergyChange *arg)
     if ( _world && !_world->_decides )
         return;
 
-    if (_world && (_oflags & BACT_OFLAG_VIEWER))
-    {
-        if (_world->getYW_invulnerable() && arg->energy > -1000000)
-            return;
-    }
+    // A player looking from it may be protected
+    if ( _world && (_oflags & BACT_OFLAG_VIEWER) && arg->energy > -1000000 && _world->SpawnProtected(this) )
+        return;
     
     _energy += arg->energy;
 
@@ -5210,7 +5208,7 @@ void NC_STACK_ypabact::CreationTimeUpdate(update_msg *arg)
 
         SetPosition(&placement);
 
-        if ( _owner == _world->LocalOwner() )
+        if ( _world->FactionHasPlayers(_owner) )
         {
 
             if ( IsCommander() )

@@ -306,6 +306,7 @@ FrameMaker::FrameMaker(const State::Schema &viewSchema, bool details)
 
     _itemState = Find(_schema, State::KIND_SUPERITEM, "state");
     _itemRadius = Find(_schema, State::KIND_SUPERITEM, "radius");
+    _itemCountDown = Find(_schema, State::KIND_SUPERITEM, "countDown");
 
     _upgrade = Find(_schema, State::KIND_WORLD, "upgrade");
     _upgradeTime = Find(_schema, State::KIND_WORLD, "upgradeTime");
@@ -508,6 +509,7 @@ void FrameMaker::Add(Frame &frame, std::vector<Frame::Sector> &sectors, uint8_t 
         Frame::SuperItem &item = frame.SuperItems[id];
         get(_itemState, &item.State, sizeof(item.State));
         get(_itemRadius, &item.Radius, sizeof(item.Radius));
+        get(_itemCountDown, &item.CountDown, sizeof(item.CountDown));
     }
     else if ( kind >= State::KIND_UNIT )
     {

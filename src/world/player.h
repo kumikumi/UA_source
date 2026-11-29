@@ -61,6 +61,19 @@ struct Player
     vec3d CameraPosition;
     mat3x3 CameraRotation;
 
+    // For a player at another machine, what the world keeps of its local
+    // player's: the owner of the sector their unit was in before the step,
+    // and when they were last told they entered an enemy's sector. Not in
+    // the state: after a restore they start over.
+    uint8_t OldSectorOwner = 0;
+    uint32_t EnemySectorTime = 0;
+
+    // A player at another machine who got in a unit after theirs was
+    // destroyed takes no damage in it until this game time, as the local
+    // player for a while (NC_STACK_ypaworld::_invulnerable). Not in the
+    // state either.
+    int32_t ProtectedUntil = 0;
+
     static constexpr size_t NameLength = 24;
 };
 

@@ -412,6 +412,13 @@ bool ReadStepMessages(const char *p, const char *end, std::vector<StepMessage> &
         out.push_back(std::move(msg));
     }
 
+    // Whose they are, after them in recordings that say
+    if ( p + count <= end )
+    {
+        for (uint16_t i = 0; i < count; i++)
+            out[i].Owner = (uint8_t)p[i];
+    }
+
     return true;
 }
 
@@ -616,6 +623,7 @@ void Recorder::Reset()
     _keyAt = 0;
     _keyPending = false;
     _messages.clear();
+    _messageOwners.clear();
     _messageCount = 0;
     _lastView.clear();
     _keyframes.clear();
@@ -911,7 +919,9 @@ void Recorder::Step(NC_STACK_ypaworld *world)
     std::string step = Changes(world);
     Put16(step, _messageCount);
     step += _messages;
+    step += _messageOwners;
     _messages.clear();
+    _messageOwners.clear();
     _messageCount = 0;
 
     _lastStepData = step;
@@ -935,7 +945,7 @@ void Recorder::Step(NC_STACK_ypaworld *world)
     }
 }
 
-void Recorder::Message(const TInfoMessage &msg)
+void Recorder::Message(const TInfoMessage &msg, int owner)
 {
     if ( !_file )
         return;
@@ -944,6 +954,7 @@ void Recorder::Message(const TInfoMessage &msg)
     Put16(_messages, msg.Priority);
     Put32(_messages, msg.unit ? msg.unit->_gid : 0);
     PutText(_messages, msg.txt);
+    _messageOwners += (char)(owner >= 0 && owner < 8 ? owner : StepMessage::NoOwner);
     _messageCount++;
 }
 
@@ -1210,6 +1221,7 @@ bool Recorder::Rewind(uint32_t minSteps, State::Image &view, State::Image &inter
     _steps.Drop();
     _blockSteps = 0;
     _messages.clear();
+    _messageOwners.clear();
     _messageCount = 0;
     _keyframes.resize(n);
 

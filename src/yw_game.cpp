@@ -631,7 +631,7 @@ bool NC_STACK_ypaworld::FindRetreat(NC_STACK_ypabact *commander, vec3d *pos, NC_
 
 int NC_STACK_ypaworld::CheckSquadRetreat(NC_STACK_ypabact *commander)
 {
-    bool user = commander->_owner == LocalOwner();
+    bool user = FactionHasPlayers(commander->_owner);
 
     float energyRatio;
 
@@ -779,7 +779,7 @@ int NC_STACK_ypaworld::CheckSquadRetreat(NC_STACK_ypabact *commander)
         {
             for ( const TBactAttacker &ainf : commander->_attackersList )
             {
-                if (LocalOwner() == ainf.attacker->_owner)
+                if ( FactionHasPlayers(ainf.attacker->_owner) )
                 {
                     NC_STACK_ypabact *realbact = ainf.attacker;
                     if ( realbact->_bact_type == BACT_TYPES_MISSLE ) //If missile
@@ -1103,7 +1103,9 @@ void NC_STACK_ypaworld::CellSetNewOwner(cellArea *cell, NC_STACK_ypabact *attack
     {
         if ( cell->PurposeType == cellArea::PT_POWERSTATION )
         {
-            if ( LocalOwner() == newOwner )
+            // To the players of the faction that took it, and of the one
+            // that lost it
+            if ( FactionHasPlayers(newOwner) )
             {
                 if ( attacker )
                 {
@@ -1111,16 +1113,19 @@ void NC_STACK_ypaworld::CellSetNewOwner(cellArea *cell, NC_STACK_ypabact *attack
                     capturedMsg.unit = attacker;
                     capturedMsg.Priority = 78;
                     capturedMsg.MsgID = 45;
+                    capturedMsg.Owner = newOwner;
 
                     ShowMessage(&capturedMsg);
                 }
             }
-            else if ( cell->owner == LocalOwner() )
+
+            if ( FactionHasPlayers(cell->owner) && cell->owner != newOwner )
             {
                 TInfoMessage lostMsg;
                 lostMsg.unit = NULL;
                 lostMsg.Priority = 78;
                 lostMsg.MsgID = 67;
+                lostMsg.Owner = cell->owner;
 
                 ShowMessage(&lostMsg);
             }
@@ -1133,21 +1138,24 @@ void NC_STACK_ypaworld::CellSetNewOwner(cellArea *cell, NC_STACK_ypabact *attack
                 {
                     if ( cell == ks.PCell )
                     {
-                        if ( LocalOwner() == newOwner )
+                        if ( FactionHasPlayers(newOwner) )
                         {
                             TInfoMessage keyCapturedMsg;
                             keyCapturedMsg.unit = NULL;
                             keyCapturedMsg.Priority = 80;
                             keyCapturedMsg.MsgID = 82;
+                            keyCapturedMsg.Owner = newOwner;
 
                             ShowMessage(&keyCapturedMsg);
                         }
-                        else if ( LocalOwner() == cell->owner )
+
+                        if ( FactionHasPlayers(cell->owner) && cell->owner != newOwner )
                         {
                             TInfoMessage keyLostMsg;
                             keyLostMsg.unit = NULL;
                             keyLostMsg.Priority = 80;
                             keyLostMsg.MsgID = 81;
+                            keyLostMsg.Owner = cell->owner;
 
                             ShowMessage(&keyLostMsg);
                         }
@@ -2781,13 +2789,16 @@ void NC_STACK_ypaworld::BuildingConstructUpdate(int dtime)
 
             PlaceBuilding(bldProc.CellID, bldProc.Owner, bldProc.BuildID, 0);
 
-            if ( bldProc.Owner == LocalOwner() )
+            if ( FactionHasPlayers(bldProc.Owner) )
             {
                 if ( _buildProtos[ bldProc.BuildID ].ModelID )
                 {
                     TInfoMessage msg;
 
-                    msg.unit = UserRobo();
+                    // From the host station of the player here, as before,
+                    // else from the faction's
+                    msg.unit = bldProc.Owner == LocalOwner() ? UserRobo() : FirstHostStation(bldProc.Owner);
+                    msg.Owner = bldProc.Owner;
                     msg.Priority = 65;
 
                     switch( _buildProtos[ bldProc.BuildID ].ModelID )
@@ -3006,6 +3017,7 @@ void NC_STACK_ypaworld::ActivateSuperItem(int id, int resume)
     sitem.PCell->PurposeIndex = id;
 
     TInfoMessage msg;
+    msg.Owner = 0; // For everyone
     msg.unit = 0;
     msg.Priority = 94;
 
@@ -3047,6 +3059,7 @@ void NC_STACK_ypaworld::StopSuperItem(int id)
     sitem.PCell->PurposeIndex = id;
 
     TInfoMessage msg;
+    msg.Owner = 0; // For everyone
     msg.unit = 0;
     msg.Priority = 93;
 
@@ -3090,6 +3103,7 @@ void NC_STACK_ypaworld::TriggerSuperItem(int id)
     sitem.LastRadius = 0;
 
     TInfoMessage msg;
+    msg.Owner = 0; // For everyone
     msg.Priority = 95;
     msg.unit = 0;
 
@@ -3233,6 +3247,7 @@ void UpdateGates(NC_STACK_ypaworld *yw)
                 placement.blg_ID = gate.ClosedBldID;
 
                 TInfoMessage closedMsg;
+                closedMsg.Owner = yw->_playerOwner;
                 closedMsg.unit = 0;
                 closedMsg.Priority = 65;
                 closedMsg.txt = Locale::Text::Feedback(Locale::FEEDBACK_GATECLOSE);
@@ -3265,6 +3280,7 @@ void UpdateGates(NC_STACK_ypaworld *yw)
                 if ( yw->_timeStamp - yw->_msgTimestampGates > 60000 )
                 {
                     TInfoMessage openMsg;
+                    openMsg.Owner = yw->_playerOwner;
                     openMsg.unit = 0;
                     openMsg.Priority = 49;
                     openMsg.txt = Locale::Text::Feedback(Locale::FEEDBACK_GATEOPEN);
@@ -3279,6 +3295,7 @@ void UpdateGates(NC_STACK_ypaworld *yw)
                 if ( yw->_timeStamp - yw->_msgTimestampGates > 40000 )
                 {
                     TInfoMessage fullMsg;
+                    fullMsg.Owner = yw->_playerOwner;
                     fullMsg.unit = 0;
                     fullMsg.Priority = 10;
                     fullMsg.txt = Locale::Text::Feedback(Locale::FEEDBACK_GATEFULL);
@@ -3345,6 +3362,7 @@ void NC_STACK_ypaworld::DeactivateSuperItem(int id)
     sitem.PCell->PurposeIndex = id;
 
     TInfoMessage msg;
+    msg.Owner = 0; // For everyone
     msg.unit = NULL;
     msg.Priority = 92;
 
@@ -3638,31 +3656,48 @@ void NC_STACK_ypaworld::VoiceMessageUpdate()
     }
 }
 
-void CheckEnemySectorEntered(NC_STACK_ypaworld *yw)
+// A player's unit, with a host station, came into an enemy's sector from
+// its own or no one's: they're told, at most every 10 s. The local
+// player's goes by the world's fields, the others' by their own.
+static void CheckEnemySectorEntered(NC_STACK_ypaworld *yw, World::Player *player, uint8_t oldOwner, uint32_t *lastTime)
 {
-    if ( !yw->UserUnit() || !yw->UserRobo() )
+    NC_STACK_ypabact *unit = player->Unit;
+
+    if ( !unit || !player->HostStation )
         return;
 
-    if ( yw->UserUnit()->_pSector->owner != yw->LocalOwner() )
+    if ( unit->_pSector->owner != player->Owner )
     {
-        if ( yw->UserUnit()->_pSector->owner )
+        if ( unit->_pSector->owner )
         {
-            if ( yw->_ownerOldCellUserUnit == yw->LocalOwner() || !yw->_ownerOldCellUserUnit )
+            if ( oldOwner == player->Owner || !oldOwner )
             {
-                if ( yw->_timeStamp - yw->_msgTimestampEnemySector > 10000 )
+                if ( yw->_timeStamp - *lastTime > 10000 )
                 {
                     TInfoMessage msg;
-                    msg.unit = yw->UserUnit();
+                    msg.unit = unit;
                     msg.Priority = 24;
                     msg.txt = Locale::Text::Feedback(Locale::FEEDBACK_ESECTENTER);
                     msg.MsgID = 22;
+                    msg.Owner = player->Owner;
 
                     yw->ShowMessage(&msg);
                 }
 
-                yw->_msgTimestampEnemySector = yw->_timeStamp;
+                *lastTime = yw->_timeStamp;
             }
         }
+    }
+}
+
+void CheckEnemySectorEntered(NC_STACK_ypaworld *yw)
+{
+    for ( const std::unique_ptr<World::Player> &player : yw->_players )
+    {
+        if ( player.get() == yw->LocalPlayer() )
+            CheckEnemySectorEntered(yw, player.get(), yw->_ownerOldCellUserUnit, &yw->_msgTimestampEnemySector);
+        else if ( player->Owner )
+            CheckEnemySectorEntered(yw, player.get(), player->OldSectorOwner, &player->EnemySectorTime);
     }
 }
 

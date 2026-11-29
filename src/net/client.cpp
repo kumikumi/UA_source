@@ -143,6 +143,12 @@ bool Client::Take(const std::vector<uint8_t> &packed)
         return true;
     }
 
+    if ( !msg.empty() && msg[0] == SERVER_PROTOTYPES )
+    {
+        _protos = msg.substr(1);
+        return true;
+    }
+
     if ( !msg.empty() && msg[0] == SERVER_CHAT )
     {
         const uint8_t *data = (const uint8_t *)msg.data();
@@ -299,6 +305,16 @@ void Client::SendControls(const World::PlayerControls &controls)
 
     _session.Send(_session.Players().front().Id, msg.data(), msg.size(), LATEST);
     _session.Flush();
+}
+
+bool Client::TakePrototypes(std::string &out)
+{
+    if ( _protos.empty() )
+        return false;
+
+    out.swap(_protos);
+    _protos.clear();
+    return true;
 }
 
 bool Client::TakeControlledUnit(World::ControlledUnit &out)

@@ -102,7 +102,7 @@ int GUI_Open(NC_STACK_ypaworld *yw, const MapScene *scene = NULL);
 void splashScreen_OutText(NC_STACK_ypaworld *yw, const std::string &txt, int x, int y);
 
 
-void RestoreWinStatus(NC_STACK_ypaworld *yw, NC_STACK_ypabact *bact1, NC_STACK_ypabact *bact2);
+void RestoreWinStatus(NC_STACK_ypaworld *yw, int typeBefore, bool deadBefore, int type);
 
 
 

@@ -100,6 +100,9 @@ public:
 
     // The unit they control as the game last told it, once
     bool TakeControlledUnit(World::ControlledUnit &out) override;
+
+    // The prototypes as the game last sent them, once
+    bool TakePrototypes(std::string &out) override;
     const World::State::Schema *UnitSchema() const override { return &_reader.UnitSchema(); }
 
     // What came so far, as it came and unpacked, and the steps
@@ -139,6 +142,7 @@ protected:
     uint32_t _steps = 0;
     std::deque<World::PlayerControls> _controlsSent; // The last few
     bool _unitFresh = false; // A unit came since it was taken
+    std::string _protos;     // The prototypes that came, until taken
     uint32_t _hashEvery = 0;
     std::vector<std::pair<uint32_t, uint64_t>> _hashes;
     bool _hasLobby = false;

@@ -4335,36 +4335,38 @@ void NC_STACK_yparobo::Die()
             node->setBACT_yourLastSeconds(lastSeconds);
         }
 
-        NC_STACK_ypabact *userHost = _world->UserRobo();
-
         // Only a host station destroyed is reported, not one cleaned away
-        // with the rest of the level's units, as when it ends or goes back
-        if ( _status_flg & BACT_STFLAG_CLEAN )
+        // with the rest of the level's units, as when it ends or goes back:
+        // to its players as theirs, as one destroyed to the other players
+        if ( !(_status_flg & BACT_STFLAG_CLEAN) )
         {
-        }
-        else if ( this == userHost )
-        {
-            TRoboMessage msg;
-            msg.msgID = 12;
-            msg.param1 = 0;
-            msg.param3 = 0;
-            msg.param2 = 0;
-            msg.unit = this;
-            msg.priority = 100;
+            for (uint8_t owner = 1; owner < World::CVFractionsCount; owner++)
+            {
+                if ( !_world->FactionHasPlayers(owner) )
+                    continue;
 
-            _world->PlaceMessage(&msg);
-        }
-        else
-        {
-            TRoboMessage msg;
-            msg.msgID = 11;
-            msg.param1 = _owner;
-            msg.param3 = 0;
-            msg.param2 = 0;
-            msg.unit = _killer;
-            msg.priority = 50;
+                TRoboMessage msg;
+                msg.param3 = 0;
+                msg.param2 = 0;
+                msg.owner = owner;
 
-            _world->PlaceMessage(&msg);
+                if ( owner == _owner )
+                {
+                    msg.msgID = 12;
+                    msg.param1 = 0;
+                    msg.unit = this;
+                    msg.priority = 100;
+                }
+                else
+                {
+                    msg.msgID = 11;
+                    msg.param1 = _owner;
+                    msg.unit = _killer;
+                    msg.priority = 50;
+                }
+
+                _world->PlaceMessage(&msg);
+            }
         }
 
         NC_STACK_ypabact::Die();

@@ -284,6 +284,14 @@ Schema MakeSchema(NC_STACK_ypaworld *world, Part part = PART_ALL);
 // another machine the unit they drive with (ControlledUnit)
 Schema MakeUnitSchema(NC_STACK_ypaworld *world);
 
+// The prototypes as tech upgrades have left them, all of their fields: what
+// a network game's server sends its clients, whose interface goes by them
+// (Net::Server). Each one is u8 its kind, u16 its index, u32 its size and
+// its bytes. Read into a world of a build with the same fields; false, and
+// nothing read, when they don't fit it.
+std::string WritePrototypes(NC_STACK_ypaworld *world);
+bool ReadPrototypes(NC_STACK_ypaworld *world, const std::string &data);
+
 // Sets up the level the images are of, as its description has it, in the
 // state they hold: the whole state, or its view and internal part. The
 // campaign's state too, with campaign. False, after logging why, when it
