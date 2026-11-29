@@ -11,6 +11,9 @@
 #include <sys/wait.h>
 #include <unistd.h>
 #include <climits>
+#if defined(__APPLE__)
+#include <mach-o/dyld.h>
+#endif
 extern char **environ;
 #endif
 
@@ -30,9 +33,28 @@ void ServerProcess::SetProgram(const char *argv0, const std::vector<std::string>
     DWORD got = GetModuleFileNameA(NULL, path, sizeof(path));
     Program = (got && got < sizeof(path)) ? std::string(path, got) : std::string(argv0 ? argv0 : "");
 #else
-    // Resolved now: the game may change its folder later
+    // The running program's own file, which a command found on PATH doesn't
+    // name; resolved now, as the game may change its folder later
     char path[PATH_MAX];
-    Program = (argv0 && realpath(argv0, path)) ? std::string(path) : std::string(argv0 ? argv0 : "");
+    char resolved[PATH_MAX];
+    std::string self;
+
+#if defined(__APPLE__)
+    uint32_t size = sizeof(path);
+
+    if ( _NSGetExecutablePath(path, &size) == 0 )
+        self = path;
+#else
+    ssize_t got = readlink("/proc/self/exe", path, sizeof(path) - 1);
+
+    if ( got > 0 )
+        self = std::string(path, got);
+#endif
+
+    if ( self.empty() && argv0 )
+        self = argv0;
+
+    Program = realpath(self.c_str(), resolved) ? std::string(resolved) : self;
 #endif
     PassedOn = passedOn;
 }
