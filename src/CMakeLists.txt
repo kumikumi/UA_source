@@ -35,6 +35,7 @@ set(SOURCES
 	main.cpp
 	IFFile.cpp
 	net/client.cpp
+	net/lan.cpp
 	net/server.cpp
 	net/serverprocess.cpp
 	net/session.cpp

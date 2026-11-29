@@ -16,6 +16,10 @@ namespace Net
 // The port a host listens on
 constexpr uint16_t DEFAULT_PORT = 61234;
 
+// ENet is set up while anything uses it: each use, then its release
+void EnetUse();
+void EnetRelease();
+
 // How a message travels
 enum Delivery
 {
@@ -91,6 +95,10 @@ public:
 
     // Whether the host lets new players in
     void SetJoinable(bool joinable) { _joinable = joinable; }
+
+    // While hosting: the game, as LanGame::Write wrote it, that the host
+    // answers those looking for games on the local network with (LanFinder)
+    void SetLanAnswer(const std::string &game);
 
     // Whether the host passes on what players send to each other or to
     // everyone; if not, only the host gets what they send

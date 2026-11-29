@@ -1,9 +1,12 @@
 #include <stdlib.h>
 #include <algorithm>
+#include <map>
+#include <random>
 #include <string.h>
 #include <SDL3/SDL_timer.h>
 #include "enet/enet.h"
 #include "session.h"
+#include "lan.h"
 
 namespace Net
 {
@@ -57,18 +60,6 @@ constexpr uint64_t HELLO_TIMEOUT = 10000;
 constexpr uint32_t CLOSE_WAIT = 300;
 
 int enetUsers = 0;
-
-void EnetUse()
-{
-    if ( enetUsers++ == 0 )
-        enet_initialize();
-}
-
-void EnetRelease()
-{
-    if ( --enetUsers == 0 )
-        enet_deinitialize();
-}
 
 class Writer
 {
@@ -158,6 +149,50 @@ bool SameName(const std::string &a, const std::string &b)
     return a.size() == b.size() && SDL_strncasecmp(a.c_str(), b.c_str(), a.size()) == 0;
 }
 
+// What hosting sessions answer those looking for games on the network:
+// their server's id, made once, and its game
+struct LanAnswering
+{
+    uint64_t Id = 0;
+    std::string Game;
+};
+
+std::map<const ENetHost *, LanAnswering> lanAnswering;
+
+// Before ENet reads what came to a host: a question of a LanFinder's is
+// answered here, from the host's port
+int ENET_CALLBACK InterceptLan(ENetHost *host, ENetEvent *)
+{
+    auto it = lanAnswering.find(host);
+    std::string answer;
+
+    if ( it == lanAnswering.end() ||
+         !AnswerLanQuestion(host->receivedData, host->receivedDataLength, it->second.Id, it->second.Game, answer) )
+        return 0;
+
+    if ( !answer.empty() )
+    {
+        ENetBuffer buffer;
+        buffer.data = (void *)answer.data();
+        buffer.dataLength = answer.size();
+        enet_socket_send(host->socket, &host->receivedAddress, &buffer, 1);
+    }
+
+    return 1;
+}
+
+}
+
+void EnetUse()
+{
+    if ( enetUsers++ == 0 )
+        enet_initialize();
+}
+
+void EnetRelease()
+{
+    if ( --enetUsers == 0 )
+        enet_deinitialize();
 }
 
 // What the host knows about a connection
@@ -183,6 +218,8 @@ void Session::Reset()
 {
     if ( _host )
     {
+        lanAnswering.erase(_host);
+
         for ( size_t i = 0; i < _host->peerCount; i++ )
         {
             Remote *r = (Remote *)_host->peers[i].data;
@@ -218,6 +255,8 @@ bool Session::Host(const std::string &myName, uint16_t port, const std::string &
     _host = enet_host_create(&address, maxPlayers + SPARE_PEERS, CHANNEL_COUNT, 0, 0);
     if ( !_host )
         return false;
+
+    _host->intercept = InterceptLan;
 
     _hosting = true;
     _open = true;
@@ -345,6 +384,22 @@ JoinResult Session::Join(const std::string &addressText, const std::string &myNa
     }
 
     return JOIN_OK;
+}
+
+void Session::SetLanAnswer(const std::string &game)
+{
+    if ( !_hosting || !_host )
+        return;
+
+    LanAnswering &answering = lanAnswering[_host];
+
+    if ( !answering.Id )
+    {
+        std::random_device random;
+        answering.Id = ((uint64_t)random() << 32) | random();
+    }
+
+    answering.Game = game;
 }
 
 void Session::Close()

@@ -260,6 +260,7 @@ protected:
                   std::string &image);
     void TellOver();
     void TellLobby();
+    void TellLan();
     Client *Find(uint32_t id);
     Lobby::Member *FindMember(uint32_t id);
     void Send(Client &client, const std::string &msg);

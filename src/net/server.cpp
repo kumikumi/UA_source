@@ -3,6 +3,7 @@
 #include <SDL3/SDL_timer.h>
 
 #include "server.h"
+#include "lan.h"
 #include "../world/viewstream.h"
 #include "../log.h"
 
@@ -154,6 +155,8 @@ bool Server::Open(uint16_t port, int level, const std::string &levelName, uint8_
     _leaderCame = false;
     _leaderLeft = false;
 
+    TellLan();
+
     ypa_log_out("Server: open on port %d, level %d%s\n", (int)port, level, _lobby.Started ? "" : ", in the lobby");
     return true;
 }
@@ -229,6 +232,31 @@ void Server::TellLobby()
         Send(*client, msg);
 
     _lobbyChanged = false;
+    TellLan();
+}
+
+// What those looking for games on the local network are told of this one:
+// who leads its lobby, or this machine, its level, and who's in it
+void Server::TellLan()
+{
+    LanGame game;
+    game.Version = VERSION;
+    game.Level = _lobby.Level;
+    game.LevelName = _lobby.LevelName;
+    game.Players = std::min(_lobby.Members.size(), (size_t)255);
+    game.MaxPlayers = MAX_CLIENTS;
+    game.Started = _lobby.Started;
+
+    for ( const Lobby::Member &m : _lobby.Members )
+    {
+        if ( m.Leader )
+            game.Name = m.Name;
+    }
+
+    if ( game.Name.empty() )
+        game.Name = MachineName();
+
+    _session.SetLanAnswer(game.Write());
 }
 
 void Server::Close()
