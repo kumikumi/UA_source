@@ -713,12 +713,12 @@ void Server::Send(Client &client, const std::string &msg)
 // they play as, and the view as the recorder has it, after its last step,
 // when they have none or it was taken anew. True when the view went; image
 // is its message, made once for all who get it.
-bool Server::SendView(Client &client, int level, const std::string &levelDescription, const World::Recorder &recorder,
-                      std::string &image)
+bool Server::SendView(Client &client, int level, bool network, const std::string &levelDescription,
+                      const World::Recorder &recorder, std::string &image)
 {
     if ( !client.HasLevel )
     {
-        Send(client, World::ViewStream::Hello(level, levelDescription, recorder.ViewSchema(), _unitSchema));
+        Send(client, World::ViewStream::Hello(level, network, levelDescription, recorder.ViewSchema(), _unitSchema));
         client.HasLevel = true;
     }
 
@@ -742,7 +742,7 @@ bool Server::SendView(Client &client, int level, const std::string &levelDescrip
     return true;
 }
 
-void Server::Step(int level, const std::string &levelDescription, const World::Recorder &recorder)
+void Server::Step(int level, bool network, const std::string &levelDescription, const World::Recorder &recorder)
 {
     if ( !_session.IsOpen() )
         return;
@@ -756,7 +756,7 @@ void Server::Step(int level, const std::string &levelDescription, const World::R
     {
         // The view after this step, to read the next ones from: to those
         // who just came, and to everyone when it was taken anew
-        if ( SendView(*client, level, levelDescription, recorder, image) )
+        if ( SendView(*client, level, network, levelDescription, recorder, image) )
             continue;
 
         if ( step.empty() )
@@ -768,7 +768,7 @@ void Server::Step(int level, const std::string &levelDescription, const World::R
     _session.Flush();
 }
 
-void Server::Welcome(int level, const std::string &levelDescription, const World::Recorder &recorder)
+void Server::Welcome(int level, bool network, const std::string &levelDescription, const World::Recorder &recorder)
 {
     if ( !_session.IsOpen() )
         return;
@@ -784,7 +784,7 @@ void Server::Welcome(int level, const std::string &levelDescription, const World
         if ( client->HasView && client->ViewEpoch == recorder.ViewEpoch() && !client->PlayerToSend )
             continue;
 
-        SendView(*client, level, levelDescription, recorder, image);
+        SendView(*client, level, network, levelDescription, recorder, image);
         sent = true;
     }
 

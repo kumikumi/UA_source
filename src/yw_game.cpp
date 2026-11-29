@@ -136,7 +136,7 @@ void LoadLevelPalette(NC_STACK_ypaworld *yw, TLevelDescription *mapp)
     }
 }
 
-int NC_STACK_ypaworld::LevelCommonLoader(TLevelDescription *mapp, int levelID, const std::string &description)
+int NC_STACK_ypaworld::LevelCommonLoader(TLevelDescription *mapp, int levelID, bool network, const std::string &description)
 {
     int ok = 0;
 
@@ -155,6 +155,7 @@ int NC_STACK_ypaworld::LevelCommonLoader(TLevelDescription *mapp, int levelID, c
     _nextCommandId = 1;
 
     _levelInfo.LevelID = levelID;
+    _levelInfo.Network = network;
     _levelDescription = description;
     _levelInfo.State = TLevelInfo::STATE_PLAYING;
     _levelInfo.OwnerMask = 0;

@@ -292,12 +292,13 @@ Schema MakeUnitSchema(NC_STACK_ypaworld *world);
 std::string WritePrototypes(NC_STACK_ypaworld *world);
 bool ReadPrototypes(NC_STACK_ypaworld *world, const std::string &data);
 
-// Sets up the level the images are of, as its description has it, in the
-// state they hold: the whole state, or its view and internal part. The
-// campaign's state too, with campaign. False, after logging why, when it
-// can't; the level is then gone.
-bool Restore(NC_STACK_ypaworld *world, const std::string &level, const Image &image);
-bool Restore(NC_STACK_ypaworld *world, const std::string &level, const Image &view, const Image &internal, bool campaign);
+// Sets up the level the images are of, as its description has it, played
+// by the network game's rules or not, in the state they hold: the whole
+// state, or its view and internal part. The campaign's state too, with
+// campaign. False, after logging why, when it can't; the level is then gone.
+bool Restore(NC_STACK_ypaworld *world, bool network, const std::string &level, const Image &image);
+bool Restore(NC_STACK_ypaworld *world, bool network, const std::string &level, const Image &view, const Image &internal,
+             bool campaign);
 
 // The same for the level being played, in place, a slice at a time while
 // the game shows something else, as going back does: what the level is made

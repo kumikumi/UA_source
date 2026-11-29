@@ -930,10 +930,16 @@ void NC_STACK_ypaworld::RevokeNetworkGem(cellArea *cell, int gemId)
 // other names
 bool NC_STACK_ypaworld::IsNetworkLevel() const
 {
-    int id = _levelInfo.LevelID;
+    return _levelInfo.Network;
+}
+
+// Whether the level of that number, as this machine has its file, is one of
+// those made for network games: a level of levels:multi
+bool NC_STACK_ypaworld::IsNetworkLevelFile(int levelId) const
+{
     const auto &regions = _globalMapRegions.MapRegions;
 
-    return id > 0 && id < (int)regions.size() && regions[id].Status == TMapRegionInfo::STATUS_NETWORK;
+    return levelId > 0 && levelId < (int)regions.size() && regions[levelId].Status == TMapRegionInfo::STATUS_NETWORK;
 }
 
 // Whether a faction takes the tech upgrades of the sectors it has: one
@@ -5700,7 +5706,7 @@ size_t NC_STACK_ypaworld::CreateLevel(TLevelLoadRequest *arg)
     
     _particles.Clear();
 
-    if ( LevelCommonLoader(&mapp, arg->lvlID, ReadLevelDescription(arg->lvlID)) )
+    if ( LevelCommonLoader(&mapp, arg->lvlID, IsNetworkLevelFile(arg->lvlID), ReadLevelDescription(arg->lvlID)) )
     {
         if ( LoadTypeMap(mapp.TypStr) )
         {
@@ -5938,7 +5944,7 @@ size_t NC_STACK_ypaworld::LoadGame(const std::string &saveFile)
         return 0;
     }
 
-    if ( !World::State::Restore(this, recording.LevelDescription(), view, internal, true) )
+    if ( !World::State::Restore(this, recording.Network(), recording.LevelDescription(), view, internal, true) )
         return 0;
 
     if ( _GameShell && !_GameShell->DirectStart )
@@ -5976,7 +5982,7 @@ bool NC_STACK_ypaworld::RestartLevel()
         return false;
     }
 
-    if ( !World::State::Restore(this, recording.LevelDescription(), view, internal, false) )
+    if ( !World::State::Restore(this, recording.Network(), recording.LevelDescription(), view, internal, false) )
         return false;
 
     return _recorder.ContinueFrom(this, session, recording, recording.FirstStep());
@@ -6179,7 +6185,7 @@ void NC_STACK_ypaworld::VisitState(World::State::Visitor &v)
     v.Kids("units", _unitsList);
 }
 
-bool NC_STACK_ypaworld::LoadLevelData(int levelId, const std::string &description)
+bool NC_STACK_ypaworld::LoadLevelData(int levelId, bool network, const std::string &description)
 {
     // Read from a file, it may be of no level at all, or of one with no
     // description
@@ -6193,8 +6199,8 @@ bool NC_STACK_ypaworld::LoadLevelData(int levelId, const std::string &descriptio
 
     _particles.Clear();
 
-    if ( !LevelCommonLoader(&mapp, levelId, description) || !LoadTypeMap(mapp.TypStr) || !LoadOwnerMap(mapp.OwnStr) ||
-         !LoadHightMap(mapp.HgtStr) )
+    if ( !LevelCommonLoader(&mapp, levelId, network, description) || !LoadTypeMap(mapp.TypStr) ||
+         !LoadOwnerMap(mapp.OwnStr) || !LoadHightMap(mapp.HgtStr) )
     {
         DeleteLevel();
         return false;
@@ -6717,7 +6723,7 @@ size_t NC_STACK_ypaworld::AdvancedCreateLevel(TLevelLoadRequest *arg)
         World::State::Image view, internal;
 
         loaded = recording.Open(won) && recording.ReadKeyframe(recording.Keyframes().back().Step, view, internal) &&
-                 World::State::Restore(this, recording.LevelDescription(), view, internal, false);
+                 World::State::Restore(this, recording.Network(), recording.LevelDescription(), view, internal, false);
 
         if ( loaded )
         {

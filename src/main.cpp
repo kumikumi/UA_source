@@ -345,7 +345,8 @@ static void ServeStep()
         return;
 
     servedStep = ypaworld->_recorder.Step();
-    server.Step(ypaworld->_levelInfo.LevelID, ypaworld->_levelDescription, ypaworld->_recorder);
+    server.Step(ypaworld->_levelInfo.LevelID, ypaworld->_levelInfo.Network, ypaworld->_levelDescription,
+                ypaworld->_recorder);
 
     ServePrototypes();
 
@@ -383,7 +384,8 @@ static void ServeClients()
 
     if ( server.IsOpen() && ypaworld->_recorder.IsRecording() )
     {
-        server.Welcome(ypaworld->_levelInfo.LevelID, ypaworld->_levelDescription, ypaworld->_recorder);
+        server.Welcome(ypaworld->_levelInfo.LevelID, ypaworld->_levelInfo.Network, ypaworld->_levelDescription,
+                       ypaworld->_recorder);
         ServePrototypes();
     }
 }
@@ -928,9 +930,10 @@ static int StartNetworkGame()
     GameScreenMode = GAME_SCREEN_MODE_UNKNOWN;
 
     int level = client ? client->Level() : 0;
+    bool network = client && client->NetworkLevel();
     std::string description = client ? client->LevelDescription() : std::string();
 
-    if ( !client || !ypaworld->StartWatching(std::move(client), level, description) )
+    if ( !client || !ypaworld->StartWatching(std::move(client), level, network, description) )
     {
         ypa_log_out("Could not set up the network game's level %d\n", level);
         return BackFromNetworkGame();
@@ -1778,7 +1781,7 @@ static bool StartFromRecording(const std::string &path)
     World::State::Image view, internal;
 
     if ( !recording.ReadKeyframe(step, view, internal) ||
-         !World::State::Restore(ypaworld, recording.LevelDescription(), view, internal, true) )
+         !World::State::Restore(ypaworld, recording.Network(), recording.LevelDescription(), view, internal, true) )
         return false;
 
     resumedFromRecording = true;
@@ -1928,6 +1931,7 @@ static std::string CheckResume(int32_t startTime, uint32_t step)
 {
     const uint32_t CheckSteps = 600;
     const int level = ypaworld->GetLevelInfo().LevelID;
+    const bool network = ypaworld->GetLevelInfo().Network;
     const std::string description = ypaworld->_levelDescription;
 
     World::State::Image kept = World::State::Capture(ypaworld);
@@ -1943,7 +1947,7 @@ static std::string CheckResume(int32_t startTime, uint32_t step)
 
     ypaworld->DeleteLevel();
 
-    if ( !World::State::Restore(ypaworld, description, kept) )
+    if ( !World::State::Restore(ypaworld, network, description, kept) )
         return fmt::sprintf("Level %d at step %d: can't start again from the kept state\n", level, step);
 
     world_update_arg.TimeStamp = keptTimeStamp;

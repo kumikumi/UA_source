@@ -71,12 +71,13 @@ enum RecordingEnd : uint8_t
 // KeyframeSteps-th step, where a game is saved and at the end; with
 // --record-full after every step. tool/recording.py reads recordings.
 //
-// The file: "UAREC", a zero byte and the u16 format version (4), then
+// The file: "UAREC", a zero byte and the u16 format version (5), then
 // chunks, each its 4-letter tag, u64 size and that many bytes. All of it is
 // little-endian.
 //
-//   INFO  u16 level, then zero-ended strings: how the level started
-//         ("level N", or the saved game's or recording's file), the
+//   INFO  u16 level, u8 1 when it's played by the network game's rules
+//         (TLevelInfo::Network), then zero-ended strings: how the level
+//         started ("level N", or the saved game's or recording's file), the
 //         platform and the compiler, and when the program was built
 //   LEVL  the level's description, as its file has it: what the level is
 //         made of, so that it doesn't need its file. The game's scripts it
@@ -330,6 +331,7 @@ public:
 
     const std::string &Path() const { return _path; }
     int Level() const { return _level; }
+    bool Network() const { return _network; } // Played by the network game's rules
     const std::string &LevelDescription() const { return _levelDescription; }
     const std::string &StartedFrom() const { return _startedFrom; }
     const State::Schema &ViewSchema() const { return _viewSchema; }
@@ -370,6 +372,7 @@ protected:
 
     std::string _path;
     int _level = 0;
+    bool _network = false;
     std::string _levelDescription;
     std::string _startedFrom;
     std::string _viewSchemaBytes, _internalSchemaBytes;

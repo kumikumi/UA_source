@@ -426,7 +426,7 @@ bool ReadStepMessages(const char *p, const char *end, std::vector<StepMessage> &
 // Recordings' files
 
 static const char Magic[6] = {'U', 'A', 'R', 'E', 'C', '\0'};
-static const uint16_t FormatVersion = 4;
+static const uint16_t FormatVersion = 5;
 
 // How many bytes of a keyframe are packed in a step, after its first: a
 // keyframe takes some tens of milliseconds to pack whole
@@ -680,6 +680,7 @@ bool Recorder::Open(NC_STACK_ypaworld *world, const std::string &path, const std
 
     std::string info;
     Put16(info, _level);
+    Put8(info, world->_levelInfo.Network ? 1 : 0);
 
     for (const std::string &text : {startedFrom, Platform(),
 #if defined(__VERSION__)
@@ -1299,13 +1300,14 @@ bool Recording::Open(const std::string &path)
 
             if ( tag == "INFO" )
             {
-                if ( body.size() < 2 )
+                if ( body.size() < 3 )
                     break;
 
                 uint16_t level;
                 memcpy(&level, body.data(), 2);
                 _level = level;
-                _startedFrom = std::string(body.c_str() + 2);
+                _network = body[2] != 0;
+                _startedFrom = std::string(body.c_str() + 3);
                 haveInfo = true;
             }
             else if ( tag == "LEVL" )

@@ -14,9 +14,12 @@ namespace World
 // steps, the same bytes as in its recording, after an image of the view to
 // read them from. Its messages, each beginning with its type:
 //
-//   'H'  hello, first: u16 the stream's format, i32 the level, then the
-//        level's description, the view's schema and the schema of units'
-//        whole state (State::WriteSchema), each u32 its size and its bytes
+//   'H'  hello, first: u16 the stream's format, i32 the level, u8 1 when
+//        it's played by the network game's rules (TLevelInfo::Network),
+//        then the level's description, the view's schema and the schema of
+//        units' whole state (State::WriteSchema), each u32 its size and its
+//        bytes: the level is set up from these, not from a file of the
+//        client's
 //   'I'  the view after a step, which the steps after it are read from: u32
 //        the step, u32 objects, each u8 kind, u32 id, its last bytes and
 //        those before (both of its kind's size, in the order of the
@@ -46,7 +49,7 @@ namespace ViewStream
         END = 'E',
     };
 
-    constexpr uint16_t Format = 3;
+    constexpr uint16_t Format = 4;
 }
 
 // The unit a client drives (World::Player::Driven) as the game had it after
@@ -67,7 +70,7 @@ struct ControlledUnit
 
 namespace ViewStream
 {
-    std::string Hello(int level, const std::string &description, const State::Schema &schema,
+    std::string Hello(int level, bool network, const std::string &description, const State::Schema &schema,
                       const State::Schema &unitSchema);
     std::string Image(const Recorder &recorder);
     std::string Step(const Recorder &recorder);
@@ -87,6 +90,7 @@ public:
 
     bool HasLevel() const { return _hasLevel; }
     int Level() const { return _level; }
+    bool NetworkLevel() const { return _network; } // Played by the network game's rules
     const std::string &LevelDescription() const { return _description; }
     const State::Schema &ViewSchema() const { return _schema; }
 
@@ -118,6 +122,7 @@ protected:
 
     bool _hasLevel = false;
     int _level = 0;
+    bool _network = false;
     std::string _description;
     State::Schema _schema;
     State::Schema _unitSchema;

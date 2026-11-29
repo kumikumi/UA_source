@@ -116,6 +116,7 @@ void NC_STACK_ypaworld::KeepDebriefing()
     kept.PrimevalTypeMap = _lvlPrimevalTypeMap;
     kept.PrimevalOwnMap = _lvlPrimevalOwnMap;
     kept.LevelId = _levelInfo.LevelID;
+    kept.Network = _levelInfo.Network;
     kept.LevelDescription = _levelDescription;
     kept.PlayerOwner = _playerOwner;
     kept.OwnerMask = _levelInfo.OwnerMask;
@@ -134,6 +135,7 @@ bool NC_STACK_ypaworld::ResumeDebriefing()
     _lvlPrimevalTypeMap = kept.PrimevalTypeMap;
     _lvlPrimevalOwnMap = kept.PrimevalOwnMap;
     _levelInfo.LevelID = kept.LevelId;
+    _levelInfo.Network = kept.Network;
     _levelDescription = kept.LevelDescription;
     _playerOwner = kept.PlayerOwner;
     _levelInfo.OwnerMask = kept.OwnerMask;

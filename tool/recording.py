@@ -204,8 +204,8 @@ class Recording:
         if head[:6] != b"UAREC\0":
             sys.exit("%s: not a recording" % path)
         version, = struct.unpack("<H", head[6:8])
-        if version != 4:
-            sys.exit("%s: a recording of format %d, not 4" % (path, version))
+        if version != 5:
+            sys.exit("%s: a recording of format %d, not 5" % (path, version))
         self.keyframes, self.blocks, self.packed = [], [], collections.Counter()
         self.end = None  # How the level was left, when the recording says
         self.level_description = None
@@ -224,8 +224,9 @@ class Recording:
             if tag in ("INFO", "LEVL", "SCHV", "SCHI"):
                 body = self.file.read(size)
                 if tag == "INFO":
-                    self.level, = struct.unpack("<H", body[:2])
-                    texts = [t.decode("latin-1") for t in body[2:].split(b"\0")[:4]]
+                    self.level, network = struct.unpack("<HB", body[:3])
+                    self.network = network != 0
+                    texts = [t.decode("latin-1") for t in body[3:].split(b"\0")[:4]]
                     self.started, self.platform, self.compiler, self.built = texts
                 elif tag == "LEVL":
                     self.level_description = body
@@ -327,8 +328,9 @@ def field_values(schema, kind, data):
 
 
 def summary(rec):
-    print("%s: level %d, from %s; recorded on %s with %s, built %s"
-          % (rec.path, rec.level, rec.started, rec.platform, rec.compiler, rec.built))
+    print("%s: level %d%s, from %s; recorded on %s with %s, built %s"
+          % (rec.path, rec.level, " (network rules)" if rec.network else "", rec.started, rec.platform,
+             rec.compiler, rec.built))
     print("its level's description: %d bytes" % len(rec.level_description))
     tally = collections.Counter()
     last_time = [0]

@@ -1226,6 +1226,8 @@ struct TLevelInfo
     std::string MapName;
     int State = STATE_PLAYING;
     int LevelID = 0;
+    bool Network = false; // Made for network games and played by their rules,
+                          // as the levels of levels:multi are
     int GateCompleteID = 0; // Index of gate through level complete
     int MusicTrack = 0;
     int MusicTrackMinDelay = 0;
@@ -2095,7 +2097,8 @@ public:
 
     // Or a game as it's played elsewhere, live (Net::Client), shown a
     // little behind its latest step
-    bool StartWatching(std::unique_ptr<World::FrameSource> source, int level, const std::string &levelDescription);
+    bool StartWatching(std::unique_ptr<World::FrameSource> source, int level, bool network,
+                       const std::string &levelDescription);
     void ReplayFrame(TUpdateArgs *arg);
     bool LeavingReplay() const { return _replayLeave; }
 
@@ -2126,8 +2129,8 @@ public:
     void PlayStep(TInputState *inpt);
     void SetPlayStepFraction(float fraction) { _playStepFraction = fraction; }
     void EndReplay();
-    bool StartViewer(std::unique_ptr<World::FrameSource> source, int level, const std::string &levelDescription,
-                     uint32_t startStep);
+    bool StartViewer(std::unique_ptr<World::FrameSource> source, int level, bool network,
+                     const std::string &levelDescription, uint32_t startStep);
 
     // The world's own state, field by field: see World::State
     void VisitState(World::State::Visitor &v);
@@ -2137,8 +2140,9 @@ public:
     // class, made as yw_createUnit does, or not counted (MakeUnitObject);
     // a unit's models, sounds and effects from its prototype; and what is
     // worked out from the state once it is read. Of the level a description
-    // is of, as ReadLevelDescription and recordings give them.
-    bool LoadLevelData(int levelId, const std::string &description);
+    // is of, as ReadLevelDescription and recordings give them, played by
+    // the network game's rules or not.
+    bool LoadLevelData(int levelId, bool network, const std::string &description);
     NC_STACK_ypabact *NewUnitObject(int type);
     NC_STACK_ypabact *MakeUnitObject(int type);
     void GiveUnitAssets(NC_STACK_ypabact *unit);
@@ -2266,7 +2270,7 @@ public:
     static constexpr int32_t SpawnProtectionTime = 5000;
 
 protected:
-    int LevelCommonLoader(TLevelDescription *mapp, int levelID, const std::string &description);
+    int LevelCommonLoader(TLevelDescription *mapp, int levelID, bool network, const std::string &description);
     void FFeedback_Init();
     void FFeedback_StopAll();
     void FFeedback_VehicleChanged();
@@ -2348,6 +2352,7 @@ public:
     void ActivateTechUpgrade(cellArea *cell);
     bool TakesTechUpgrades(uint8_t owner) const;
     bool IsNetworkLevel() const;
+    bool IsNetworkLevelFile(int levelId) const;
     void yw_InitTechUpgradeBuildings();
     
     void DoSectorsEnergyRecalc();
@@ -3051,6 +3056,7 @@ public:
         World::History::Replay History;
         Common::PlaneBytes PrimevalTypeMap, PrimevalOwnMap;
         int32_t LevelId = 0;
+        bool Network = false;
         std::string LevelDescription;
         int8_t PlayerOwner = 0;
         int OwnerMask = 0, UserMask = 0;
