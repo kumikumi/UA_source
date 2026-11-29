@@ -817,6 +817,10 @@ void NC_STACK_ypaworld::HandleReplayInput(TInputState *inpt)
         LivePauseKey();
         key = Input::KC_NONE;
     }
+    else if ( replay.Live() )
+    {
+        LiveRewindKey(inpt);
+    }
 
     if ( replay.Live() && (key == Input::KC_LEFT || key == Input::KC_RIGHT || key == Input::KC_UP || key == Input::KC_DOWN ||
                            key == Input::KC_HOME || key == Input::KC_END) )
@@ -1661,12 +1665,15 @@ void NC_STACK_ypaworld::PlayStep(TInputState *inpt)
     if ( !_replayPlaying )
         return;
 
-    // The pause key stops the game, the host's, for everyone
+    // The pause key stops the game, the host's, for everyone, and the
+    // rewind key takes it back
     if ( inpt->HotKeyID == 32 || inpt->KbdLastHit == Input::KC_PAUSE )
     {
         LivePauseKey();
         inpt->HotKeyID = -1;
     }
+
+    LiveRewindKey(inpt);
 
     // The interface's own clock, as while it's drawn
     int32_t gameTime = _timeStamp;
@@ -1703,6 +1710,27 @@ void NC_STACK_ypaworld::LivePauseKey()
         _replay->AskPause(true);
     else
         LogMessage(0, 10, 0, "ONLY THE HOST CAN STOP THE GAME");
+}
+
+// The rewind key in a network game, pressed anew: its host takes the game
+// back a while for everyone, as a level is; others are told it's the host's
+void NC_STACK_ypaworld::LiveRewindKey(TInputState *inpt)
+{
+    int16_t rewindKey = Input::Engine.GetHotKey(47);
+
+    if ( rewindKey <= Input::KC_NONE || rewindKey >= Input::KC_MAX || !Input::Engine.KeyMatrix.at(rewindKey).down )
+        _rewindKeyHeld = false;
+
+    if ( inpt->HotKeyID != 47 || _rewindKeyHeld )
+        return;
+
+    _rewindKeyHeld = true;
+    inpt->HotKeyID = -1;
+
+    if ( _replay->Hosts() )
+        _replay->AskRewind();
+    else
+        LogMessage(0, 10, 0, "ONLY THE HOST CAN TAKE THE GAME BACK");
 }
 
 // Playing a network game its host has stopped: a key of the host's lets it

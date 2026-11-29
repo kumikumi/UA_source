@@ -169,15 +169,34 @@ static void MatchClientsPlayers()
     }
 }
 
+// The host took the game back in the last step
+static bool rewoundNotice = false;
+
 // Before a step: what the clients asked for since the last one. A client
 // who joins a faction becomes a new player of it, who goes when they join
 // another, only watch again or leave.
 static void TakeClientsRequests()
 {
+    // A step after the host took the game back, everyone's told: the step
+    // it went back in came to them as its view anew, without its messages
+    if ( rewoundNotice )
+    {
+        TInfoMessage msg;
+        msg.Owner = 0;
+        msg.unit = NULL;
+        msg.Priority = 10;
+        msg.MsgID = 0;
+        msg.txt = Locale::Text::Feedback(Locale::FEEDBACK_REWOUND);
+        ypaworld->ShowMessage(&msg);
+        rewoundNotice = false;
+    }
+
     MatchClientsPlayers();
 
     if ( !server.IsOpen() )
         return;
+
+    bool rewind = false;
 
     for ( const Net::Server::Request &request : server.TakeRequests() )
     {
@@ -238,7 +257,21 @@ static void TakeClientsRequests()
                 it->second.TooManyOrders = true;
             }
             break;
+
+        case Net::Server::Request::REWIND:
+            rewind = true;
+            break;
         }
+    }
+
+    // The host took the game back: the level as it was then, played by
+    // those who play now, the controls they made since gone. Everyone gets
+    // the view anew with the next step.
+    if ( rewind && ypaworld->RewindLevel() )
+    {
+        MatchClientsPlayers();
+        server.DropControls();
+        rewoundNotice = true;
     }
 
     for ( auto &it : remotePlayers )

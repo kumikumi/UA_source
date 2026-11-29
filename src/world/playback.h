@@ -69,10 +69,12 @@ public:
     virtual const State::Schema *UnitSchema() const { return NULL; }
 
     // A game played elsewhere: whether its host stopped it, whether this
-    // machine is its host, and the host stopping it or letting it go on
+    // machine is its host, and the host stopping it or letting it go on,
+    // and taking it back a while
     virtual bool Paused() const { return false; }
     virtual bool Hosts() const { return false; }
     virtual void AskPause(bool paused) {}
+    virtual void AskRewind() {}
 };
 
 // A recording played back as it was drawn, from any step: the frames of the

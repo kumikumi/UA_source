@@ -2079,6 +2079,7 @@ public:
     bool LivePaused() const { return PlayingNetworkGame() && _replay->Paused(); }
     void PausedLiveKeys(TInputState *inpt);
     void LivePauseKey();
+    void LiveRewindKey(TInputState *inpt);
 
     void PlayStep(TInputState *inpt);
     void SetPlayStepFraction(float fraction) { _playStepFraction = fraction; }

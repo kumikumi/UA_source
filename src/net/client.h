@@ -109,6 +109,7 @@ public:
     bool Paused() const override { return _hasLobby && _lobby.Paused; }
     bool Hosts() const override { return Leads(); }
     void AskPause(bool paused) override;
+    void AskRewind() override;
 
     // What came so far, as it came and unpacked, and the steps
     uint64_t BytesReceived() const { return _received; }

@@ -430,6 +430,18 @@ void Server::Receive(const Event &event)
         }
         return;
 
+    case CLIENT_REWIND:
+        if ( size != 1 )
+            break;
+
+        if ( member->Leader && _lobby.Started )
+        {
+            ypa_log_out("Server: %s takes the game back\n", client->Name.c_str());
+            request.RequestType = Request::REWIND;
+            _requests.push_back(request);
+        }
+        return;
+
     case CLIENT_START:
         if ( size != 1 )
             break;
@@ -563,6 +575,12 @@ void Server::SetPlayer(uint32_t client, uint32_t player, uint8_t owner)
 
         m->Faction = faction;
     }
+}
+
+void Server::DropControls()
+{
+    for ( std::unique_ptr<Client> &client : _clients )
+        client->Controls.clear();
 }
 
 bool Server::TakeControls(uint32_t client, World::PlayerControls &out)

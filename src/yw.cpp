@@ -5959,6 +5959,7 @@ bool NC_STACK_ypaworld::RewindLevel()
     if ( !_recorder.Rewind(RewindMinSteps, view, internal) )
     {
         TInfoMessage msg;
+        msg.Owner = LocalOwner() < 0 ? 0 : -1; // Everyone's, played elsewhere
         msg.unit = NULL;
         msg.Priority = 10;
         msg.MsgID = 0;

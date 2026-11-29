@@ -74,6 +74,11 @@ void Client::AskPause(bool paused)
     SendToServer(msg);
 }
 
+void Client::AskRewind()
+{
+    SendToServer(std::string(1, (char)CLIENT_REWIND));
+}
+
 void Client::SetReady(bool ready)
 {
     std::string msg{(char)CLIENT_READY, (char)(ready ? 1 : 0)};

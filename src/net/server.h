@@ -22,7 +22,7 @@ namespace Net
 // What a network game's server and its clients send each other, to tell
 // them from other sessions: change it whenever a message, or what's done
 // with one, changes
-constexpr const char *VERSION = "ua-net-7";
+constexpr const char *VERSION = "ua-net-8";
 
 // What a client sends the server, each message beginning with its type,
 // unpacked; on the reliable channel:
@@ -37,6 +37,8 @@ constexpr const char *VERSION = "ua-net-7";
 //   'O'  an order, as World::PlayerOrder writes it
 //   'P'  the game stands still, or goes on: u8 1 or 0; only theirs who
 //        has the key
+//   'W'  the game goes back a while, as the rewind key takes a level
+//        back: only theirs who has the key
 //
 // and every step, on the latest-only channel:
 //
@@ -52,6 +54,7 @@ enum ClientMessage : uint8_t
     CLIENT_CHAT = 'M',
     CLIENT_ORDER = 'O',
     CLIENT_PAUSE = 'P',
+    CLIENT_REWIND = 'W',
     CLIENT_CONTROLS = 'C',
 };
 
@@ -128,8 +131,9 @@ public:
         enum Type
         {
             JOIN,  // Owner the faction, 0 for none
-            ORDER, // Order
-            LEFT,  // The client is gone
+            ORDER,  // Order
+            LEFT,   // The client is gone
+            REWIND, // The game goes back a while, as its leader asked
         };
 
         Type RequestType = JOIN;
@@ -211,6 +215,10 @@ public:
     // that the game goes by the same controls step by step as the client's
     // machine did. False when none came lately.
     bool TakeControls(uint32_t client, World::PlayerControls &out);
+
+    // The controls waiting go: they were made for what has been gone back
+    // over
+    void DropControls();
 
     bool IsOpen() const { return _session.IsOpen(); }
     size_t Clients() const { return _clients.size(); }
