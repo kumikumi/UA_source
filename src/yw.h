@@ -2222,8 +2222,8 @@ public:
     virtual int getYW_destroyFX();
     bool SpawnProtected(const NC_STACK_ypabact *unit) const;
 
-    // How long a player who got in another unit after theirs was destroyed
-    // takes no damage
+    // How long after they last got in a unit a player who got in another
+    // after theirs was destroyed takes no damage
     static constexpr int32_t SpawnProtectionTime = 5000;
 
 protected:
@@ -2789,7 +2789,6 @@ public:
     
     uint32_t _msgTimestampGates = 0;
     uint32_t _msgTimestampHSReturn = 0;
-    uint32_t _msgTimestampEnemySector = 0;
     uint32_t _msgTimestampPSUnderAtk = 0;
 
     // What the player was last told of each message, and when they were
@@ -2799,8 +2798,6 @@ public:
     
     uint32_t _vehicleTakenControlTimestamp = 0;
     uint32_t _vehicleTakenCommandId = 0;
-
-    bool _invulnerable = false;
 
     // Whether what happens to units in this world counts: their messages to
     // the player, the energy they gain and lose, and with it their lives,
@@ -2857,7 +2854,6 @@ public:
     uint16_t _FPS = 0;
     
     bool _playerInHSGun = false;
-    uint8_t _ownerOldCellUserUnit = 0; // Used to check entering enemy sector
     
     // Everyone playing, and the one at this machine among them
     std::vector<std::unique_ptr<World::Player>> _players;

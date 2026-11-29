@@ -144,7 +144,6 @@ int NC_STACK_ypaworld::LevelCommonLoader(TLevelDescription *mapp, int levelID, c
 
     _timeStamp = 0;
     _msgTimestampHSReturn = 0;
-    _msgTimestampEnemySector = 0;
     _msgTimestampGates = 0;
     _msgTimestampPSUnderAtk = 0;
     _lastRoboMessages.fill(TLastRoboMessage());
@@ -166,10 +165,12 @@ int NC_STACK_ypaworld::LevelCommonLoader(TLevelDescription *mapp, int levelID, c
     _localPlayer->HostStation = NULL;
     _localPlayer->Unit = NULL;
     _localPlayer->Controls = NULL;
+    _localPlayer->Protected = false;
+    _localPlayer->UnitTakenTime = 0;
+    _localPlayer->EnemySectorTime = 0;
     _playerHSDestroyed = false;
     _vehicleSectorRatio = 0;
     _beamEnergyCurrent = 0;
-    _invulnerable = 0;
 
     _levelInfo.Gates.clear();
     _levelInfo.SuperItems.clear();
@@ -3656,9 +3657,8 @@ void NC_STACK_ypaworld::VoiceMessageUpdate()
 }
 
 // A player's unit, with a host station, came into an enemy's sector from
-// its own or no one's: they're told, at most every 10 s. The local
-// player's goes by the world's fields, the others' by their own.
-static void CheckEnemySectorEntered(NC_STACK_ypaworld *yw, World::Player *player, uint8_t oldOwner, uint32_t *lastTime)
+// its own or no one's: they're told, at most every 10 s
+static void CheckEnemySectorEntered(NC_STACK_ypaworld *yw, World::Player *player)
 {
     NC_STACK_ypabact *unit = player->Unit;
 
@@ -3669,9 +3669,9 @@ static void CheckEnemySectorEntered(NC_STACK_ypaworld *yw, World::Player *player
     {
         if ( unit->_pSector->owner )
         {
-            if ( oldOwner == player->Owner || !oldOwner )
+            if ( player->OldSectorOwner == player->Owner || !player->OldSectorOwner )
             {
-                if ( yw->_timeStamp - *lastTime > 10000 )
+                if ( yw->_timeStamp - player->EnemySectorTime > 10000 )
                 {
                     TInfoMessage msg;
                     msg.unit = unit;
@@ -3683,7 +3683,7 @@ static void CheckEnemySectorEntered(NC_STACK_ypaworld *yw, World::Player *player
                     yw->ShowMessage(&msg);
                 }
 
-                *lastTime = yw->_timeStamp;
+                player->EnemySectorTime = yw->_timeStamp;
             }
         }
     }
@@ -3693,10 +3693,7 @@ void CheckEnemySectorEntered(NC_STACK_ypaworld *yw)
 {
     for ( const std::unique_ptr<World::Player> &player : yw->_players )
     {
-        if ( player.get() == yw->LocalPlayer() )
-            CheckEnemySectorEntered(yw, player.get(), yw->_ownerOldCellUserUnit, &yw->_msgTimestampEnemySector);
-        else if ( player->Owner )
-            CheckEnemySectorEntered(yw, player.get(), player->OldSectorOwner, &player->EnemySectorTime);
+        CheckEnemySectorEntered(yw, player.get());
     }
 }
 
@@ -4091,7 +4088,7 @@ void NC_STACK_ypaworld::debug_info_draw(TInputState *inpt)
                       _reloadRatioPositive[7]);
             FontUA::next_line(&dbg_txt);
 
-            if ( _invulnerable )
+            if ( _localPlayer->Protected )
                 DebugInfoPrintf(this, &dbg_txt, buf_sprintf, "invulnerable: %s", "YES");
             else
                 DebugInfoPrintf(this, &dbg_txt, buf_sprintf, "invulnerable: %s", "NO");

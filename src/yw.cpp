@@ -408,6 +408,13 @@ bool NC_STACK_ypaworld::SimulationStep(TUpdateArgs *arg)
     // frames drawn until the next step keep showing it.
     ClearTooltip();
 
+    // Spawn protection runs out a while after the player last got in a unit
+    for ( std::unique_ptr<World::Player> &player : _players )
+    {
+        if ( player->Protected && _timeStamp - player->UnitTakenTime > SpawnProtectionTime )
+            player->Protected = false;
+    }
+
     if ( !_doNotRender )
     {
         PrepareUserInput(arg->Input); //Precompute input (add mouse turn)
@@ -495,12 +502,9 @@ bool NC_STACK_ypaworld::SimulationStep(TUpdateArgs *arg)
     _guiVisor.weaponSight = 0;
     _guiVisor.target = NULL;
 
-    if ( UserUnit() )
-        _ownerOldCellUserUnit = UserUnit()->_pSector->owner;
-
     for ( std::unique_ptr<World::Player> &player : _players )
     {
-        if ( player->Unit && player.get() != _localPlayer )
+        if ( player->Unit )
             player->OldSectorOwner = player->Unit->_pSector->owner;
     }
 
@@ -6107,12 +6111,10 @@ void NC_STACK_ypaworld::VisitState(World::State::Visitor &v)
     v.Field("lastEnemyHostFound", _lastEnemyHostFoundMsgTime.data(), _lastEnemyHostFoundMsgTime.size());
     v.Field("msgTimeGates", _msgTimestampGates);
     v.Field("msgTimeHostReturn", _msgTimestampHSReturn);
-    v.Field("msgTimeEnemySector", _msgTimestampEnemySector);
     v.Field("msgTimePowerUnderAttack", _msgTimestampPSUnderAtk);
 
     v.Field("vehicleTakenTime", _vehicleTakenControlTimestamp);
     v.Field("vehicleTakenCommand", _vehicleTakenCommandId);
-    v.Field("invulnerable", _invulnerable);
     v.Field("playerHostDestroyed", _playerHSDestroyed);
     v.Field("beamEnergy", _beamEnergyCurrent);
     v.Field("beamCapacity", _beamEnergyCapacity);
@@ -7681,15 +7683,16 @@ void NC_STACK_ypaworld::SetPlayerUnit(World::Player *player, NC_STACK_ypabact *u
     NC_STACK_ypabact *before = player->Unit;
     player->Unit = unit;
 
-    // The rest is this machine's interface, following the local player,
-    // whose spawn protection RestoreWinStatus gives; another's is their own
-    if ( player != _localPlayer )
-    {
-        if ( before && before->_status == BACT_STATUS_DEAD && unit->_bact_type != BACT_TYPES_ROBO )
-            player->ProtectedUntil = _timeStamp + SpawnProtectionTime;
+    // In a unit after theirs was destroyed, not the host station, they're
+    // protected for a while from the last unit they get in
+    player->UnitTakenTime = _timeStamp;
 
+    if ( before && before->_status == BACT_STATUS_DEAD && unit->_bact_type != BACT_TYPES_ROBO )
+        player->Protected = true;
+
+    // The rest is this machine's interface, following the local player
+    if ( player != _localPlayer )
         return;
-    }
 
     if ( before )
         _prevUnitId = before->_gid;
@@ -7793,7 +7796,7 @@ bool NC_STACK_ypaworld::SpawnProtected(const NC_STACK_ypabact *unit) const
         if ( player->Unit != unit )
             continue;
 
-        if ( player.get() == _localPlayer ? _invulnerable : _timeStamp < player->ProtectedUntil )
+        if ( player->Protected )
             return true;
     }
 

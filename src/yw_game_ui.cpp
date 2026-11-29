@@ -10427,9 +10427,6 @@ void RestoreWinStatus(NC_STACK_ypaworld *yw, int typeBefore, bool deadBefore, in
                 yw->GuiWinToFront( &squadron_manager );
             }
         }
-
-        if ( type != BACT_TYPES_ROBO )
-            yw->_invulnerable = 1;
     }
 
     if ( type != BACT_TYPES_ROBO )
@@ -11590,8 +11587,6 @@ void NC_STACK_ypaworld::PrepareUserInput(TInputState *inpt)
     if ( _timeStamp - _vehicleTakenControlTimestamp < 500 )
         inpt->Buttons.UnSet(0);
 
-    if ( _timeStamp - _vehicleTakenControlTimestamp > SpawnProtectionTime )
-        _invulnerable = 0;
 
     if ( _shellConfIsParsed )
     {

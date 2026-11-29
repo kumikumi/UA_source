@@ -764,9 +764,13 @@ static void VisitBuilding(Visitor &v, World::TBuildingProto &p)
     v.Field("energy", p.Energy, VIEW);
 }
 
-// Someone playing: all of it the view, what replays follow
+// Someone playing: what replays follow, and the game's rules of theirs
 static void VisitPlayer(Visitor &v, World::Player &p)
 {
+    v.Field("protected", p.Protected);
+    v.Field("unitTakenTime", p.UnitTakenTime);
+    v.Field("enemySectorTime", p.EnemySectorTime);
+
     v.Field("owner", p.Owner, VIEW);
     v.Unit("hostStation", p.HostStation, VIEW);
     v.Unit("unit", p.Unit, VIEW);
