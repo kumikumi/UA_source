@@ -1462,6 +1462,17 @@ void NC_STACK_ypaworld::IssueOrder(const World::PlayerOrder &order)
             });
         }
 
+        // So does a squad of a unit's own, which the interface selects as it
+        // orders it (RoboMapMakeSquadFromBox, SquadManagerDropUnit)
+        MapScene::Unit leader;
+
+        if ( order.Type == World::PlayerOrder::REORGANIZE && order.Value == 3 && UiScene().Find(order.Unit, leader) )
+        {
+            _playSelectLeader = leader.Id;
+            _playLeaderSquadBefore = leader.CommandId;
+            _playLeaderWait = 5 * World::CVStepsPerSecond;
+        }
+
         _orderSink(order);
         return;
     }

@@ -2961,6 +2961,9 @@ public:
     uint32_t _playUnit = 0;        // The player's unit in the frame before
     bool _playSelectNewSquad = false; // A squad was ordered: select it once it comes
     std::vector<uint32_t> _playSquadsBefore;
+    uint32_t _playSelectLeader = 0;   // A unit ordered to lead a squad of its own: its
+    uint32_t _playLeaderSquadBefore = 0; // squad is selected once it has one, not this,
+    int32_t _playLeaderWait = 0;      // within these many steps of the interface
     uint32_t _playLoggedStep = 0;  // The last step whose messages went to the log
 
     void StartPlaying();

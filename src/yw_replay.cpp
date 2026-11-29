@@ -1513,6 +1513,7 @@ void NC_STACK_ypaworld::StartPlaying()
     _cellOnMouse = Common::Point(-1, -1);
     _playUnit = 0;
     _playSelectNewSquad = false;
+    _playSelectLeader = 0;
     _playerInHSGun = false;
     _mouseGrabbed = false;
     _joyKnown = false;
@@ -1823,6 +1824,23 @@ void NC_STACK_ypaworld::PlayInterfaceStep(TInputState *inpt)
                 _playSelectNewSquad = false;
             }
         });
+    }
+
+    // So is a unit's squad of its own, once the game has made it: its id is
+    // the game's to give
+    if ( _playSelectLeader )
+    {
+        MapScene::Unit leader;
+
+        if ( !_playScene.Find(_playSelectLeader, leader) || --_playLeaderWait < 0 )
+        {
+            _playSelectLeader = 0;
+        }
+        else if ( leader.Commander && leader.CommandId != _playLeaderSquadBefore )
+        {
+            _cmdrIdToSelect = leader.CommandId;
+            _playSelectLeader = 0;
+        }
     }
 
     UpdateGunList(this);
