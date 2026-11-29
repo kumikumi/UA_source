@@ -62,7 +62,6 @@ class ServerProcess;
 struct TLego;
 struct TSubSectorDesc;
 struct TSectorDesc;
-struct map_event;
 
 
 struct TSectorCollision;
@@ -1967,10 +1966,6 @@ public:
     // with DOACTION_ADD_UNIT1/2 or DOACTION_6); with more units than the
     // network game's limit, more
     int OrderCost(uint8_t owner, int action, int proto);
-
-    // What beaming a host station costs, from where it is to a point of a
-    // sector
-    int BeamCost(const NC_STACK_ypabact *host, const cellArea &sector, const vec3d &to);
 
     // A squad, by its commander: too weak to fight on, it retreats to its
     // faction's nearest power station or host station it can get to, or

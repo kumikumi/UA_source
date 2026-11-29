@@ -621,7 +621,6 @@ protected:
     
     void WriteScreenshotPPM(FSMgr::FileHandle *fil);
 
-    static SDL_Cursor *wrapLoadCursor(const char *name);
 
     void _setFrustumClip(float near, float far);
     

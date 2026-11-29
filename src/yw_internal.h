@@ -33,7 +33,6 @@ int writeTOD(NC_STACK_ypaworld *yw, const char *fname, int tod);
 void RenderBriefingObject(NC_STACK_ypaworld *yw, TBriefengScreen *brf, TInputState *struc, int elapsed);
 void ypaworld_func158__DrawVehicle(NC_STACK_ypaworld *yw, TBriefengScreen *brf, TInputState *struc);
 
-void set_keys_vals(NC_STACK_ypaworld *yw);
 void yw_draw_input_list(NC_STACK_ypaworld *yw, UserData *usr);
 
 int yw_loadSky(NC_STACK_ypaworld *yw, const std::string &skyname);
@@ -449,8 +448,4 @@ void AddChatMessage(NC_STACK_ypaworld *yw, const std::string &sender, const std:
 
 
 void PlayChatVoiceSample(NC_STACK_ypaworld *yw, int arg);
-void GetNetGemProtoIds(NC_STACK_ypaworld *yw, TMapGem *gemProt, int *vhclProtoId, int *buildProtoId);
-
-void yw_NetMsgHndlLoop(NC_STACK_ypaworld *yw);
-void yw_NetDrawStats(NC_STACK_ypaworld *yw);
 #endif

@@ -9,13 +9,9 @@ Common::Ini::PKeyList IniConf::_varList;
 Common::Ini::Key IniConf::GfxDither("gfx.dither", Common::Ini::KT_BOOL);
 Common::Ini::Key IniConf::GfxFilter("gfx.filter", Common::Ini::KT_BOOL);
 Common::Ini::Key IniConf::GfxAntialias("gfx.antialias", Common::Ini::KT_BOOL);
-Common::Ini::Key IniConf::GfxAlpha("gfx.alpha", Common::Ini::KT_DIGIT, (int32_t)192);
 Common::Ini::Key IniConf::GfxZbufWhenTracy("gfx.zbuf_when_tracy", Common::Ini::KT_BOOL);
 Common::Ini::Key IniConf::GfxColorkey("gfx.colorkey", Common::Ini::KT_BOOL);
-Common::Ini::Key IniConf::GfxForceEmul("gfx.force_emul", Common::Ini::KT_BOOL);
-Common::Ini::Key IniConf::GfxAllModes("gfx.all_modes", Common::Ini::KT_BOOL);
 Common::Ini::Key IniConf::GfxMoviePlayer("gfx.movie_player", Common::Ini::KT_BOOL, true);
-Common::Ini::Key IniConf::GfxForceAlphaTex("gfx.force_alpha_textures", Common::Ini::KT_BOOL);
 Common::Ini::Key IniConf::GfxDisableLowres("gfx.disable_lowres", Common::Ini::KT_BOOL);
 Common::Ini::Key IniConf::GfxExportWindowMode("gfx.export_window_mode", Common::Ini::KT_BOOL);
 Common::Ini::Key IniConf::GfxBlending("gfx.blending", Common::Ini::KT_DIGIT, (int32_t) 0);
@@ -25,12 +21,7 @@ Common::Ini::Key IniConf::GfxMaxFps("gfx.maxfps", Common::Ini::KT_DIGIT, (int32_
 Common::Ini::Key IniConf::GfxRenderer("gfx.renderer", Common::Ini::KT_WORD, std::string("gpu"));
 
 // Gfx Engine
-Common::Ini::Key IniConf::GfxMode("gfx.mode", Common::Ini::KT_DIGIT);
-Common::Ini::Key IniConf::GfxXRes("gfx.xres", Common::Ini::KT_DIGIT);
-Common::Ini::Key IniConf::GfxYRes("gfx.yres", Common::Ini::KT_DIGIT);
 Common::Ini::Key IniConf::GfxPalette("gfx.palette", Common::Ini::KT_WORD);
-Common::Ini::Key IniConf::GfxDisplay("gfx.display", Common::Ini::KT_WORD);
-Common::Ini::Key IniConf::GfxDisplay2("gfx.display2", Common::Ini::KT_WORD);
 
 Common::Ini::Key IniConf::GfxColorEffects("gfx.color_effects", Common::Ini::KT_DIGIT, (int32_t)0);
 Common::Ini::Key IniConf::GfxColorEffPower1("gfx.color_eff_pwr[1]", Common::Ini::KT_DIGIT, (int32_t)100);
@@ -45,7 +36,6 @@ Common::Ini::Key IniConf::GfxVBO("gfx.vbo", Common::Ini::KT_BOOL, true);
 
 
 // Input Engine
-Common::Ini::Key IniConf::InputDebug("input.debug", Common::Ini::KT_BOOL);
 Common::Ini::Key IniConf::InputTimer("input.timer", Common::Ini::KT_WORD);
 Common::Ini::Key IniConf::InputWimp("input.wimp", Common::Ini::KT_WORD);
 Common::Ini::Key IniConf::InputKeyboard("input.keyboard", Common::Ini::KT_WORD);
@@ -168,20 +158,8 @@ Common::Ini::Key IniConf::AudioVolume("audio.volume",   Common::Ini::KT_DIGIT, (
 Common::Ini::Key IniConf::AudioNumPalfx("audio.num_palfx", Common::Ini::KT_DIGIT, (int32_t)4);
 Common::Ini::Key IniConf::AudioRevStereo("audio.rev_stereo", Common::Ini::KT_BOOL);
 
-// Tform Engine
-Common::Ini::Key IniConf::TformBackplane("tform.backplane",  Common::Ini::KT_DIGIT, (int32_t)4096);
-Common::Ini::Key IniConf::TformFrontplane("tform.frontplane", Common::Ini::KT_DIGIT, (int32_t)16);
-Common::Ini::Key IniConf::TformZoomx("tform.zoomx", Common::Ini::KT_DIGIT, (int32_t)320);
-Common::Ini::Key IniConf::TformZoomy("tform.zoomy", Common::Ini::KT_DIGIT, (int32_t)200);
-
-// Windp keys
-
-Common::Ini::Key IniConf::GameDebug("game.debug", Common::Ini::KT_BOOL);
-
 // Yparobo keys
 Common::Ini::Key IniConf::GameTimeLine("game.timeline", Common::Ini::KT_DIGIT, (int32_t)600000);
-
-// Ypaworld keys
 
 // Particles
 Common::Ini::Key IniConf::ParticlesLimit("particles.limit", Common::Ini::KT_DIGIT, (int32_t)5000);
@@ -196,13 +174,9 @@ void IniConf::Init()
           &GfxDither
         , &GfxFilter
         , &GfxAntialias
-        , &GfxAlpha
         , &GfxZbufWhenTracy
         , &GfxColorkey
-        , &GfxForceEmul
-        , &GfxAllModes
         , &GfxMoviePlayer
-        , &GfxForceAlphaTex
         , &GfxDisableLowres
         , &GfxExportWindowMode
         , &GfxBlending
@@ -211,14 +185,8 @@ void IniConf::Init()
         , &GfxMaxFps
         , &GfxRenderer
 
-        , &GfxMode
-        , &GfxXRes
-        , &GfxYRes
         , &GfxPalette
-        , &GfxDisplay
-        , &GfxDisplay2
 
-        , &InputDebug
         , &InputTimer
         , &InputWimp
         , &InputKeyboard
@@ -340,13 +308,8 @@ void IniConf::Init()
         , &AudioNumPalfx
         , &AudioRevStereo
 
-        , &TformBackplane
-        , &TformFrontplane
-        , &TformZoomx
-        , &TformZoomy
 
 
-        , &GameDebug
 
         , &GameTimeLine
 

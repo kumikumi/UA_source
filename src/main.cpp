@@ -1056,11 +1056,6 @@ int InitEngines()
         return 0;
     }
 
-    Common::Env.AddGlobalIniKey("gfx.display  = win3d.class");
-    Common::Env.AddGlobalIniKey("gfx.display2 = windd.class");
-    Common::Env.AddGlobalIniKey("gfx.engine     = gfx.engine");
-    Common::Env.AddGlobalIniKey("tform.engine   = tform_ng.engine");
-    Common::Env.AddGlobalIniKey("input.engine   = input.engine");
     Common::Env.AddGlobalIniKey("input.wimp     = winp");
     Common::Env.AddGlobalIniKey("input.keyboard = winp");
     Common::Env.AddGlobalIniKey("input.slider[10] = winp:mousex");

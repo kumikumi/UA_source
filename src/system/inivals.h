@@ -18,13 +18,9 @@ public:
     static Common::Ini::Key GfxDither;
     static Common::Ini::Key GfxFilter;
     static Common::Ini::Key GfxAntialias;
-    static Common::Ini::Key GfxAlpha;
     static Common::Ini::Key GfxZbufWhenTracy;
     static Common::Ini::Key GfxColorkey;
-    static Common::Ini::Key GfxForceEmul;
-    static Common::Ini::Key GfxAllModes;
     static Common::Ini::Key GfxMoviePlayer;
-    static Common::Ini::Key GfxForceAlphaTex;
     static Common::Ini::Key GfxDisableLowres;
     static Common::Ini::Key GfxExportWindowMode;
     static Common::Ini::Key GfxBlending;
@@ -33,12 +29,7 @@ public:
     static Common::Ini::Key GfxMaxFps;
     static Common::Ini::Key GfxRenderer; // "gpu" (SDL_GPU) or "gl" (OpenGL), unless chosen in the options
     
-    static Common::Ini::Key GfxMode;
-    static Common::Ini::Key GfxXRes;
-    static Common::Ini::Key GfxYRes;
     static Common::Ini::Key GfxPalette;
-    static Common::Ini::Key GfxDisplay;
-    static Common::Ini::Key GfxDisplay2;
     
     static Common::Ini::Key GfxColorEffects;
     static Common::Ini::Key GfxColorEffPower1;
@@ -49,7 +40,6 @@ public:
     static Common::Ini::Key GfxColorEffPower6;
     static Common::Ini::Key GfxColorEffPower7;
     
-    static Common::Ini::Key InputDebug;
     static Common::Ini::Key InputTimer;
     static Common::Ini::Key InputWimp;
     static Common::Ini::Key InputKeyboard;
@@ -170,14 +160,6 @@ public:
     static Common::Ini::Key AudioVolume;
     static Common::Ini::Key AudioNumPalfx;
     static Common::Ini::Key AudioRevStereo;
-    
-    static Common::Ini::Key TformBackplane;
-    static Common::Ini::Key TformFrontplane;
-    static Common::Ini::Key TformZoomx;
-    static Common::Ini::Key TformZoomy;
-    
-    
-    static Common::Ini::Key GameDebug;
     
     static Common::Ini::Key GameTimeLine;
     
