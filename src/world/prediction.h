@@ -37,7 +37,7 @@ namespace World
 class Prediction
 {
 public:
-    // In the world of a game watched live, whose units' state has the
+    // In the world of a network game, whose units' state has the
     // fields of unitSchema in the game's build (State::MakeUnitSchema)
     Prediction(NC_STACK_ypaworld *world, const State::Schema &unitSchema);
     ~Prediction();

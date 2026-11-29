@@ -5,7 +5,6 @@
 #include "yw.h"
 #include "ypamissile.h"
 #include "yparobo.h"
-#include "yw_net.h"
 
 #include "log.h"
 
@@ -396,8 +395,7 @@ bool NC_STACK_ypamissile::TubeCollisionTest()
                                         energyMsg.energy = -damage;
                                         energyMsg.unit = _mislEmitter;
 
-                                        if ( _world->LocalOwner() == _owner || !_world->_isNetGame )
-                                            bct->ModifyEnergy(&energyMsg);
+                                        bct->ModifyEnergy(&energyMsg);
                                     }
 
                                     break;
@@ -480,17 +478,14 @@ void NC_STACK_ypamissile::AI_layer3(update_msg *arg)
 
             if ( !(_mislFlags & FLAG_MISL_IGNOREBUILDS) || _pSector->PurposeType == cellArea::PT_NONE )
             {
-                if ( _world->LocalOwner() == _owner || !_world->_isNetGame )
-                {
-                    TSectorDamage sectorDamage;
+                TSectorDamage sectorDamage;
 
-                    sectorDamage.pos.x = _fly_dir.x * 5.0 + _position.x;
-                    sectorDamage.pos.z = _fly_dir.z * 5.0 + _position.z;
-                    sectorDamage.energy = _energy;
-                    sectorDamage.unit = _mislEmitter;
+                sectorDamage.pos.x = _fly_dir.x * 5.0 + _position.x;
+                sectorDamage.pos.z = _fly_dir.z * 5.0 + _position.z;
+                sectorDamage.energy = _energy;
+                sectorDamage.unit = _mislEmitter;
 
-                    ChangeSectorEnergy(&sectorDamage);
-                }
+                ChangeSectorEnergy(&sectorDamage);
             }
         }
         else
@@ -582,17 +577,14 @@ void NC_STACK_ypamissile::AI_layer3(update_msg *arg)
 
                     if ( !(_mislFlags & FLAG_MISL_IGNOREBUILDS) || _pSector->PurposeType == cellArea::PT_NONE )
                     {
-                        if ( _world->LocalOwner() == _owner || !_world->_isNetGame )
-                        {
-                            TSectorDamage sectorDamage;
+                        TSectorDamage sectorDamage;
 
-                            sectorDamage.pos.x = _fly_dir.x * 5.0 + _position.x;
-                            sectorDamage.pos.z = _fly_dir.z * 5.0 + _position.z;
-                            sectorDamage.energy = _energy;
-                            sectorDamage.unit = _mislEmitter;
+                        sectorDamage.pos.x = _fly_dir.x * 5.0 + _position.x;
+                        sectorDamage.pos.z = _fly_dir.z * 5.0 + _position.z;
+                        sectorDamage.energy = _energy;
+                        sectorDamage.unit = _mislEmitter;
 
-                            ChangeSectorEnergy(&sectorDamage);
-                        }
+                        ChangeSectorEnergy(&sectorDamage);
                     }
                 }
 
@@ -850,32 +842,8 @@ void NC_STACK_ypamissile::Impact()
     {
         if ( bct->_bact_type != BACT_TYPES_MISSLE && bct->_bact_type != BACT_TYPES_ROBO && bct->_bact_type != BACT_TYPES_TANK && bct->_bact_type != BACT_TYPES_CAR && bct->_bact_type != BACT_TYPES_GUN && bct->_bact_type != BACT_TYPES_HOVER && !(bct->_status_flg & BACT_STFLAG_DEATH2) )
         {
-            int canApply = 1;
-
-            if ( _world->_isNetGame )
-            {
-                if ( _owner != bct->_owner )
-                    canApply = 0;
-            }
-
-            if ( canApply )
-                bct->ApplyImpulse(&impulse);
+            bct->ApplyImpulse(&impulse);
         }
-    }
-
-    if ( _world->_isNetGame )
-    {
-        uamessage_impulse impMsg;
-        impMsg.msgID = UAMSG_IMPULSE;
-        impMsg.owner = _owner;
-        impMsg.id = _gid;
-        impMsg.pos = _position;
-        impMsg.impulse = _energy;
-        impMsg.dir = _fly_dir;
-        impMsg.dir_len = _fly_dir_length;
-        impMsg.mass = _mass;
-
-        _world->NetBroadcastMessage(&impMsg, sizeof(impMsg), true);
     }
 }
 

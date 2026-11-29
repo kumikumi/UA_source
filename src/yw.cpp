@@ -12,8 +12,6 @@
 #include "button.h"
 #include "font.h"
 #include "yparobo.h"
-#include "windp.h"
-#include "yw_net.h"
 #include "env.h"
 #include "system/inivals.h"
 #include "system/perf.h"
@@ -281,13 +279,6 @@ size_t NC_STACK_ypaworld::Init(IDVList &stak)
         return 0;
     }
 
-    if ( !yw_InitNetwork(this) )
-    {
-        ypa_log_out("yw_main.c/OM_NEW: yw_InitNetwork() failed!\n");
-        Deinit();
-        return 0;
-    }
-
     _doNotRender = false;
 
     return 1;
@@ -371,8 +362,6 @@ void NC_STACK_ypaworld::TakeDialogKeys(TInputState *inpt)
 
 bool NC_STACK_ypaworld::SimulationStep(TUpdateArgs *arg)
 {
-    extern bool SPEED_DOWN_NET; //In yw_net.cpp
-
     TakeDialogKeys(arg->Input);
 
     if ( HandlePause(this, arg) )
@@ -388,8 +377,6 @@ bool NC_STACK_ypaworld::SimulationStep(TUpdateArgs *arg)
     bool rewindPressed = arg->Input->HotKeyID == 47 && !_rewindKeyHeld;
 
     uint32_t frameStart = profiler_begin();
-
-    _netChatSystem = false;
 
     if ( UserUnit() )
     {
@@ -462,16 +449,6 @@ bool NC_STACK_ypaworld::SimulationStep(TUpdateArgs *arg)
     _updateMessage.units_count = 0;
     _updateMessage.inpt = arg->Input;
     _localPlayer->Input = arg->Input;
-
-    uint32_t netStart = profiler_begin();
-    
-    if ( _isNetGame )
-        yw_NetMsgHndlLoop(this);
-
-    _profileVals[PFID_NETTIME] = profiler_end(netStart);
-
-    if ( _isNetGame && _levelInfo.State == TLevelInfo::STATE_ABORTED )
-        return false;
 
     uint32_t markStart = profiler_begin();
 
@@ -552,11 +529,7 @@ bool NC_STACK_ypaworld::SimulationStep(TUpdateArgs *arg)
 
     for ( NC_STACK_ypabact *unit : _unitsList.safe_iter() )
     {
-        if (_isNetGame && unit != UserRobo() && unit->_bact_type == BACT_TYPES_ROBO)
-            unit->NetUpdate(&_updateMessage);
-        else
-            unit->Update(&_updateMessage);
-
+        unit->Update(&_updateMessage);
         _updateMessage.units_count++;
     }
 
@@ -572,44 +545,6 @@ bool NC_STACK_ypaworld::SimulationStep(TUpdateArgs *arg)
     _profileVals[PFID_UPDATETIME] = profiler_end(updateStart);
 
     UpdateViewerPosition(this);
-
-    uint32_t flushStart = profiler_begin();
-
-    if ( _isNetGame )
-    {
-        // TODO(multiplayer): Meant for frames with time frozen, but neither
-        // the original (which added a tick to every frame) nor the fixed steps
-        // ever give a step of 1 tick. While waiting for players, steps are 2
-        // ticks, so the flush timer runs down slowly. Check how often the
-        // original flushed then.
-        if ( arg->DTime == 1 )
-            _netFlushTimer -= 20;
-        else
-            _netFlushTimer -= arg->DTime;
-
-        if ( _netFlushTimer <= 0 )
-        {
-
-            uint32_t sentSize = _netDriver->FlushBroadcastBuffer();
-
-            _GameShell->netsend_count += sentSize;
-
-            if ( !_GameShell->net_packet_min || sentSize < _GameShell->net_packet_min )
-                _GameShell->net_packet_min = sentSize;
-
-            if ( sentSize > _GameShell->net_packet_max )
-                _GameShell->net_packet_max = sentSize;
-
-            if ( sentSize )
-                _GameShell->net_packet_cnt++;
-
-            if ( SPEED_DOWN_NET )
-                _netFlushTimer = 1500;
-            else
-                _netFlushTimer = _GameShell->flush_time_norm;
-        }
-    }
-    _profileVals[PFID_NETTIME] += profiler_end(flushStart);
 
     if ( UserUnit() )
     {
@@ -632,39 +567,6 @@ bool NC_STACK_ypaworld::SimulationStep(TUpdateArgs *arg)
 
     _profileVals[PFID_FRAMETIME] = profiler_end(frameStart);
 
-    if ( !_doNotRender )
-    {
-        if ( _netChatSystem )
-        {
-            _doNotRender = true;
-
-            dprintf("MAKE ME %s (multiplayer part Messaging)\n", "SimulationStep");
-
-//          v66 = get_lang_string(650, "MESSAGE TO");
-//
-//          sprintf(&v68, "%s %s", v66, yw->field_762E);
-//
-//          memset(&dlgBox, 0, 40);
-//
-//          dlgBox.title = &v68;
-//          dlgBox.ok = get_lang_string(2, "OK");
-//          dlgBox.cancel = get_lang_string(3, "CANCEL");
-//          dlgBox.result = 0;
-//          dlgBox.timer_context = yw;
-//          dlgBox.maxLen = 64;
-//          dlgBox.time = 250;
-//          dlgBox.startText = "";
-//          dlgBox.timer_func = sub_44674C;
-//
-//          yw->win3d->ShowTextInputDialog(&dlgBox);
-//
-            _doNotRender = false;
-//
-//          if ( dlgBox.result )
-//            sub_4D9418(yw, dlgBox.result, yw->field_762E, yw->field_762A);
-        }
-    }
-
     if ( !_helpURL.empty() )
     {
         const std::string help_link = _helpURL;
@@ -675,7 +577,7 @@ bool NC_STACK_ypaworld::SimulationStep(TUpdateArgs *arg)
 
     // In a recorded single-player level, the main loop goes back after the
     // step: the step is whole, its units have set the view point
-    if ( rewindPressed && _levelInfo.State == TLevelInfo::STATE_PLAYING && !_isNetGame && _recorder.IsRecording() )
+    if ( rewindPressed && _levelInfo.State == TLevelInfo::STATE_PLAYING && _recorder.IsRecording() )
     {
         _levelInfo.State = TLevelInfo::STATE_REWIND;
         _rewindKeyHeld = true;
@@ -696,7 +598,7 @@ bool NC_STACK_ypaworld::SimulationStep(TUpdateArgs *arg)
 // Whether the level can go back
 bool NC_STACK_ypaworld::CanRewind() const
 {
-    return _recorder.IsRecording() && !_isNetGame;
+    return _recorder.IsRecording();
 }
 
 // What the step left to draw
@@ -887,8 +789,6 @@ void NC_STACK_ypaworld::RenderFrame(TUpdateArgs *arg, float stepFraction)
             if ( _rewinding )
                 DrawRewindNotice();
 
-            if ( _isNetGame )
-                yw_NetDrawStats(this);
         }
 
         // The debug page reads the level, which isn't whole while it goes
@@ -911,28 +811,30 @@ void NC_STACK_ypaworld::RenderFrame(TUpdateArgs *arg, float stepFraction)
     ProfileCalcValues();
 }
 
-void GetNetGemProtoIds(NC_STACK_ypaworld *yw, TMapGem *gemProt, int *vhclProtoId, int *buildProtoId)
+// What a network level's tech upgrade gives a faction: a vehicle and a
+// building of its own race, of the four races these levels have
+static void NetworkGemProtos(const TMapGem &gem, uint8_t owner, int *vhclProtoId, int *buildProtoId)
 {
-    switch ( yw->_GameShell->netPlayerOwner )
+    switch ( owner )
     {
-    case 1:
-        *vhclProtoId = gemProt->NwVprotoNum1;
-        *buildProtoId = gemProt->NwBprotoNum1;
+    case World::OWNER_RESIST:
+        *vhclProtoId = gem.NwVprotoNum1;
+        *buildProtoId = gem.NwBprotoNum1;
         break;
 
-    case 6:
-        *vhclProtoId = gemProt->NwVprotoNum2;
-        *buildProtoId = gemProt->NwBprotoNum2;
+    case World::OWNER_GHOR:
+        *vhclProtoId = gem.NwVprotoNum2;
+        *buildProtoId = gem.NwBprotoNum2;
         break;
 
-    case 3:
-        *vhclProtoId = gemProt->NwVprotoNum3;
-        *buildProtoId = gemProt->NwBprotoNum3;
+    case World::OWNER_MYKO:
+        *vhclProtoId = gem.NwVprotoNum3;
+        *buildProtoId = gem.NwBprotoNum3;
         break;
 
-    case 4:
-        *vhclProtoId = gemProt->NwVprotoNum4;
-        *buildProtoId = gemProt->NwBprotoNum4;
+    case World::OWNER_TAER:
+        *vhclProtoId = gem.NwVprotoNum4;
+        *buildProtoId = gem.NwBprotoNum4;
         break;
 
     default:
@@ -942,30 +844,25 @@ void GetNetGemProtoIds(NC_STACK_ypaworld *yw, TMapGem *gemProt, int *vhclProtoId
     }
 }
 
-void ActivateNetWunderstein(NC_STACK_ypaworld *yw, cellArea *cell, int gemId)
+// A network level's tech upgrade, taken by the sector's owner
+void NC_STACK_ypaworld::ActivateNetworkGem(cellArea *cell, int gemId)
 {
-    TMapGem &gem = yw->_techUpgrades[gemId];
+    TMapGem &gem = _techUpgrades[gemId];
 
     int vhclId, buildId;
-    GetNetGemProtoIds(yw, &gem, &vhclId, &buildId);
+    NetworkGemProtos(gem, cell->owner, &vhclId, &buildId);
 
-    yw->_upgradeId = gemId;
-    yw->_upgradeTimeStamp = yw->_timeStamp;
-    yw->_upgradeVehicleId = vhclId;
-    yw->_upgradeWeaponId = 0;
-    yw->_upgradeBuildId = buildId;
+    _upgradeId = gemId;
+    _upgradeTimeStamp = _timeStamp;
+    _upgradeVehicleId = vhclId;
+    _upgradeWeaponId = 0;
+    _upgradeBuildId = buildId;
 
     if ( vhclId )
-    {
-        yw->_vhclProtos[vhclId].disable_enable_bitmask = 0;
-        yw->_vhclProtos[vhclId].disable_enable_bitmask |= 1 << yw->_GameShell->netPlayerOwner;
-    }
+        _vhclProtos[vhclId].disable_enable_bitmask |= 1 << cell->owner;
 
     if ( buildId )
-    {
-        yw->_buildProtos[buildId].EnableMask = 0;
-        yw->_buildProtos[buildId].EnableMask |= 1 << yw->_GameShell->netPlayerOwner;
-    }
+        _buildProtos[buildId].EnableMask |= 1 << cell->owner;
 
     TInfoMessage msg;
     msg.txt = Locale::Text::Feedback(Locale::FEEDBACK_TECHUP);
@@ -977,36 +874,28 @@ void ActivateNetWunderstein(NC_STACK_ypaworld *yw, cellArea *cell, int gemId)
     else
         msg.MsgID = 0;
 
-    yw->ShowMessage(&msg);
-
-    if ( yw->_isNetGame && yw->_netExclusiveGem )
-    {
-        uamessage_upgrade upMsg;
-        upMsg.msgID = UAMSG_UPGRADE;
-        upMsg.owner = yw->_GameShell->netPlayerOwner;
-        upMsg.enable = 1;
-        upMsg.upgradeID = gemId;
-
-        yw->NetBroadcastMessage(&upMsg, sizeof(upMsg), true);
-    }
+    ShowMessage(&msg);
 
     cell->PurposeType = cellArea::PT_TECHDEACTIVE;
 }
 
-void RevokeTechUpgrade(NC_STACK_ypaworld *yw, cellArea *cell, int gemId)
+// The building of a network level's tech upgrade is gone: no race has what
+// it gave any longer
+void NC_STACK_ypaworld::RevokeNetworkGem(cellArea *cell, int gemId)
 {
-    TMapGem &gem = yw->_techUpgrades[gemId];
+    TMapGem &gem = _techUpgrades[gemId];
 
-    int vhclId;
-    int buildId;
+    for ( uint8_t owner : {World::OWNER_RESIST, World::OWNER_GHOR, World::OWNER_MYKO, World::OWNER_TAER} )
+    {
+        int vhclId, buildId;
+        NetworkGemProtos(gem, owner, &vhclId, &buildId);
 
-    GetNetGemProtoIds(yw, &gem, &vhclId, &buildId);
+        if ( vhclId )
+            _vhclProtos[vhclId].disable_enable_bitmask &= ~(1 << owner);
 
-    if ( vhclId )
-        yw->_vhclProtos[vhclId].disable_enable_bitmask = 0;
-
-    if ( buildId )
-        yw->_buildProtos[buildId].EnableMask = 0;
+        if ( buildId )
+            _buildProtos[buildId].EnableMask &= ~(1 << owner);
+    }
 
     std::string msgText = Locale::Text::Feedback(Locale::FEEDBACK_TECHDOWN) + gem.MsgDefault;
 
@@ -1016,21 +905,33 @@ void RevokeTechUpgrade(NC_STACK_ypaworld *yw, cellArea *cell, int gemId)
     msg.txt = msgText;
     msg.MsgID = 29;
 
-    yw->ShowMessage(&msg);
-
-    if ( yw->_isNetGame )
-    {
-        uamessage_upgrade upMsg;
-        upMsg.msgID = UAMSG_UPGRADE;
-        upMsg.owner = yw->_GameShell->netPlayerOwner;
-        upMsg.enable = 0;
-        upMsg.upgradeID = gemId;
-
-        yw->NetBroadcastMessage(&upMsg, sizeof(upMsg), true);
-    }
+    ShowMessage(&msg);
 
     cell->PurposeIndex = 0;
     cell->PurposeType = cellArea::PT_NONE;
+}
+
+// Whether the level is one of those made for network games, whose own rules
+// it has: tech upgrades give each race a prototype until their building is
+// destroyed (the campaign's change prototypes for good), and buildings have
+// other names
+bool NC_STACK_ypaworld::IsNetworkLevel() const
+{
+    int id = _levelInfo.LevelID;
+    const auto &regions = _globalMapRegions.MapRegions;
+
+    return id > 0 && id < (int)regions.size() && regions[id].Status == TMapRegionInfo::STATUS_NETWORK;
+}
+
+// A tech upgrade taken by a faction someone plays: AI factions take none
+void NC_STACK_ypaworld::ActivateTechUpgrade(cellArea *cell, int x, int y)
+{
+    if ( IsNetworkLevel() )
+        ActivateNetworkGem(cell, cell->PurposeIndex);
+    else
+        yw_ActivateWunderstein(cell, cell->PurposeIndex);
+
+    ScoreEvent( World::History::Event::TechUpgrade(x, y, cell->owner, _techUpgrades[ _upgradeId ].Type, _upgradeVehicleId, _upgradeWeaponId, _upgradeBuildId) );
 }
 
 void NC_STACK_ypaworld::yw_ActivateWunderstein(cellArea *cell, int gemid)
@@ -1249,28 +1150,18 @@ void NC_STACK_ypaworld::DamageSectorBuilding(TSectorDamage *arg)
 
             if ( cell.PurposeType == cellArea::PT_TECHUPGRADE )
             {
-                if ( UserRobo() && LocalOwner() == cell.owner )
-                {
-                    if ( _isNetGame )
-                        ActivateNetWunderstein(this, &cell, cell.PurposeIndex);
-                    else
-                        yw_ActivateWunderstein(&cell, cell.PurposeIndex);                  
-
-                    ScoreEvent( World::History::Event::TechUpgrade(sec.x, sec.y, cell.owner, _techUpgrades[ _upgradeId ].Type, _upgradeVehicleId, _upgradeWeaponId, _upgradeBuildId) );
-                }
+                if ( FactionHasPlayers(cell.owner) )
+                    ActivateTechUpgrade(&cell, sec.x, sec.y);
             }
-            else if ( cell.PurposeType == cellArea::PT_TECHDEACTIVE )
+            else if ( cell.PurposeType == cellArea::PT_TECHDEACTIVE && IsNetworkLevel() )
             {
-                if ( _isNetGame )
-                {
-                    int totalHealth = 0;
+                int totalHealth = 0;
 
-                    for (auto hlth : cell.buildings_health)
-                        totalHealth += hlth;
+                for (auto hlth : cell.buildings_health)
+                    totalHealth += hlth;
 
-                    if ( !totalHealth )
-                        RevokeTechUpgrade(this, &cell, cell.PurposeIndex);
-                }
+                if ( !totalHealth )
+                    RevokeNetworkGem(&cell, cell.PurposeIndex);
             }
         }
     }
@@ -1979,7 +1870,7 @@ size_t NC_STACK_ypaworld::CreateBuilding(TBuildingPlacement *arg)
         PowerStationErase(&cell);
     else if ( (cell.PurposeType == cellArea::PT_TECHUPGRADE || cell.PurposeType == cellArea::PT_GATECLOSED || cell.PurposeType == cellArea::PT_GATEOPENED) && !arg->instant )
         return 0;
-    else if ( cell.PurposeType == cellArea::PT_TECHDEACTIVE && _isNetGame )
+    else if ( cell.PurposeType == cellArea::PT_TECHDEACTIVE && IsNetworkLevel() )
         return 0;
 
     if ( arg->instant )
@@ -2171,26 +2062,6 @@ void NC_STACK_ypaworld::DeleteLevel()
         }
     }
 
-    if ( _isNetGame )
-    {
-        if ( !_GameShell->sentAQ )
-            NetSendExitMsg(0);
-
-        _GameShell->LogNetStatistics();
-        _GameShell->yw_netcleanup();
-
-        _prepareDebrief = true;
-        _gameWasNetGame = true;
-
-        if ( UserUnit() )
-            _userOwnerIdWasInNetGame = UserUnit()->_owner;
-    }
-    else
-    {
-        _userOwnerIdWasInNetGame = 0;
-        _gameWasNetGame = false;
-    }
-
     // The debriefing plays the level's history from its recording, which
     // takes what it needs of the level while the level is still there
     _history.Close();
@@ -2199,7 +2070,7 @@ void NC_STACK_ypaworld::DeleteLevel()
         _history.Open(this, recorded);
 
     // A single-player level's, to watch or keep as a replay
-    _debriefRecording = (_prepareDebrief && !_isNetGame) ? recorded : std::string();
+    _debriefRecording = _prepareDebrief ? recorded : std::string();
     _debriefRecordingSize = _debriefRecording.empty() ? 0 : World::RecordingFileSize(_debriefRecording);
     _debriefReplaySaved = false;
 
@@ -2271,50 +2142,19 @@ void NC_STACK_ypaworld::FreeLevel()
 
     if ( _GameShell )
         _GameShell->samples1_info.Position = vec3d();
-
-    if ( _gameWasNetGame )
-    {
-        LoadProtosScript(_initScriptFilePath);
-    }
 }
 
 
 // Every unit of the level goes, those waiting in the dead cache too
 void NC_STACK_ypaworld::FreeUnits()
 {
-    int plowner;
-    if ( UserRobo() )
-        plowner = UserRobo()->_owner;
-    else
-        plowner = 0;
-
     while ( !_deadCacheList.empty() )
-    {
-        NC_STACK_ypabact *bct = _deadCacheList.front();
+        _deadCacheList.front()->Delete();
 
-        if ( _gameWasNetGame )
-        {
-            if ( plowner != bct->_owner && bct->_bact_type == BACT_TYPES_ROBO )
-                NetRemove(bct);
-        }
-
-        bct->Delete();
-    }
-
+    // Units deleted can put others in the dead cache
     while ( !_unitsList.empty() )
-    {
-        NC_STACK_ypabact *bct = _unitsList.front();
+        _unitsList.front()->Delete();
 
-        if ( _gameWasNetGame )
-        {
-            if ( plowner != bct->_owner && bct->_bact_type == BACT_TYPES_ROBO )
-                NetRemove(bct);
-        }
-
-        bct->Delete();
-    }
-
-    // NetRemove can fill deadcache, so clean it again
     while ( !_deadCacheList.empty() )
         _deadCacheList.front()->Delete();
 }
@@ -2404,8 +2244,6 @@ bool NC_STACK_ypaworld::InitGameShell(UserData *usr)
 
     System::IniConf::ReadFromNucleusIni();
 
-    _netExclusiveGem = System::IniConf::NetGameExclusiveGem.Get<bool>();
-
     // Defaults for profiles that don't set these
     SetAITimeline(System::IniConf::GameTimeLine.Get<int>());
     SetMoviesEnabled(System::IniConf::GfxMoviePlayer.Get<bool>());
@@ -2490,62 +2328,12 @@ bool NC_STACK_ypaworld::InitGameShell(UserData *usr)
 
     usr->ReloadAllInputs();
 
-    TRemoteStartInfo remoteStart;
-
-    if (!_netDriver->GetRemoteStart(&remoteStart) )
-    {
-        ypa_log_out("Error while remote start check\n");
-        return  false;
-    }
-
-    // TODO(multiplayer): GetRemoteStart never fills callSIGN, so the name is
-    // empty. It also never sets isClient and isHoster together, so the
-    // isHoster branch below can't run and a remote-started host never enters
-    // remote mode.
-    if ( remoteStart.isClient )
-    {
-        _GameShell->netPlayerName = remoteStart.callSIGN;
-
-        if ( remoteStart.isHoster )
-            _GameShell->isHost = true;
-        else
-            _GameShell->isHost = false;
-
-        _GameShell->remoteMode = true;
-
-        usr->netLevelID = 0;
-        usr->EnvMode = ENVMODE_NETPLAY;
-
-        if ( usr->isHost )
-        {
-            usr->lobbyPlayers[ _netDriver->GetMyIndex() ].Ready = true;
-            usr->rdyStart = true;
-            usr->netSelMode = UserData::NETSCREEN_CHOOSE_MAP;
-        }
-        else
-        {
-            usr->netSelMode = UserData::NETSCREEN_INSESSION;
-        }
-
-        for(uint32_t i = 0; i < _netDriver->GetPlayerCount(); i++)
-            _GameShell->lobbyPlayers[i].Name = _netDriver->GetPlayerName(i);
-
-        usr->update_time_norm = 400;
-        usr->flush_time_norm = 400;
-    }
-    else
-    {
-        _GameShell->remoteMode = false;
-    }
-
     return true;
 }
 
 
 void NC_STACK_ypaworld::DeinitGameShell()
 {
-    _GameShell->yw_netcleanup();
-
     _GameShell->profiles.clear();
 
     _GameShell->lang_dlls.clear();
@@ -5250,7 +5038,6 @@ bool NC_STACK_ypaworld::OpenGameShell()
     _GameShell->p_YW->_upScreenBorder = 0;
     _GameShell->keyCatchMode = false;
     _GameShell->p_YW->_helpURL.clear();
-    _GameShell->blocked = false;
 
     if ( _GameShell->default_lang_dll )
     {
@@ -5333,18 +5120,7 @@ bool NC_STACK_ypaworld::OpenGameShell()
 
     _GameShell->HasInited = true;
 
-    if ( _GameShell->remoteMode )
-    {
-        _GameShell->GameShellUiOpenNetwork();
-        _GameShell->p_YW->_isNetGame = true;
-        _GameShell->FreeFraction = (World::OWNER_GHOR_BIT | World::OWNER_MYKO_BIT | World::OWNER_TAER_BIT);
-        _GameShell->SelectedFraction = World::OWNER_RESIST_BIT;
-    }
-    else
-    {
-        _GameShell->yw_netcleanup();
-        _GameShell->netSelMode = UserData::NETSCREEN_MODE_SELECT;
-    }
+    _GameShell->LeaveNetwork();
 
     _GameShell->netSel = -1;
 
@@ -5721,17 +5497,6 @@ void NC_STACK_ypaworld::ProcessGameShell()
 
     DrawGameShellControls(this, _GameShell);
 
-    if ( _isNetGame )
-    {
-        _netFlushTimer -= _GameShell->DTime;
-        if ( _netFlushTimer <= 0 )
-        {
-            _netDriver->FlushBroadcastBuffer();
-
-            _netFlushTimer = 100;
-        }
-    }
-
     SFXEngine::SFXe.UpdateSoundCarrier(&_GameShell->samples1_info);
 
     SFXEngine::SFXe.EndSoundFrame();
@@ -5742,11 +5507,6 @@ void NC_STACK_ypaworld::ProcessGameShell()
     
     if ( IsCheatKeyHit(_GameShell->Input, Input::KC_NUMMUL) )
         TakeScreenshot(this);
-
-    if ( _GameShell->netSelMode == UserData::NETSCREEN_INSESSION )
-    {
-        yw_CheckCRCs(this);
-    }
 
     _GameShell->GameIsOver = false;
 
@@ -6613,7 +6373,7 @@ size_t NC_STACK_ypaworld::LoadSettings(const std::string &fileName, const std::s
         return 0;
     }
     
-    if (playIntro && !_GameShell->remoteMode)
+    if ( playIntro )
     {
         SetWindowed( _GameShell->IsWindowedFlag() );
         PlayIntroMovie();
@@ -6833,10 +6593,8 @@ void NC_STACK_ypaworld::HandleRoboDestroyed(TRoboDestroyed *arg)
             construct.second.Owner = arg->killerOwner;
     }
 
-    if ( !UserRobo() )
-        return;
-
-    if ( LocalOwner() != arg->killerOwner )
+    // The tech upgrades of the sectors taken
+    if ( !FactionHasPlayers(arg->killerOwner) )
         return;
 
     for (int i = 0; i < _mapSize.y; i++)
@@ -6845,22 +6603,11 @@ void NC_STACK_ypaworld::HandleRoboDestroyed(TRoboDestroyed *arg)
         {
             cellArea &cell = _cells(j, i);
 
-            if ( cell.PurposeType == cellArea::PT_TECHUPGRADE && cell.owner == LocalOwner() )
-            {
-
-                if ( _isNetGame )
-                    ActivateNetWunderstein(this, &cell, cell.PurposeIndex);
-                else
-                    yw_ActivateWunderstein(&cell, cell.PurposeIndex);
-                
-                ScoreEvent( World::History::Event::TechUpgrade(j, i, cell.owner, _techUpgrades[ _upgradeId ].Type, _upgradeVehicleId, _upgradeWeaponId, _upgradeBuildId) );
-            }
-
+            if ( cell.PurposeType == cellArea::PT_TECHUPGRADE && cell.owner == arg->killerOwner )
+                ActivateTechUpgrade(&cell, j, i);
         }
     }
 }
-
-//179 method in yw_net
 
 
 void NC_STACK_ypaworld::FFeedback_Play(NC_STACK_ypabact *unit, TFFeedbackEffect *arg)
@@ -6909,25 +6656,6 @@ void NC_STACK_ypaworld::FFeedback_Play(NC_STACK_ypabact *unit, TFFeedbackEffect 
     }
 }
 
-
-bool NC_STACK_ypaworld::NetSendMessage(uamessage_base *data, size_t dataSize, const std::string &recvID, bool garantee)
-{
-    if (_GameShell->noSent)
-        return false;
-
-    return _netDriver->Send(data, dataSize, recvID, garantee);
-}
-
-bool NC_STACK_ypaworld::NetBroadcastMessage(uamessage_base *data, size_t dataSize, bool garantee)
-{
-    if (_GameShell->noSent)
-        return false;
-    
-    if ( _GameShell->netPlayerOwner != 0 && data->msgID != UAMSG_VHCLENERGY )
-        _GameShell->msgcount++; 
-
-    return _netDriver->Broadcast(data, dataSize, garantee);
-}
 
 // Advanced Create Level
 size_t NC_STACK_ypaworld::AdvancedCreateLevel(TLevelLoadRequest *arg)
@@ -8039,11 +7767,6 @@ TLevelInfo &NC_STACK_ypaworld::GetLevelInfo()
 int NC_STACK_ypaworld::getYW_destroyFX()
 {
     return _fxLimit;
-}
-
-NC_STACK_windp *NC_STACK_ypaworld::getYW_pNET()
-{
-    return _netDriver;
 }
 
 int NC_STACK_ypaworld::getYW_invulnerable()

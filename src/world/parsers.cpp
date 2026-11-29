@@ -38,11 +38,8 @@ bool UserParser::IsScope(ScriptParser::Parser &parser, const std::string &word, 
     if (StriCmp(word, "new_user"))
         return false;
 
-    if (!_o._GameShell->remoteMode)
-    {
-        if ( !ReadUserNameFile("callsign.def") )
-            _o._GameShell->netPlayerName =  Locale::Text::Dialogs(Locale::DLG_P_UNNAMED);
-    }
+    if ( !ReadUserNameFile("callsign.def") )
+        _o._GameShell->netPlayerName =  Locale::Text::Dialogs(Locale::DLG_P_UNNAMED);
     return true;
 }
 
@@ -2036,9 +2033,6 @@ bool MiscParser::IsScope(ScriptParser::Parser &parser, const std::string &word, 
 
     _o._beamEnergyStart = 500;
     _o._beamEnergyAdd = 100;
-    _o._defaultUnitLimit = 512;
-    _o._defaultUnitLimitType = 0;
-    _o._defaultUnitLimitArg = 0;
     _o._easyCheatKeys = false;
 
     return true;
@@ -2058,17 +2052,10 @@ int MiscParser::Handle(ScriptParser::Parser &parser, const std::string &p1, cons
     {
         _o._maxImpulse = parser.stof(p2);
     }
-    else if ( !StriCmp(p1, "unit_limit") )
+    else if ( !StriCmp(p1, "unit_limit") || !StriCmp(p1, "unit_limit_type") || !StriCmp(p1, "unit_limit_arg") )
     {
-        _o._defaultUnitLimit = parser.stol(p2, NULL, 0);
-    }
-    else if ( !StriCmp(p1, "unit_limit_type") )
-    {
-        _o._defaultUnitLimitType = parser.stol(p2, NULL, 0);
-    }
-    else if ( !StriCmp(p1, "unit_limit_arg") )
-    {
-        _o._defaultUnitLimitArg = parser.stol(p2, NULL, 0);
+        // The original network game's limits on units, which the network
+        // game no longer has
     }
     else if ( !StriCmp(p1, "beam_energy_start") )
     {
@@ -2184,10 +2171,7 @@ bool LevelDataParser::IsScope(ScriptParser::Parser &parser, const std::string &w
     _o._levelInfo.MovieWinStr.clear();
     _o._levelInfo.MovieLoseStr.clear();
     _o._vehicleSectorRatio = 0;
-    _o._levelUnitLimit = _o._defaultUnitLimit;
     _o._allowMultiBuildLevel = _o._allowMultiBuildWorld;
-    _o._levelUnitLimitType = _o._defaultUnitLimitType;
-    _o._levelUnitLimitArg = _o._defaultUnitLimitArg;
     return true;
 }
 
@@ -2328,17 +2312,10 @@ int LevelDataParser::Handle(ScriptParser::Parser &parser, const std::string &p1,
     {
         _o._vehicleSectorRatio = parser.stof(p2, 0);
     }
-    else if ( !StriCmp(p1, "unit_limit") )
+    else if ( !StriCmp(p1, "unit_limit") || !StriCmp(p1, "unit_limit_type") || !StriCmp(p1, "unit_limit_arg") )
     {
-        _o._levelUnitLimit = parser.stol(p2, NULL, 0);
-    }
-    else if ( !StriCmp(p1, "unit_limit_type") )
-    {
-        _o._levelUnitLimitType = parser.stol(p2, NULL, 0);
-    }
-    else if ( !StriCmp(p1, "unit_limit_arg") )
-    {
-        _o._levelUnitLimitArg = parser.stol(p2, NULL, 0);
+        // The original network game's limits on units, which the network
+        // game no longer has
     }
     else if ( !StriCmp(p1, "multi_building") )
     {

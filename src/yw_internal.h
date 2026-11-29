@@ -23,7 +23,6 @@ struct TRenderingSector
 };
 
 
-int yw_InitNetwork(NC_STACK_ypaworld *yw);
 
 
 

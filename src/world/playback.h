@@ -16,7 +16,7 @@ namespace World
 {
 
 // What the replay viewer shows: a recording (Playback), or a game as it's
-// played elsewhere (Net::ViewClient)
+// played elsewhere (Net::Client)
 class FrameSource
 {
 public:
@@ -52,9 +52,10 @@ public:
     virtual bool Update() { return true; }
 
     // A game played elsewhere that this machine plays too: the player it
-    // plays as (0 for none, only watching), their orders to it, and their
-    // controls every step
+    // plays as (0 for none, only watching), the faction it asks to play
+    // (0 to only watch), their orders to it, and their controls every step
     virtual uint32_t Player() const { return 0; }
+    virtual void JoinFaction(uint8_t owner) {}
     virtual void SendOrder(const PlayerOrder &order) {}
     virtual void SendControls(const PlayerControls &controls) {}
 

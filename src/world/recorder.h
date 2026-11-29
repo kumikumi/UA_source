@@ -195,11 +195,11 @@ public:
     bool GuessesStartedOver() const { return _lastStepStartedOver; }
 
     // The view as the steps wrote it, each object's last bytes and those
-    // before, for a watcher to read the steps that come from (ViewStream)
+    // before, for a client to read the steps that come from (ViewStream)
     void WriteViewImage(std::string &out) const;
 
     // Goes up whenever the view is taken anew, as when the recording goes
-    // back: what watchers have can't be read on from
+    // back: what clients have can't be read on from
     uint32_t ViewEpoch() const { return _viewEpoch; }
     const State::Schema &ViewSchema() const { return _viewSchema; }
 

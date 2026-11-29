@@ -47,16 +47,19 @@ struct ReplayBar
     int Pad = 0;
 
     // The ways to look: from each player in the frame shown, by name, then
-    // manual and free
+    // manual and free; and in a game played elsewhere, the factions to play
+    // (Join), at the left
     struct Button
     {
         int X = 0, W = 0;
         ReplayCamera::Mode Mode = ReplayCamera::FREE;
         uint32_t Player = 0;
+        uint8_t Join = 0;
         std::string Title;
     };
 
     std::vector<Button> Buttons;
+    std::vector<Button> Joins;
 };
 
 static ReplayBar LayOutReplayBar(NC_STACK_ypaworld *yw)
@@ -97,6 +100,42 @@ static ReplayBar LayOutReplayBar(NC_STACK_ypaworld *yw)
         b->W = font->GetWidth(b->Title) + 2 * bar.Pad;
         b->X = right - b->W;
         right = b->X - bar.Pad;
+    }
+
+    // Each faction with units but guns, after the time and whether it's live
+    if ( yw->_replay && yw->_replay->Live() )
+    {
+        uint32_t factions = 0;
+
+        for (size_t i = 0; i < yw->_replayFrame.Units.size(); i++)
+        {
+            const World::Frame::UnitInfo *info = yw->_replayFrame.InfoAt(i);
+            int type = yw->_replayFrame.Units[i].Type;
+
+            if ( info && info->Owner && type != BACT_TYPES_GUN && type != BACT_TYPES_MISSLE && info->Status != BACT_STATUS_DEAD )
+                factions |= 1u << info->Owner;
+        }
+
+        int left = bar.TrackX0 + std::max(font->GetWidth("00:00:00   ENDED"), GFX::Engine.GetTextWidth("00:00:00   ENDED")) + 2 * bar.Pad;
+
+        for (uint8_t owner = 1; owner < 8; owner++)
+        {
+            if ( !(factions & (1u << owner)) )
+                continue;
+
+            ReplayBar::Button b;
+            b.Join = owner;
+            b.Title = "PLAY " + UserData::LobbyFactionName(owner);
+            std::transform(b.Title.begin(), b.Title.end(), b.Title.begin(), [](unsigned char c) { return std::toupper(c); });
+            b.W = std::max(font->GetWidth(b.Title), GFX::Engine.GetTextWidth(b.Title)) + 2 * bar.Pad;
+            b.X = left;
+
+            if ( b.X + b.W > right )
+                break;
+
+            left = b.X + b.W + bar.Pad;
+            bar.Joins.push_back(b);
+        }
     }
 
     return bar;
@@ -291,8 +330,8 @@ static double ReplayStepAt(const ReplayBar &bar, const World::FrameSource &repla
     return replay.FirstStep() + t * (replay.LastStep() - replay.FirstStep());
 }
 
-// At the end it waits there; played again, it starts over. A game watched
-// live goes on.
+// At the end it waits there; played again, it starts over. A network game
+// goes on.
 void NC_STACK_ypaworld::ToggleReplayPause()
 {
     if ( _replay->Live() )
@@ -715,7 +754,7 @@ void NC_STACK_ypaworld::HandleReplayInput(TInputState *inpt)
 
     HandleReplayWindows(inpt, _replayFrame);
 
-    // The track: clicked or held, it goes there; a game watched live only
+    // The track: clicked or held, it goes there; a network game only
     // goes on
     bool down = (inpt->ClickInf.flag & TClickBoxInf::FLAG_LM_DOWN) && !overWindow;
 
@@ -744,6 +783,17 @@ void NC_STACK_ypaworld::HandleReplayInput(TInputState *inpt)
                 else
                     SetReplayCameraMode(b.Mode, &_replayFrame);
 
+                onButton = true;
+            }
+        }
+
+        // To play a faction of a game played elsewhere: the game's
+        // interface takes over once the game says who they play as
+        for ( const ReplayBar::Button &b : bar.Joins )
+        {
+            if ( mouse.y < bar.TextY + _fontH && mouse.x >= b.X && mouse.x < b.X + b.W )
+            {
+                _replay->JoinFaction(b.Join);
                 onButton = true;
             }
         }
@@ -891,6 +941,12 @@ void NC_STACK_ypaworld::DrawReplayControls()
         return b.Mode == _replayCamera.CameraMode && (b.Mode != ReplayCamera::PLAYER || b.Player == _replayCamera.Player);
     };
 
+    for ( const ReplayBar::Button &b : bar.Joins )
+    {
+        GFX::Engine.SetPen( SDL_Color{48, 48, 64, 255} );
+        FillScreenBox(this, b.X, bar.TextY, b.W, _fontH);
+    }
+
     for ( const ReplayBar::Button &b : bar.Buttons )
     {
         if ( lit(b) )
@@ -925,7 +981,17 @@ void NC_STACK_ypaworld::DrawReplayControls()
     FontUA::select_tileset(&cmds, 15);
     FontUA::set_txtColor(&cmds, txt.r, txt.g, txt.b);
 
-    ReplayText(this, &cmds, bar.TrackX0, bar.TextY, bar.Buttons.front().X - bar.TrackX0, 1, left);
+    ReplayText(this, &cmds, bar.TrackX0, bar.TextY, (bar.Joins.empty() ? bar.Buttons.front().X : bar.Joins.front().X) - bar.TrackX0, 1, left);
+
+    // The factions to play in their colours
+    for ( const ReplayBar::Button &b : bar.Joins )
+    {
+        const SDL_Color &c = _iniColors[b.Join];
+        FontUA::set_txtColor(&cmds, c.r, c.g, c.b);
+        ReplayText(this, &cmds, b.X, bar.TextY, b.W, 1 | 2, b.Title);
+    }
+
+    FontUA::set_txtColor(&cmds, txt.r, txt.g, txt.b);
 
     for ( const ReplayBar::Button &b : bar.Buttons )
     {
@@ -1369,7 +1435,7 @@ void NC_STACK_ypaworld::HearReplayFrame(TUpdateArgs *arg, double rate, bool jump
     OverrideCamera(_replayCamera.Position, _cameraShake * _replayCamera.Rotation);
 }
 
-// Playing a game watched live: the game's own interface instead of the
+// Playing a network game: the game's own interface instead of the
 // viewer's, following the player played as, its orders sent to the game
 void NC_STACK_ypaworld::StartPlaying()
 {

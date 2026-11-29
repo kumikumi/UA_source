@@ -8,8 +8,6 @@
 #include "lstvw.h"
 #include "font.h"
 #include "button.h"
-#include "windp.h"
-#include "yw_net.h"
 #include "env.h"
 #include "loaders.h"
 #include "system/inivals.h"
@@ -362,28 +360,6 @@ bool NC_STACK_ypaworld::InitMapRegionsNet()
 
     return true;
 }
-
-int yw_InitNetwork(NC_STACK_ypaworld *yw)
-{
-
-    NC_STACK_windp *windp = Nucleus::CInit<NC_STACK_windp>();
-
-    yw->_netDriver = windp;
-
-    if ( !windp )
-    {
-        ypa_log_out("Unable to create network-Object\n");
-        return 0;
-    }
-
-
-    yw->_netTcpAddress.clear();
-
-    yw->_netDriver->SetVersion(NET_VERSION);
-
-    return 1;
-}
-
 
 bool NC_STACK_ypaworld::ParseColorString(int color_id, const std::string &color_string)
 {
@@ -1762,7 +1738,7 @@ ON_ERR:
 // history, what the debriefing hasn't played yet too, and its time
 void yw_calcPlayerScore(NC_STACK_ypaworld *yw)
 {
-    if ( !yw->_gameWasNetGame && yw->_history.IsOpen() )
+    if ( yw->_history.IsOpen() )
     {
         yw->_history.PlayUntil(UINT32_MAX);
 
@@ -2062,64 +2038,10 @@ void ypaworld_func158__network_list_draw(NC_STACK_ypaworld *yw, UserData *usr)
         }
         break;
 
-        case 1: //sessions
-        {
-            windp_getNameMsg msg;
-            msg.id = i;
-            if ( yw->_netDriver->GetSessionName(&msg) )
-            {
-                size_t j;
-                for (j = 0; (uint8_t)msg.name[j] >= ' ' && msg.name[j] != '|'; j++ )
-                    str1 += msg.name[j];
-
-                int lvlid = std::stoi(str1);
-
-                str1 = yw->GetLevelName(lvlid);
-
-                if (msg.name[j] == 0)
-                    str4 = "";
-                else
-                {
-                    for (j = j + 1; (uint8_t)msg.name[j] >= ' '; j++ )
-                        str4 += msg.name[j];
-                }
-
-                brk = false;
-
-                if (usr->netSel == -1 && i == 0)
-                {
-                    str1 = msg.name;
-
-                    for (j = 0; j < str1.length(); j++)
-                    {
-                        if (str1[j] == '|')
-                        {
-                            str1[j] = 0;
-                            break;
-                        }
-                    }
-
-                    lvlid = std::stoi(str1);
-
-                    usr->netName = yw->_globalMapRegions.MapRegions[ lvlid ].MapName;
-
-                    usr->network_button->SetText(UIWidgets::NETWORK_MENU_WIDGET_IDS::TXTBOX, usr->netName);
-
-                    usr->netSel = 0;
-                }
-            }
-            else
-                str1 = "----";
-        }
-        break;
-
         case UserData::NETSCREEN_CHOOSE_MAP: //level
             if ( i < (int)usr->mapDescriptions.size() )
             {
                 TMapRegionInfo &lvl = yw->_globalMapRegions.MapRegions[ usr->mapDescriptions[i].id ];
-
-                if ( lvl.RoboCount < yw->_netDriver->GetPlayerCount() )
-                    continue;
 
                 str1 = usr->mapDescriptions[i].pstring;
 
@@ -2246,34 +2168,6 @@ void ypaworld_func158__network_list_draw(NC_STACK_ypaworld *yw, UserData *usr)
                 items[0].flags = 0x27;
                 items[0].width = wdth;
                 itemsCount = 1;
-                break;
-
-            case UserData::NETSCREEN_SESSION_SELECT:
-                items[0].fontID = fontID;
-                items[0].spaceChar = spaceChar;
-                items[0].prefixChar = prefixChar;
-                items[0].postfixChar = postfixChar;
-                items[0].txt = str4;
-                items[0].width = wdth * 0.5;
-                items[0].flags = 0x25;
-
-                items[1].fontID = fontID;
-                items[1].spaceChar = spaceChar;
-                items[1].prefixChar = prefixChar;
-                items[1].postfixChar = postfixChar;
-                items[1].txt = " ";
-                items[1].width = 10;
-                items[1].flags = 0x24;
-
-                items[2].fontID = fontID;
-                items[2].spaceChar = spaceChar;
-                items[2].prefixChar = prefixChar;
-                items[2].postfixChar = postfixChar;
-                items[2].txt = str1;
-                items[2].flags = 0x26;
-                items[2].width = wdth - (items[0].width + items[1].width);
-
-                itemsCount = 3;
                 break;
 
             case UserData::NETSCREEN_CHOOSE_MAP:
@@ -2810,46 +2704,13 @@ void UserData::clear()
 
     netPlayerName.clear();
 
-    netCRC = 0;
-    takTime = 0;
-    netPlayerOwner = 0;
-    FreeFraction = 0;
-    SelectedFraction = 0;
-    netGameCanStart = false;
     isHost = false;
-    modemAskSession = 0;
-
-    msgcount = 0;
-    isWelcmd = false;
     rdyStart = false;
-    remoteMode = false;
-    disconnected = false;
-    blocked = false;
-    problemTimer = 0;
 
     msgBuffers.clear();
     lastSender.clear();
     
     mapDescriptions.clear();
-    
-    noSent = false;
-    sentAQ = false;
-    netProblemOwner = 0;
-    netProblemName.clear();
-    netProblem = 0;
-    netAllOk = 0;
-    update_time_norm = 0;
-    flush_time_norm = 0;
-    kickTime = 0;
-    latencyCheck = 0;
-    netProblemCountDown = 0;
-    netAllOkCountDown = 0;
-    deadCheckTime = 0;
-    sendScoreCountDown = 0;
-    
-    netPlayers.fill(TNetPlayerData());
-    
-    lobbyPlayers.fill(TNetPlayerLobbyData());
     
     confirm_button = NULL;
     confirmMode = 0;
@@ -2871,23 +2732,6 @@ void UserData::clear()
 //     audiotrack_adv debriefingtrack__adv;
     
 
-    netsend_count = 0;
-    netrecv_count = 0;
-    netrecv_time = 0;
-    netsend_speed = 0;
-    netrecv_speed = 0;
-    netrecv_bpsMin = 0;
-    netrecv_bpsMax = 0;
-    netrecv_bpsAvr = 0;
-    netsend_bpsMin = 0;
-    netsend_bpsMax = 0;
-    netsend_bpsAvr = 0;
-    net_gcnt = 0;
-    net_packet_size = 0;
-    net_packet_min = 0;
-    net_packet_max = 0;
-    net_packet_cnt = 0;
-    net_packet_avr = 0;
 }
 
 

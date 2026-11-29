@@ -7,7 +7,6 @@
 
 #include "yw.h"
 #include "ypacar.h"
-#include "yw_net.h"
 
 #include "log.h"
 #include "world/state.h"
@@ -192,8 +191,6 @@ void NC_STACK_ypacar::DoKamikaze()
             {
                 for ( NC_STACK_ypabact* &unit : _world->SectorAt(pt).unitsList )
                 {
-                    int netSent = 0;
-
                     if ( unit != this )
                     {
                         if ( unit->_bact_type != BACT_TYPES_MISSLE )
@@ -204,20 +201,6 @@ void NC_STACK_ypacar::DoKamikaze()
                             int realDamage = ((1.0 - (float)unit->_shield * 0.01) * (float)damage);
 
                             unit->_energy -= realDamage;
-
-                            if ( _world->_isNetGame )
-                            {
-                                netSent = 1;
-
-                                uamessage_vhclEnergy veMsg;
-                                veMsg.msgID = UAMSG_VHCLENERGY;
-                                veMsg.tstamp = _world->_timeStamp;
-                                veMsg.owner = unit->_owner;
-                                veMsg.id = unit->_gid;
-                                veMsg.energy = -realDamage;
-
-                                _world->NetBroadcastMessage(&veMsg, sizeof(veMsg), true);
-                            }
                         }
 
                         if ( unit->_energy <= 0 || unit->_bact_type == BACT_TYPES_MISSLE )
@@ -234,14 +217,11 @@ void NC_STACK_ypacar::DoKamikaze()
 
                             if ( unit->_bact_type == BACT_TYPES_ROBO )
                             {
-                                if ( !netSent )
-                                {
-                                    TRoboDestroyed roboDestroyed;
-                                    roboDestroyed.bact = unit;
-                                    roboDestroyed.killerOwner = _owner;
+                                TRoboDestroyed roboDestroyed;
+                                roboDestroyed.bact = unit;
+                                roboDestroyed.killerOwner = _owner;
 
-                                    _world->HandleRoboDestroyed(&roboDestroyed);
-                                }
+                                _world->HandleRoboDestroyed(&roboDestroyed);
                             }
                         }
                     }

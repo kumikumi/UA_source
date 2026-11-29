@@ -29,8 +29,6 @@
 #include "ilbm.h"
 #include "particle.h"
 #include "embed.h"
-#include "network.h"
-#include "windp.h"
 #include "ypabact.h"
 #include "ypatank.h"
 #include "ypacar.h"
@@ -52,8 +50,9 @@
 #include "system/movie.h"
 #include "system/inivals.h"
 #include "system/cmdline.h"
-#include "net/viewserver.h"
-#include "net/viewclient.h"
+#include "net/server.h"
+#include "net/client.h"
+#include "net/serverprocess.h"
 #include "obj3d.h"
 
 
@@ -91,19 +90,13 @@ static std::string recordFile; // --record
 static bool recordFull = false; // --record-full
 static uint32_t checkResumeStep = 0; // --check-resume
 
-// --stream: others watch the level as it's played, a step at a time
-// (Net::ViewServer); streamedStep is the recorder's last step sent
-static bool streamLevel = false;
-static Net::ViewServer viewServer;
-static uint32_t streamedStep = 0;
+// --host --headless: the server of a network game, which runs the level for
+// those who join it (Net::Server); servedStep is the recorder's last step
+// sent
+static Net::Server server;
+static uint32_t servedStep = 0;
 
-// --watch: a game played elsewhere, watched in the replay viewer or, with
-// --headless, only read
-static std::string watchAddress;
-static std::string watchName = "watcher";
-static int watchFaction = 0; // --faction: played as well
-
-// Those watching who play (--stream): the player each watcher plays as, as
+// Those who play at their machines: the player each client plays as, as
 // whom and which faction, their controls this step, the number of the last
 // of their controls the game went by (0 for none yet), and whether the log
 // says that they order more than the game takes
@@ -117,14 +110,14 @@ struct RemotePlayer
     bool TooManyOrders = false;
 };
 
-static std::map<uint32_t, RemotePlayer> remotePlayers; // By watcher
+static std::map<uint32_t, RemotePlayer> remotePlayers; // By client
 
-// The level's players as those watching play them. After the level was
-// started again or restored (rewound, loaded), those it has whom no one
-// watching plays go, their factions back to the AI if no one else plays
-// them, and those watching who play and whom it doesn't have join their
-// faction anew as the same players: their machines play on as they did.
-static void MatchWatchersPlayers()
+// The level's players as the clients play them. After the level was started
+// again or restored (rewound, loaded), those it has whom no client plays go,
+// their factions back to the AI if no one else plays them, and the clients
+// who play and whom it doesn't have join their faction anew as the same
+// players: their machines play on as they did.
+static void MatchClientsPlayers()
 {
     std::vector<World::Player *> unplayed;
 
@@ -147,7 +140,7 @@ static void MatchWatchersPlayers()
 
     for ( World::Player *player : unplayed )
     {
-        ypa_log_out("Watching: no one plays player %u of faction %d any more\n", player->Id, (int)player->Owner);
+        ypa_log_out("Server: no one plays player %u of faction %d any more\n", player->Id, (int)player->Owner);
         ypaworld->RemovePlayer(player);
     }
 
@@ -160,44 +153,44 @@ static void MatchWatchersPlayers()
         }
 
         World::Player *player = ypaworld->AddFactionPlayer(it->second.Name, it->second.Owner, it->second.Player);
-        viewServer.SetPlayer(it->first, player ? player->Id : 0);
+        server.SetPlayer(it->first, player ? player->Id : 0, it->second.Owner);
 
         if ( player )
         {
-            ypa_log_out("Watching: %s plays faction %d again as player %u\n", it->second.Name.c_str(), (int)it->second.Owner, player->Id);
+            ypa_log_out("Server: %s plays faction %d again as player %u\n", it->second.Name.c_str(), (int)it->second.Owner, player->Id);
             it->second.Player = player->Id;
             it++;
         }
         else
         {
-            ypa_log_out("Watching: %s can't play faction %d again, which has no units\n", it->second.Name.c_str(), (int)it->second.Owner);
+            ypa_log_out("Server: %s can't play faction %d again, which has no units\n", it->second.Name.c_str(), (int)it->second.Owner);
             it = remotePlayers.erase(it);
         }
     }
 }
 
-// Before a step: what those watching asked for since the last one. A
-// watcher who joins a faction becomes a new player of it, who goes when
-// they join another, only watch again or leave.
-static void TakeWatchersRequests()
+// Before a step: what the clients asked for since the last one. A client
+// who joins a faction becomes a new player of it, who goes when they join
+// another, only watch again or leave.
+static void TakeClientsRequests()
 {
-    MatchWatchersPlayers();
+    MatchClientsPlayers();
 
-    if ( !viewServer.IsOpen() )
+    if ( !server.IsOpen() )
         return;
 
-    for ( const Net::ViewServer::Request &request : viewServer.TakeRequests() )
+    for ( const Net::Server::Request &request : server.TakeRequests() )
     {
-        auto it = remotePlayers.find(request.Watcher);
+        auto it = remotePlayers.find(request.Client);
         World::Player *player = it != remotePlayers.end() ? ypaworld->FindPlayer(it->second.Player) : NULL;
 
         switch ( request.RequestType )
         {
-        case Net::ViewServer::Request::JOIN:
-        case Net::ViewServer::Request::LEFT:
+        case Net::Server::Request::JOIN:
+        case Net::Server::Request::LEFT:
             if ( player )
             {
-                ypa_log_out("Watching: %s no longer plays faction %d\n", request.Name.c_str(), (int)player->Owner);
+                ypa_log_out("Server: %s no longer plays faction %d\n", request.Name.c_str(), (int)player->Owner);
                 ypaworld->RemovePlayer(player);
                 player = NULL;
             }
@@ -205,7 +198,7 @@ static void TakeWatchersRequests()
             if ( it != remotePlayers.end() )
                 remotePlayers.erase(it);
 
-            if ( request.RequestType == Net::ViewServer::Request::LEFT )
+            if ( request.RequestType == Net::Server::Request::LEFT )
                 break;
 
             if ( request.Owner )
@@ -214,22 +207,22 @@ static void TakeWatchersRequests()
 
                 if ( player )
                 {
-                    RemotePlayer &remote = remotePlayers[request.Watcher];
+                    RemotePlayer &remote = remotePlayers[request.Client];
                     remote.Player = player->Id;
                     remote.Name = request.Name;
                     remote.Owner = request.Owner;
-                    ypa_log_out("Watching: %s plays faction %d as player %u\n", request.Name.c_str(), (int)request.Owner, player->Id);
+                    ypa_log_out("Server: %s plays faction %d as player %u\n", request.Name.c_str(), (int)request.Owner, player->Id);
                 }
                 else
                 {
-                    ypa_log_out("Watching: %s can't play faction %d, which has no units\n", request.Name.c_str(), (int)request.Owner);
+                    ypa_log_out("Server: %s can't play faction %d, which has no units\n", request.Name.c_str(), (int)request.Owner);
                 }
             }
 
-            viewServer.SetPlayer(request.Watcher, player ? player->Id : 0);
+            server.SetPlayer(request.Client, player ? player->Id : 0, request.Owner);
             break;
 
-        case Net::ViewServer::Request::ORDER:
+        case Net::Server::Request::ORDER:
             if ( !player )
                 break;
 
@@ -241,7 +234,7 @@ static void TakeWatchersRequests()
             }
             else if ( !it->second.TooManyOrders )
             {
-                ypa_log_out("Watching: %s orders more than the game carries out, the rest is dropped\n", request.Name.c_str());
+                ypa_log_out("Server: %s orders more than the game carries out, the rest is dropped\n", request.Name.c_str());
                 it->second.TooManyOrders = true;
             }
             break;
@@ -259,7 +252,7 @@ static void TakeWatchersRequests()
             // state has those up to it
             World::PlayerControls controls;
 
-            if ( viewServer.TakeControls(it.first, controls) )
+            if ( server.TakeControls(it.first, controls) )
             {
                 controls.To(it.second.Input);
                 it.second.Controls = controls.Number;
@@ -270,16 +263,16 @@ static void TakeWatchersRequests()
     }
 }
 
-// After a step: what it changed to those watching (--stream)
-static void StreamStep()
+// After a step: what it changed to the clients
+static void ServeStep()
 {
-    if ( !viewServer.IsOpen() || ypaworld->_recorder.Step() == streamedStep || !ypaworld->_recorder.IsRecording() )
+    if ( !server.IsOpen() || ypaworld->_recorder.Step() == servedStep || !ypaworld->_recorder.IsRecording() )
         return;
 
-    streamedStep = ypaworld->_recorder.Step();
-    viewServer.Step(ypaworld->_levelInfo.LevelID, ypaworld->_levelDescription, ypaworld->_recorder);
+    servedStep = ypaworld->_recorder.Step();
+    server.Step(ypaworld->_levelInfo.LevelID, ypaworld->_levelDescription, ypaworld->_recorder);
 
-    // To each watcher who plays, the unit they drive as the step left it,
+    // To each client who plays, the unit they drive as the step left it,
     // all of it, and the controls it went by: their machine drives it on
     // from there
     for ( const auto &it : remotePlayers )
@@ -294,26 +287,25 @@ static void StreamStep()
         driven->VisitState(v);
 
         World::ControlledUnit unit;
-        unit.Step = streamedStep;
+        unit.Step = servedStep;
         unit.Time = v.Time();
         unit.Controls = it.second.Controls;
         unit.Kind = World::State::KIND_UNIT + driven->_bact_type;
         unit.Id = driven->_gid;
         unit.Fields = std::move(v.Out());
 
-        viewServer.SendUnit(it.first, unit);
+        server.SendUnit(it.first, unit);
     }
 }
 
-// Between steps: those watching come and go, and those who came get the
-// level and the view at once, not with the next step: the game may stand
-// still, paused or gone back through its last seconds
-static void ServeWatchers()
+// Between steps: clients come and go, and those who came get the level and
+// the view at once, not with the next step
+static void ServeClients()
 {
-    viewServer.Service();
+    server.Service();
 
-    if ( viewServer.IsOpen() && ypaworld->_recorder.IsRecording() )
-        viewServer.Welcome(ypaworld->_levelInfo.LevelID, ypaworld->_levelDescription, ypaworld->_recorder);
+    if ( server.IsOpen() && ypaworld->_recorder.IsRecording() )
+        server.Welcome(ypaworld->_levelInfo.LevelID, ypaworld->_levelDescription, ypaworld->_recorder);
 }
 
 static bool StartDirectLevel();
@@ -331,15 +323,20 @@ struct DirectStart
 
 static DirectStart directStart;
 
-// The network game the command line hosts or joins (--host, --join); the
-// lobby on from there is the menus' own
+// The network game the command line hosts or joins (--host, --join): in a
+// window, through the menus' lobby, which the game leaves at once when it
+// runs; --headless, the server or a client that shows nothing
 struct NetStart
 {
     int HostLevel = 0;
     std::string JoinAddress;
     std::string Callsign;
+    int Faction = 0;                    // --faction, 0 to watch
+    uint16_t Port = Net::DEFAULT_PORT; // --port
+    std::string LobbyKey;              // --lobby
 
     bool Active() const { return HostLevel || !JoinAddress.empty(); }
+    bool Server() const { return HostLevel && headless; }
 };
 
 static NetStart netStart;
@@ -501,9 +498,7 @@ int ProcessGameplayFrame(int32_t frameTicks, bool timeFrozen)
             world_update_arg.TimeStamp += stepTicks;
             world_update_arg.Input = &input_states;
 
-            TakeWatchersRequests();
             draw = ypaworld->SimulationStep(&world_update_arg);
-            StreamStep();
 
             lastStepInput = input_states;
 
@@ -553,10 +548,6 @@ int ProcessGameplayFrame(int32_t frameTicks, bool timeFrozen)
     {
         ypaworld->DeleteLevel();
 
-        // Those watching don't sit through the debriefing with the last
-        // step's view
-        viewServer.LevelOver();
-
         if ( (tmpSettingsSaved || levelInfo.State == TLevelInfo::STATE_ABORTED) && !userdata.DirectStart )
         {
             if ( !ypaworld->LoadSettings("settings.tmp", 
@@ -568,20 +559,7 @@ int ProcessGameplayFrame(int32_t frameTicks, bool timeFrozen)
             tmpSettingsSaved = 0;
         }
 
-        int keepRunning = 1;
-
-        if ( userdata.remoteMode )
-            keepRunning = 0;
-
-        if ( userdata.EnvMode == ENVMODE_NETPLAY )
-        {
-            userdata.returnToTitle = true;
-            userdata.EnvMode = ENVMODE_SINGLEPLAY;
-        }
-        else
-        {
-            userdata.returnToTitle = false;
-        }
+        userdata.returnToTitle = false;
 
         GameScreenMode = GAME_SCREEN_MODE_UNKNOWN;
         world_update_arg.TimeStamp = 0;
@@ -597,9 +575,6 @@ int ProcessGameplayFrame(int32_t frameTicks, bool timeFrozen)
         {
             GameScreenMode = GAME_SCREEN_MODE_MENU;
             Input::Engine.QueryInput(&input_states);
-
-            if (!keepRunning)
-                return 0;
         }
         else
         {
@@ -697,6 +672,37 @@ static int BackFromReplay(bool failed)
     return 1;
 }
 
+// Back from a network game to the title menu, or out of the game when the
+// command line started it. A server this machine ran for it ends with it.
+static int BackFromNetworkGame()
+{
+    GameScreenMode = GAME_SCREEN_MODE_UNKNOWN;
+
+    if ( ypaworld->PlayingNetworkGame() )
+        ypaworld->EndReplay();
+
+    userdata.LeaveNetwork();
+
+    if ( netStart.Active() )
+        return 0;
+
+    if ( !ypaworld->LoadSettings("settings.tmp", userdata.UserName, World::SDF_BUDDY | World::SDF_PROTO | World::SDF_USER, false) )
+        return 0;
+
+    userdata.EnvMode = ENVMODE_TITLE;
+
+    if ( !ypaworld->OpenGameShell() )
+    {
+        ypaworld->DeinitGameShell();
+        return 0;
+    }
+
+    GameScreenMode = GAME_SCREEN_MODE_MENU;
+    world_update_arg.TimeStamp = 0;
+    Input::Engine.QueryInput(&input_states);
+    return 1;
+}
+
 // Leaves the menus for the replay viewer (EnvAction::ACTION_VIEW_REPLAY)
 static int StartReplayViewer()
 {
@@ -726,7 +732,7 @@ static int StartReplayViewer()
 }
 
 // Played on by the real time alone, as the game stepped
-// Playing a game watched live: the time its interface hasn't stepped
+// Playing a network game: the time its interface hasn't stepped
 // through yet
 static int32_t playPendingTicks = 0;
 
@@ -778,9 +784,15 @@ static int ProcessReplayFrame(int32_t frameTicks)
         ypaworld->ReplayFrame(&world_update_arg);
     }
 
-    // Started from the command line (--replay), the game quits
+    // Started from the command line (--replay, --host, --join), the game
+    // quits; a network game from the menus goes back to them
     if ( ypaworld->LeavingReplay() )
-        return (directStart.ReplayFile.empty() && watchAddress.empty()) ? BackFromReplay(false) : 0;
+    {
+        if ( ypaworld->PlayingNetworkGame() )
+            return BackFromNetworkGame();
+
+        return directStart.ReplayFile.empty() ? BackFromReplay(false) : 0;
+    }
 
     return 1;
 }
@@ -802,32 +814,35 @@ static bool StartDirectReplay()
     return true;
 }
 
-// --watch: the game played at the address in the replay viewer, live
-static bool StartDirectWatch()
+// The network game the menus' lobby has joined, as it runs: played or
+// watched in the replay viewer
+static int StartNetworkGame()
 {
+    std::unique_ptr<Net::Client> client = userdata.TakeNetClient();
+
+    if ( !userdata.DirectStart )
+    {
+        userdata.SaveSettings();
+
+        if ( !userdata.SaveBuildProtoState() )
+            return 0;
+    }
+
     ypaworld->CloseGameShell();
     GameScreenMode = GAME_SCREEN_MODE_UNKNOWN;
 
-    std::unique_ptr<Net::ViewClient> client(new Net::ViewClient);
+    int level = client ? client->Level() : 0;
+    std::string description = client ? client->LevelDescription() : std::string();
 
-    if ( !client->Join(watchAddress, watchName, 10000) )
+    if ( !client || !ypaworld->StartWatching(std::move(client), level, description) )
     {
-        ypa_log_out("Could not watch the game at %s\n", watchAddress.c_str());
-        return false;
+        ypa_log_out("Could not set up the network game's level %d\n", level);
+        return BackFromNetworkGame();
     }
-
-    if ( watchFaction )
-        client->JoinFaction(watchFaction);
-
-    int level = client->Level();
-    std::string description = client->LevelDescription();
-
-    if ( !ypaworld->StartWatching(std::move(client), level, description) )
-        return false;
 
     GameScreenMode = GAME_SCREEN_MODE_REPLAY;
     Input::Engine.QueryInput(&input_states);
-    return true;
+    return 1;
 }
 
 int ProcessMenuFrame()
@@ -895,30 +910,7 @@ int ProcessMenuFrame()
     }
     else if ( userdata.envAction.action == EnvAction::ACTION_NETPLAY )
     {
-        userdata.SaveSettings();
-
-        if ( !userdata.SaveBuildProtoState() )
-            return 0;
-
-        tmpSettingsSaved = 1;
-
-        ypaworld->CloseGameShell();
-
-        TLevelLoadRequest loadRequest;
-        loadRequest.lvlID = userdata.envAction.params[0];
-
-        GameScreenMode = GAME_SCREEN_MODE_UNKNOWN;
-
-        if ( !ypaworld->CreateNetLevel(&loadRequest) )
-        {
-            ypa_log_out("Sorry, unable to init this level for network!\n");
-            ypaworld->DeinitGameShell();
-
-            return 0;
-        }
-
-        GameScreenMode = GAME_SCREEN_MODE_GAME;
-        Input::Engine.QueryInput(&input_states);
+        return StartNetworkGame();
     }
 
     return 1;
@@ -929,11 +921,8 @@ int ProcessNextFrame()
 {
     ypaworld->UpdateScreenSize();
 
-    // Those watching come and go between steps too
-    ServeWatchers();
-
     // Gameplay reads input and advances time once per simulation step, in
-    // ProcessGameplayFrame, and so does playing a game watched live, in
+    // ProcessGameplayFrame, and so does playing a network game, in
     // ProcessReplayFrame: here it only takes the time since the last frame
     bool gameplay = ( GameScreenMode == GAME_SCREEN_MODE_GAME );
     bool playingLive = ( GameScreenMode == GAME_SCREEN_MODE_REPLAY && ypaworld->PlayingLive() );
@@ -1014,10 +1003,8 @@ int init_classesLists_and_variables()
     Nucleus::ClassList.push_back( Nucleus::MakeClassDescr<NC_STACK_sample>() );
     Nucleus::ClassList.push_back( Nucleus::MakeClassDescr<NC_STACK_wav>() );
     Nucleus::ClassList.push_back( Nucleus::MakeClassDescr<NC_STACK_button>() );
-    Nucleus::ClassList.push_back( Nucleus::MakeClassDescr<NC_STACK_network>() );
     Nucleus::ClassList.push_back( Nucleus::MakeClassDescr<NC_STACK_winp>() );
     Nucleus::ClassList.push_back( Nucleus::MakeClassDescr<NC_STACK_wintimer>() );
-    Nucleus::ClassList.push_back( Nucleus::MakeClassDescr<NC_STACK_windp>() );
     Nucleus::ClassList.push_back( Nucleus::MakeClassDescr<NC_STACK_ypaworld>() );
     Nucleus::ClassList.push_back( Nucleus::MakeClassDescr<NC_STACK_ypabact>() );
     Nucleus::ClassList.push_back( Nucleus::MakeClassDescr<NC_STACK_ypatank>() );
@@ -1312,8 +1299,8 @@ static bool resumedFromRecording = false;
 static uint32_t resumedStep = 0;
 static World::Recording resumedRecording;
 
-// False, after saying why, when --host, --join or --callsign don't go
-// together with the rest
+// False, after saying why, when --host, --join and what goes with them
+// don't go together with the rest. ReadDirectStart has read --headless.
 static bool ReadNetStart()
 {
     std::string value;
@@ -1346,44 +1333,87 @@ static bool ReadNetStart()
 
     if ( System::CmdLine::Get("callsign", &netStart.Callsign) && !netStart.Active() )
     {
-        if ( watchAddress.empty() )
+        System::CmdLine::PrintError("--callsign needs --host or --join");
+        return false;
+    }
+
+    if ( System::CmdLine::Get("faction", &value) )
+    {
+        char *end = NULL;
+        long faction = std::strtol(value.c_str(), &end, 10);
+
+        if ( !netStart.Active() || value.empty() || *end || faction < 1 || faction > 7 )
         {
-            System::CmdLine::PrintError("--callsign needs --host, --join or --watch");
+            System::CmdLine::PrintError("--faction needs --host or --join and a faction from 1 to 7");
             return false;
         }
 
-        watchName = netStart.Callsign;
+        if ( netStart.Server() )
+        {
+            System::CmdLine::PrintError("--faction: a server --headless plays no faction; those who join it do");
+            return false;
+        }
+
+        netStart.Faction = faction;
     }
 
-    if ( netStart.Active() && (userdata.DirectStart || System::CmdLine::Has("headless")) )
+    if ( System::CmdLine::Get("port", &value) )
     {
-        System::CmdLine::PrintError("--host and --join open the menus; they don't go with --level, "
-                                    "--load, --replay, --bench or --headless");
+        char *end = NULL;
+        long port = std::strtol(value.c_str(), &end, 10);
+
+        if ( !netStart.HostLevel || value.empty() || *end || port < 1 || port > 65535 )
+        {
+            System::CmdLine::PrintError("--port needs --host and a port from 1 to 65535");
+            return false;
+        }
+
+        netStart.Port = port;
+    }
+
+    if ( System::CmdLine::Get("lobby", &netStart.LobbyKey) && (!netStart.Server() || netStart.LobbyKey.empty()) )
+    {
+        System::CmdLine::PrintError("--lobby needs --host, --headless and KEY");
+        return false;
+    }
+
+    if ( netStart.Active() && userdata.DirectStart )
+    {
+        System::CmdLine::PrintError("--host and --join start a game of their own; they don't go with --level, "
+                                    "--load, --replay or --bench");
+        return false;
+    }
+
+    if ( netStart.Active() && (System::CmdLine::Has("record") || System::CmdLine::Has("check-resume") ||
+                               System::CmdLine::Has("ai-only") || System::CmdLine::Has("step")) )
+    {
+        System::CmdLine::PrintError("--host and --join go with --headless, --time-limit, --port, --faction and --callsign only");
         return false;
     }
 
     return true;
 }
 
-// Hosts or joins the network game the command line asks for. If that fails,
-// the menus stay where it failed, after saying why.
+// Hosts or joins the network game the command line asks for, through the
+// menus' lobby. If that fails, the menus stay where it failed, after saying
+// why.
 static void StartNetGame()
 {
     if ( netStart.HostLevel )
     {
         const auto &regions = ypaworld->_globalMapRegions.MapRegions;
 
-        if ( netStart.HostLevel >= (int)regions.size() || regions[netStart.HostLevel].Status != TMapRegionInfo::STATUS_NETWORK )
+        if ( netStart.HostLevel >= (int)regions.size() || regions[netStart.HostLevel].Status == TMapRegionInfo::STATUS_NONE )
         {
-            System::CmdLine::PrintError(fmt::sprintf("level %d is not a network level", netStart.HostLevel));
+            System::CmdLine::PrintError(fmt::sprintf("there is no level %d", netStart.HostLevel));
             return;
         }
     }
 
-    if ( !userdata.StartNetworkGame(netStart.HostLevel, netStart.JoinAddress, netStart.Callsign) )
+    if ( !userdata.StartNetworkGame(netStart.HostLevel, netStart.Port, netStart.JoinAddress, netStart.Callsign, netStart.Faction) )
     {
         if ( netStart.HostLevel )
-            System::CmdLine::PrintError(fmt::sprintf("can't host a game on port %d", Net::DEFAULT_PORT));
+            System::CmdLine::PrintError(fmt::sprintf("can't host a game on port %d", (int)netStart.Port));
         else
             System::CmdLine::PrintError("can't join the game at " + netStart.JoinAddress);
     }
@@ -1454,17 +1484,6 @@ static bool ReadDirectStart()
         ways++;
     }
 
-    if ( System::CmdLine::Get("watch", &watchAddress) )
-    {
-        if ( watchAddress.empty() )
-        {
-            System::CmdLine::PrintError("--watch needs ADDRESS");
-            return false;
-        }
-
-        ways++;
-    }
-
     if ( benchmark.IsActive() )
     {
         directStart.Level = benchmark.GetLevel();
@@ -1473,7 +1492,7 @@ static bool ReadDirectStart()
 
     if ( ways > 1 )
     {
-        System::CmdLine::PrintError("--level, --load, --replay, --watch and --bench each start a level; give one");
+        System::CmdLine::PrintError("--level, --load, --replay and --bench each start a level; give one");
         return false;
     }
 
@@ -1481,38 +1500,12 @@ static bool ReadDirectStart()
 
     headless = System::CmdLine::Has("headless");
 
-    if ( headless && (!userdata.DirectStart || benchmark.IsActive() || !directStart.ReplayFile.empty()) )
+    bool network = System::CmdLine::Has("host") || System::CmdLine::Has("join");
+
+    if ( headless && (!userdata.DirectStart || benchmark.IsActive() || !directStart.ReplayFile.empty()) && !network )
     {
-        System::CmdLine::PrintError("--headless needs --level, --load or --watch");
+        System::CmdLine::PrintError("--headless needs --level, --load, --host or --join");
         return false;
-    }
-
-    streamLevel = System::CmdLine::Has("stream");
-
-    if ( streamLevel && !directStart.Level && directStart.SaveFile.empty() )
-    {
-        System::CmdLine::PrintError("--stream needs --level or --load");
-        return false;
-    }
-
-    if ( !watchAddress.empty() && (System::CmdLine::Has("record") || System::CmdLine::Has("check-resume") ||
-                                   System::CmdLine::Has("ai-only") || System::CmdLine::Has("step")) )
-    {
-        System::CmdLine::PrintError("--watch only goes with --headless, --time-limit, --callsign and --faction");
-        return false;
-    }
-
-    if ( System::CmdLine::Has("faction") )
-    {
-        std::string faction;
-        System::CmdLine::Get("faction", &faction);
-        watchFaction = atoi(faction.c_str());
-
-        if ( watchAddress.empty() || watchFaction < 1 || watchFaction > 7 )
-        {
-            System::CmdLine::PrintError("--faction needs --watch and a faction from 1 to 7");
-            return false;
-        }
     }
 
     aiOnly = System::CmdLine::Has("ai-only");
@@ -1628,10 +1621,6 @@ static const std::string &TemporaryRecordingPath()
 // Whether the level, saved game or replay the command line names is there
 static bool CheckDirectStart()
 {
-    // What's watched comes from the game watched
-    if ( !watchAddress.empty() )
-        return true;
-
     if ( !directStart.SaveFile.empty() || !directStart.ReplayFile.empty() )
     {
         const std::string &file = directStart.SaveFile.empty() ? directStart.ReplayFile : directStart.SaveFile;
@@ -1654,7 +1643,7 @@ static bool CheckDirectStart()
         return false;
     }
 
-    if ( regions[directStart.Level].Status == TMapRegionInfo::STATUS_NETWORK )
+    if ( regions[directStart.Level].Status == TMapRegionInfo::STATUS_NETWORK && !netStart.Server() )
     {
         System::CmdLine::PrintError(fmt::sprintf("level %d is for network games", directStart.Level));
         return false;
@@ -1729,8 +1718,19 @@ static bool StartDirectLevel()
         return false;
     }
 
-    if ( aiOnly )
+    // A server plays no faction: its clients do, and the AI the rest, also
+    // where a network level gives it no budgets
+    if ( aiOnly || netStart.Server() )
         ypaworld->LeaveFaction(ypaworld->LocalPlayer());
+
+    if ( netStart.Server() )
+    {
+        for ( NC_STACK_ypabact *unit : ypaworld->_unitsList )
+        {
+            if ( unit->_bact_type == BACT_TYPES_ROBO && !ypaworld->FactionHasPlayers(unit->_owner) )
+                ((NC_STACK_yparobo *)unit)->SetPlayerRun(false);
+        }
+    }
 
     // What the debriefing compares the end of the level with, as when the
     // level map starts a level. A recording's level has its start's.
@@ -1742,11 +1742,9 @@ static bool StartDirectLevel()
 
     // In a window, the debriefing after a win has the level's events from
     // its recording: unless --record names one, it goes to a temporary file,
-    // not the profile. A recording's level goes on with it. A level others
-    // watch is recorded there too when it's started again: what they get is
-    // what's recorded, while --record's file ends with the level's first
-    // run.
-    if ( (!headless && recordFile.empty()) || (viewServer.IsOpen() && !ypaworld->_recorder.IsRecording()) )
+    // not the profile. A recording's level goes on with it. A server's level
+    // is recorded there too: what its clients get is what's recorded.
+    if ( (!headless && recordFile.empty()) || (netStart.Server() && !ypaworld->_recorder.IsRecording()) )
     {
         bool recording = resumedFromRecording ?
                          ypaworld->_recorder.ContinueFrom(ypaworld, TemporaryRecordingPath(), resumedRecording, resumedStep) :
@@ -1818,9 +1816,9 @@ static void HeadlessStep()
     world_update_arg.DTime = World::CVStepTicks;
     world_update_arg.TimeStamp += World::CVStepTicks;
 
-    TakeWatchersRequests();
+    TakeClientsRequests();
     ypaworld->SimulationStep(&world_update_arg);
-    StreamStep();
+    ServeStep();
 }
 
 // --check-resume: keeps the state, plays on, starts again from what was kept
@@ -1882,16 +1880,22 @@ static void RunHeadless()
 
     while ( outcome.empty() )
     {
-        // Watched, it goes at the game's own speed, keeping in touch
-        // between steps
-        if ( viewServer.IsOpen() )
+        // A server goes at the game's own speed, keeping in touch between
+        // steps, until the one who started it from their window leaves
+        if ( server.IsOpen() )
         {
             uint64_t due = startTicks + (uint64_t)steps * World::CVStepTicks * 1000000000ull / 1024;
 
             while ( SDL_GetTicksNS() < due )
             {
-                ServeWatchers();
+                ServeClients();
                 SDL_DelayNS(1000000);
+            }
+
+            if ( server.LeaderLeft() )
+            {
+                outcome = "left by the one who hosted it";
+                break;
             }
         }
 
@@ -1920,23 +1924,39 @@ static void RunHeadless()
     ypa_log_out("%s", report.c_str());
 }
 
-// --watch with --headless: the game watched read as it comes, nothing shown;
-// every 600 steps a hash of the view then, to compare with the game's, and
-// at the end what came and how fast. --time-limit stops it after that much
-// game time.
-static void RunHeadlessWatch()
+// --join with --headless: the game read as it comes, nothing shown; every
+// 600 steps a hash of the view then, to compare with the server's, and at
+// the end what came and how fast. In its lobby, it waits for the game to
+// start. --time-limit stops it after that much game time.
+static void RunHeadlessJoin()
 {
-    Net::ViewClient client;
+    Net::Client client;
     client.KeepViewHashes(600);
 
-    if ( !client.Join(watchAddress, watchName, 10000) )
+    if ( client.Connect(netStart.JoinAddress, netStart.Callsign.empty() ? "client" : netStart.Callsign, 10000) != Net::JOIN_OK )
     {
-        printf("Could not watch the game at %s\n", watchAddress.c_str());
+        printf("Could not join the game at %s\n", netStart.JoinAddress.c_str());
         return;
     }
 
-    if ( watchFaction )
-        client.JoinFaction(watchFaction);
+    // To play, or only to watch
+    client.JoinFaction(netStart.Faction);
+
+    uint64_t deadline = SDL_GetTicks() + 10000;
+
+    while ( !client.HasView() && (SDL_GetTicks() < deadline || (client.HasLobby() && !client.GetLobby().Started)) )
+    {
+        if ( !client.Update() )
+            break;
+
+        SDL_Delay(5);
+    }
+
+    if ( !client.HasView() )
+    {
+        printf("The game at %s sent no view\n", netStart.JoinAddress.c_str());
+        return;
+    }
 
     const uint32_t firstStep = client.LastStep();
     const uint64_t startTicks = SDL_GetTicksNS();
@@ -1947,7 +1967,7 @@ static void RunHeadlessWatch()
     uint32_t lastStep = firstStep;
     uint64_t lastStepTicks = startTicks, longestWait = 0;
 
-    printf("Watching level %d from step %u\n", client.Level(), firstStep);
+    printf("Joined level %d at step %u\n", client.Level(), firstStep);
     fflush(stdout);
 
     while ( client.Update() )
@@ -1980,11 +2000,73 @@ static void RunHeadlessWatch()
     }
 
     double seconds = (SDL_GetTicksNS() - startTicks) / 1e9;
-    printf("Watched %u steps in %.1f s: %llu bytes, %.1f KB/s (%.1f KB/s unpacked), the longest wait for a step %.0f ms%s\n",
+    printf("Got %u steps in %.1f s: %llu bytes, %.1f KB/s (%.1f KB/s unpacked), the longest wait for a step %.0f ms%s\n",
            client.StepsReceived(), seconds, (unsigned long long)client.BytesReceived(),
            seconds > 0 ? client.BytesReceived() / 1024.0 / seconds : 0.0, seconds > 0 ? client.BytesUnpacked() / 1024.0 / seconds : 0.0,
            longestWait / 1e6, client.Ended() ? ", the game ended" : "");
     fflush(stdout);
+}
+
+// --host --headless: the server. In its lobby (--lobby), it waits for the
+// one with the key to start the game, or to leave; then it runs the level
+// until it's over. False when it couldn't open or start.
+static bool RunServer()
+{
+    int level = netStart.HostLevel;
+    const auto &regions = ypaworld->_globalMapRegions.MapRegions;
+
+    if ( level >= (int)regions.size() || regions[level].Status == TMapRegionInfo::STATUS_NONE )
+    {
+        System::CmdLine::PrintError(fmt::sprintf("there is no level %d", level));
+        return false;
+    }
+
+    if ( !server.Open(netStart.Port, level, ypaworld->GetLevelName(level), regions[level].FractionsBits & 0xFE, netStart.LobbyKey) )
+    {
+        System::CmdLine::PrintError(fmt::sprintf("can't host a game on port %d", (int)netStart.Port));
+        return false;
+    }
+
+    printf("Hosting level %d on port %d\n", level, (int)netStart.Port);
+    fflush(stdout);
+
+    // Its leader joins as soon as it runs, from the window that started it
+    if ( !netStart.LobbyKey.empty() )
+    {
+        uint64_t deadline = SDL_GetTicks() + 30000;
+
+        while ( !server.StartAsked() )
+        {
+            server.Service();
+
+            if ( server.LeaderLeft() || (!server.LeaderCame() && SDL_GetTicks() > deadline) )
+            {
+                printf("Left in the lobby\n");
+                server.Close();
+                return true;
+            }
+
+            SDL_Delay(5);
+        }
+
+        server.Start();
+    }
+
+    directStart.Level = level;
+
+    if ( !StartDirectLevel() )
+    {
+        server.Close();
+        return false;
+    }
+
+    // What clients read the units they drive with
+    server.SetUnitSchema(World::State::MakeUnitSchema(ypaworld));
+
+    RunHeadless();
+    server.LevelOver();
+    server.Close();
+    return true;
 }
 
 int main(int argc, char *argv[])
@@ -2015,6 +2097,33 @@ int main(int argc, char *argv[])
 
     if ( !ReadDirectStart() || !ReadNetStart() )
         return 2;
+
+    // A network game without a window, the server or a client that shows
+    // nothing, writes nothing to the profile either; a server logs apart,
+    // as its host's game may run in the same folder
+    if ( headless && netStart.Active() )
+        userdata.DirectStart = true;
+
+    if ( netStart.Server() )
+        ypa_log_set_file("env/ypa_server_log.txt");
+
+    // A server that hosting in a window starts is the game again, with the
+    // game folder's setup that this one has
+    {
+        std::vector<std::string> passedOn;
+        std::string value;
+
+        if ( System::CmdLine::Get("env", &value) )
+            passedOn.insert(passedOn.end(), {"--env", value});
+
+        if ( System::CmdLine::Get("mod", &value) )
+            passedOn.insert(passedOn.end(), {"--mod", value});
+
+        if ( System::CmdLine::Has("devmode") )
+            passedOn.push_back("--devmode");
+
+        Net::ServerProcess::SetProgram(argc > 0 ? argv[0] : NULL, passedOn);
+    }
     
     System::Init(headless);
     
@@ -2027,6 +2136,23 @@ int main(int argc, char *argv[])
         return 0;
 
     System::IniConf::ReadFromNucleusIni();
+
+    if ( headless && netStart.Active() )
+    {
+        ypaworld->setYW_dontRender(true);
+
+        bool ran = true;
+
+        if ( netStart.HostLevel )
+            ran = RunServer();
+        else
+            RunHeadlessJoin();
+
+        ShutdownGame();
+        GFX::Engine.Deinit();
+        System::Deinit();
+        return ran ? 0 : 1;
+    }
 
     if ( userdata.DirectStart )
     {
@@ -2044,10 +2170,7 @@ int main(int argc, char *argv[])
 
         if ( CheckDirectStart() )
         {
-            if ( !watchAddress.empty() )
-                started = headless || StartDirectWatch();
-            else
-                started = directStart.ReplayFile.empty() ? StartDirectLevel() : StartDirectReplay();
+            started = directStart.ReplayFile.empty() ? StartDirectLevel() : StartDirectReplay();
         }
 
         if ( !started )
@@ -2081,39 +2204,9 @@ int main(int argc, char *argv[])
             }
         }
 
-        // Others watching: what they get is what's recorded
-        if ( streamLevel )
-        {
-            if ( !ypaworld->_recorder.IsRecording() )
-                ypaworld->_recorder.Start(ypaworld, TemporaryRecordingPath(), "the command line");
-
-            if ( !viewServer.Open(Net::DEFAULT_PORT, fmt::sprintf("level %d", ypaworld->_levelInfo.LevelID)) )
-            {
-                System::CmdLine::PrintError(fmt::sprintf("can't let others watch on port %d", (int)Net::DEFAULT_PORT));
-                ShutdownGame();
-                GFX::Engine.Deinit();
-                System::Deinit();
-                return 1;
-            }
-
-            // What those who play read the units they drive with
-            viewServer.SetUnitSchema(World::State::MakeUnitSchema(ypaworld));
-
-            if ( headless )
-            {
-                printf("Watchable on port %d\n", (int)Net::DEFAULT_PORT);
-                fflush(stdout);
-            }
-        }
-
         if ( headless )
         {
-            if ( watchAddress.empty() )
-                RunHeadless();
-            else
-                RunHeadlessWatch();
-
-            viewServer.Close();
+            RunHeadless();
             ShutdownGame();
             GFX::Engine.Deinit();
             System::Deinit();
@@ -2182,7 +2275,7 @@ int main(int argc, char *argv[])
 
     }
     
-    viewServer.Close();
+    userdata.LeaveNetwork();
     ShutdownGame();
     
     GFX::Engine.Deinit();

@@ -60,20 +60,26 @@ static const Option Options[] = {
                                 "reads it; the format is in src/world/recorder.h"},
     {"record-full",  NULL,      "With --record, a keyframe at every step, so that the level can go "
                                 "on from any of them; much bigger"},
-    {"host",         "N",       "Host a network game of level N: the game opens at its lobby, "
-                                "without the intro, for the others to join"},
-    {"join",         "ADDRESS", "Join the network game hosted at ADDRESS, a name or an IP address "
-                                "(ADDRESS:PORT if the port isn't 61234), at its lobby"},
+    {"host",         "N",       "Host a network game of level N, any level, at once: a server on "
+                                "this machine runs it, which others join (--join) to play or watch, "
+                                "also once it runs. In a window, the game joins it as well, to play "
+                                "--faction or else to watch, and the server goes when it does. With "
+                                "--headless it's only the server, at the game's own speed, until the "
+                                "level is over; no one plays for it. Hosting from the menus opens "
+                                "the lobby instead"},
+    {"join",         "ADDRESS", "Join the network game at ADDRESS, a name or an IP address "
+                                "(ADDRESS:PORT if the port isn't 61234): at its lobby, or in the "
+                                "game if it runs. With --headless nothing is shown: what came and "
+                                "how fast goes to stdout"},
+    {"port",         "N",       "With --host, the server's port instead of 61234"},
+    {"faction",      "N",       "With --host or --join, play faction N (1-7) of the game, with anyone "
+                                "else playing it; the faction's AI stops while someone does. "
+                                "Without it, watch"},
     {"callsign",     "NAME",    "With --host or --join, play under this name, not the last one "
-                                "typed; with --watch, watch under it"},
-    {"stream",       NULL,      "Let others watch the level --level or --load starts as it's played "
-                                "(--watch), on port 61234. A level run --headless then goes at the "
-                                "game's own speed"},
-    {"watch",        "ADDRESS", "Watch the game streamed at ADDRESS (--stream) as it's played, in the "
-                                "replay viewer; ADDRESS:PORT if the port isn't 61234. With --headless "
-                                "nothing is shown: what came and how fast goes to stdout"},
-    {"faction",      "N",       "With --watch, play faction N (1-7) of the game watched, with anyone "
-                                "else playing it; the faction's AI stops while someone does"},
+                                "typed"},
+    {"lobby",        "KEY",     "With --host --headless, wait in the lobby until the one who joins "
+                                "with KEY starts the game, and end when they leave; hosting from the "
+                                "menus runs the server so"},
     {"bench",        NULL,      "Run the benchmark: level 21 drawn over and over from above, the frame "
                                 "times reported"},
     {"bench-level",  "N",       "The benchmark's level instead"},
@@ -197,6 +203,8 @@ ParseResult Parse(int argc, char *argv[])
             return Fail(program, "not an option: " + arg);
 
         const Option *opt = FindOption(name);
+        if (!opt && (name == "stream" || name == "watch"))
+            return Fail(program, "--stream and --watch are --host and --join now");
         if (!opt)
             return Fail(program, "unknown option: " + arg);
 

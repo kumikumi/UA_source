@@ -1301,21 +1301,18 @@ void yw_DebriefDrawCreation(NC_STACK_ypaworld *yw, TBriefengScreen *brf, const W
 
 void yw_DebriefAddTechUpgrade(NC_STACK_ypaworld *yw, TBriefengScreen *brf, const World::History::Event &e)
 {
-    if ( !yw->_gameWasNetGame || e.Owner == yw->_userOwnerIdWasInNetGame )
+    for (auto &u : brf->Upgrades)
     {
-        for (auto &u : brf->Upgrades)
-        {
-            if ( u.UpgradeType == e.UpgradeType && u.UpgradeVehicle == e.UpgradeVehicle &&
-                 u.UpgradeWeapon == e.UpgradeWeapon && u.UpgradeBuilding == e.UpgradeBuilding )
-                return;
-        }
-
-        //CHECKME if it needed to limit
-        /*if ( brf->tp1_count >= 7 ) 
-            brf->tp1_count = 6;*/
-        
-        brf->Upgrades.push_back(e);
+        if ( u.UpgradeType == e.UpgradeType && u.UpgradeVehicle == e.UpgradeVehicle &&
+             u.UpgradeWeapon == e.UpgradeWeapon && u.UpgradeBuilding == e.UpgradeBuilding )
+            return;
     }
+
+    //CHECKME if it needed to limit
+    /*if ( brf->tp1_count >= 7 ) 
+        brf->tp1_count = 6;*/
+    
+    brf->Upgrades.push_back(e);
 }
 
 // An event the replay of the level's history has come to: counted, heard
@@ -1543,7 +1540,7 @@ void yw_DebriefKillsScore(NC_STACK_ypaworld *yw, TBriefengScreen *brf, CmdStream
         elms[0].postfixChar = 0;
         elms[0].flags = 36;
 
-        if ( yw->_gameWasNetGame || entries[i].owner == yw->_playerOwner )
+        if ( entries[i].owner == yw->_playerOwner )
             elms[1].txt = fmt::sprintf("%d", brf->StatsIngame[ entries[i].owner ].DestroyedByUser);
         else
             elms[1].txt = "-";
@@ -1568,192 +1565,10 @@ void yw_DebriefKillsScore(NC_STACK_ypaworld *yw, TBriefengScreen *brf, CmdStream
     }
 }
 
-void yw_DebriefMPlayScoreTitle(NC_STACK_ypaworld *yw, CmdStream *in, int tableWidth)
-{
-    FontUA::set_txtColor(in, yw->_iniColors[67].r, yw->_iniColors[67].g, yw->_iniColors[67].b);
-
-    FontUA::ColumnItem elm;
-
-    elm.txt = Locale::Text::Advanced(Locale::ADV_SCORE);
-    elm.width = tableWidth;
-    elm.spaceChar = 32;
-    elm.fontID = 15;
-    elm.prefixChar = 0;
-    elm.postfixChar = 0;
-    elm.flags = 36;
-
-    FormateColumnItem(yw, in, 1, &elm);
-}
-
-void yw_DebriefMPlayScore(NC_STACK_ypaworld *yw, TBriefengScreen *brf, CmdStream *in, int tableWidth)
-{
-    if ( yw->_gameWasNetGame )
-    {
-        yw_DebriefMPlayScoreTitle(yw, in, tableWidth);
-
-        FontUA::next_line(in);
-
-        debrif_t1 entries[8];
-        int count = 0;
-
-        for (int i = 0; i < 8; i++)
-        {
-            if ( (1 << i) & yw->_levelInfo.OwnerMask )
-            {
-                entries[count].owner = i;
-                entries[count].status = brf->StatsIngame[i].Score;
-                count++;
-            }
-        }
-
-        qsort(entries, count, sizeof(debrif_t1), CompareDebriefStatusDesc);
-
-        for (int i = 0; i < count; i++)
-        {
-            int clr_id;
-            std::string who;
-
-            switch ( entries[i].owner )
-            {
-            case 1:
-                who = Locale::Text::Advanced(Locale::ADV_RESIST);
-                clr_id = 1;
-                break;
-
-            case 2:
-                who = Locale::Text::Advanced(Locale::ADV_SULG);
-                clr_id = 2;
-                break;
-
-            case 3:
-                who = Locale::Text::Advanced(Locale::ADV_MYKO);
-                clr_id = 3;
-                break;
-
-            case 4:
-                who = Locale::Text::Advanced(Locale::ADV_TAER);
-                clr_id = 4;
-                break;
-
-            case 5:
-                who = Locale::Text::Advanced(Locale::ADV_BLKSCT);
-                clr_id = 5;
-                break;
-
-            case 6:
-                who = Locale::Text::Advanced(Locale::ADV_GHOR);
-                clr_id = 6;
-                break;
-
-            default:
-                who = Locale::Text::Advanced(Locale::ADV_NEUTRAL);
-                clr_id = 7;
-                break;
-            }
-
-            FontUA::set_txtColor(in, yw->_iniColors[clr_id].r, yw->_iniColors[clr_id].g, yw->_iniColors[clr_id].b);
-
-            FontUA::ColumnItem columns[2];
-
-            columns[0].txt = who;
-            columns[0].spaceChar = 32;
-            columns[0].fontID = 15;
-            columns[0].prefixChar = 0;
-            columns[0].postfixChar = 0;
-            columns[0].flags = 36;
-            columns[0].width = tableWidth * 0.5;
-
-            columns[1].txt = fmt::sprintf("%d", brf->StatsIngame[ entries[i].owner ].Score);
-            columns[1].width = tableWidth * 0.5;
-            columns[1].fontID = 15;
-            columns[1].spaceChar = 32;
-            columns[1].flags = 36;
-            columns[1].prefixChar = 0;
-            columns[1].postfixChar = 0;
-
-            FormateColumnItem(yw, in, 2, columns);
-
-            FontUA::next_line(in);
-        }
-    }
-    else
-    {
-        FontUA::set_txtColor(in, yw->_iniColors[67].r, yw->_iniColors[67].g, yw->_iniColors[67].b);
-
-        FontUA::ColumnItem columns[2];
-
-        columns[0].txt = Locale::Text::Advanced(Locale::ADV_SCOREMISSION);
-        columns[0].spaceChar = 32;
-        columns[0].prefixChar = 0;
-        columns[0].postfixChar = 0;
-        columns[0].width = tableWidth * 0.7;
-        columns[0].fontID = 15;
-        columns[0].flags = 36;
-
-        columns[1].txt = fmt::sprintf("%d", brf->StatsIngame[yw->_playerOwner].Score);
-        columns[1].fontID = 15;
-        columns[1].spaceChar = 32;
-        columns[1].prefixChar = 0;
-        columns[1].width = tableWidth * 0.3;
-        columns[1].postfixChar = 0;
-        columns[1].flags = 36;
-
-        FormateColumnItem(yw, in, 2, columns);
-
-        FontUA::next_line(in);
-
-        columns[0].txt = Locale::Text::Advanced(Locale::ADV_SCOREOVERALL);
-        columns[0].flags = 36;
-        columns[0].spaceChar = 32;
-        columns[0].width = tableWidth * 0.7;
-        columns[0].prefixChar = 0;
-        columns[0].postfixChar = 0;
-        columns[0].fontID = 15;
-
-        
-
-        columns[1].txt = fmt::sprintf("%d", brf->StatsIngame[yw->_playerOwner].Score + brf->StatsGlobal[yw->_playerOwner].Score);
-        columns[1].fontID = 15;
-        columns[1].spaceChar = 32;
-        columns[1].postfixChar = 0;
-        columns[1].width = tableWidth * 0.3;
-        columns[1].prefixChar = 0;
-        columns[1].flags = 36;
-
-        FormateColumnItem(yw, in, 2, columns);
-
-        FontUA::next_line(in);
-    }
-}
-
 void yw_DebriefRenderTime(NC_STACK_ypaworld *yw, TBriefengScreen *brf, CmdStream *in, int tableWidth)
 {
     FontUA::set_txtColor(in, yw->_iniColors[67].r, yw->_iniColors[67].g, yw->_iniColors[67].b);
 
-    if ( yw->_gameWasNetGame )
-    {
-        FontUA::ColumnItem columns[2];
-        columns[0].txt = Locale::Text::Advanced(Locale::ADV_PLAYTIME);
-        columns[0].spaceChar = 32;
-        columns[0].prefixChar = 0;
-        columns[0].postfixChar = 0;
-        columns[0].width = tableWidth * 0.7;
-        columns[0].flags = 36;
-        columns[0].fontID = 15;
-
-        int seconds = brf->ReplayedTime / 1024;
-
-        columns[1].txt = fmt::sprintf("%02d:%02d:%02d", seconds / 60 / 60, seconds / 60 % 60, seconds % 60);
-        columns[1].fontID = 15;
-        columns[1].spaceChar = 32;
-        columns[1].prefixChar = 0;
-        columns[1].postfixChar = 0;
-        columns[1].flags = 36;
-        columns[1].width = tableWidth * 0.3;
-
-        FormateColumnItem(yw, in, 2, columns);
-    }
-    else
     {
 
         FontUA::ColumnItem columns[2];
@@ -1819,7 +1634,6 @@ void yw_DebriefScoreTable(NC_STACK_ypaworld *yw, TBriefengScreen *brf, CmdStream
 
     FontUA::next_line(in);
 
-    yw_DebriefMPlayScore(yw, brf, in, tableWidth);
 
     FontUA::next_line(in);
 
@@ -1881,10 +1695,7 @@ void yw_DebriefTechUpgradeLine(NC_STACK_ypaworld *yw, TBriefengScreen *brf, cons
     }
     else if ( bld )
     {
-        if ( yw->_gameWasNetGame )
-            nameText = yw->GetBuildingName(*bld, true);
-        else
-            nameText = yw->GetBuildingName(*bld, false);
+        nameText = yw->GetBuildingName(*bld, yw->IsNetworkLevel());
     }
 
     switch ( upg.UpgradeType )
@@ -1939,10 +1750,7 @@ void yw_DebriefTechUpgradeLine(NC_STACK_ypaworld *yw, TBriefengScreen *brf, cons
         {
             if ( bld )
             {
-                if ( yw->_gameWasNetGame )
-                    detailText = yw->GetBuildingName(*bld, true);
-                else
-                    detailText = yw->GetBuildingName(*bld, false);
+                detailText = yw->GetBuildingName(*bld, yw->IsNetworkLevel());
 
                 typeText = Locale::Text::Advanced(Locale::ADV_COMBINEDUPG);
             }
@@ -2060,10 +1868,6 @@ void yw_DebriefRunDebrief(NC_STACK_ypaworld *yw, TInputState *struc, TBriefengSc
         if ( yw->_history.AtEnd() )
         {
             brf->Stage = TBriefengScreen::STAGE_PLAYER_END;
-            if ( yw->_gameWasNetGame )
-            {
-                brf->StatsIngame = yw->_gameplayStats;
-            }
         }
     }
 

@@ -6,7 +6,6 @@
 #include "yw.h"
 #include "yparobo.h"
 
-#include "yw_net.h"
 #include "fmtlib/printf.h"
 
 #include <math.h>
@@ -435,23 +434,6 @@ void NC_STACK_yparobo::InitForce(NC_STACK_ypabact *unit)
     targetMsg.tgt_pos.z = _position.z + _rotation.m22 * World::CVSectorLength * 0.5;
     newUnit->SetTarget(&targetMsg);
 
-    if ( _world->_isNetGame )
-    {
-        newUnit->_gid |= newUnit->_owner << 24;
-
-        uamessage_newVhcl nvMsg;
-        nvMsg.msgID = UAMSG_NEWVHCL;
-        nvMsg.owner = newUnit->_owner;
-        nvMsg.pos = newUnit->_position;
-        nvMsg.type = newUnit->_vehicleID;
-        nvMsg.parent = newUnit->_parent->_gid;
-        nvMsg.id = newUnit->_gid;
-        nvMsg.kind = 2;
-        nvMsg.commandID = unit->_commandID;
-
-        _world->NetBroadcastMessage(&nvMsg, sizeof(nvMsg), true);
-    }
-
     if ( _roboState & ROBOSTATE_USEVHCLPARTS )
     {
         if ( unitCost > _roboVehicleSpare )
@@ -730,21 +712,6 @@ void NC_STACK_yparobo::doBeamUpdate(int frameTime)
 
         SetPosition(&placement);
 
-        if ( _world->_isNetGame )
-        {
-            _status_flg |= BACT_STFLAG_DSETTED;
-
-            for (NC_STACK_ypabact* &node : _kidList)
-            {
-                if ( node->_bact_type == BACT_TYPES_GUN )
-                {
-                    NC_STACK_ypagun *gun = dynamic_cast<NC_STACK_ypagun *>( node );
-                    if ( gun->IsRoboGun() )
-                        node->_status_flg |= BACT_STFLAG_DSETTED;
-                }
-            }
-        }
-
         _old_pos = tmp;
         _old_pos.y = tmp.y;
 
@@ -753,16 +720,6 @@ void NC_STACK_yparobo::doBeamUpdate(int frameTime)
         _roboState &= ~ROBOSTATE_MOVE;
         _vp_extra[0].flags = 0;
         _vp_extra[1].flags = 0;
-
-        if ( _world->_isNetGame )
-        {
-            uamessage_endBeam ebMsg;
-            ebMsg.msgID = UAMSG_ENDBEAM;
-            ebMsg.owner = _owner;
-            ebMsg.id = _gid;
-
-            _world->NetBroadcastMessage(&ebMsg, sizeof(ebMsg), true);
-        }
     }
 }
 
@@ -1314,24 +1271,6 @@ void NC_STACK_yparobo::doUserCommands(World::Player *player)
                 newbact->_owner = _owner;
                 AddSubject(newbact);
 
-                if ( _world->_isNetGame )
-                {
-                    newbact->_gid |= newbact->_owner << 24;
-                    newbact->_commandID |= newbact->_owner << 24;
-
-                    uamessage_newVhcl nvMsg;
-                    nvMsg.msgID = UAMSG_NEWVHCL;
-                    nvMsg.owner = newbact->_owner;
-                    nvMsg.pos = newbact->_position;
-                    nvMsg.type = newbact->_vehicleID;
-                    nvMsg.parent = newbact->_parent->_gid;
-                    nvMsg.id = newbact->_gid;
-                    nvMsg.kind = 1;
-                    nvMsg.commandID = newbact->_commandID;
-
-                    _world->NetBroadcastMessage(&nvMsg, sizeof(nvMsg), true);
-                }
-
                 if ( newbact->_bact_type == BACT_TYPES_UFO )
                     newbact->setBACT_aggression(25);
                 else
@@ -1371,23 +1310,6 @@ void NC_STACK_yparobo::doUserCommands(World::Player *player)
 
                 newbact2->_aggr = arg->selectBact->_aggr;
 
-                if ( _world->_isNetGame )
-                {
-                    newbact2->_gid |= newbact2->_owner << 24;
-
-                    uamessage_newVhcl nvMsg;
-                    nvMsg.msgID = UAMSG_NEWVHCL;
-                    nvMsg.owner = newbact2->_owner;
-                    nvMsg.pos = newbact2->_position;
-                    nvMsg.type = newbact2->_vehicleID;
-                    nvMsg.parent = newbact2->_parent->_gid;
-                    nvMsg.id = newbact2->_gid;
-                    nvMsg.kind = 2;
-                    nvMsg.commandID = newbact2->_commandID;
-
-                    _world->NetBroadcastMessage(&nvMsg, sizeof(nvMsg), true);
-                }
-
                 int bactCollisions = getBACT_bactCollisions();
                 newbact2->setBACT_bactCollisions(bactCollisions);
 
@@ -1410,18 +1332,6 @@ void NC_STACK_yparobo::doUserCommands(World::Player *player)
             if ( _world->CreateBuilding(&placement) )
             {
                 _roboEnergyLife -= arg->energy;
-
-                if ( _world->_isNetGame )
-                {
-                    uamessage_startBuild sbMsg;
-                    sbMsg.msgID = UAMSG_STARTBUILD;
-                    sbMsg.owner = _owner;
-                    sbMsg.bproto = arg->protoID;
-                    sbMsg.sec_x = arg->target_Sect->CellId.x;
-                    sbMsg.sec_y = arg->target_Sect->CellId.y;
-
-                    _world->NetBroadcastMessage(&sbMsg, sizeof(sbMsg), true);
-                }
             }
         }
         break;
@@ -1435,16 +1345,6 @@ void NC_STACK_yparobo::doUserCommands(World::Player *player)
             _roboEnergyMove -= arg->energy;
             _roboBeamPos = arg->target_point;
             _roboBeamTimePre = 1500;
-            if ( _world->_isNetGame )
-            {
-                uamessage_startBeam stbMsg;
-                stbMsg.msgID = UAMSG_STARTBEAM;
-                stbMsg.owner = _owner;
-                stbMsg.id = _gid;
-                stbMsg.pos = _roboBeamPos;
-
-                _world->NetBroadcastMessage(&stbMsg, sizeof(stbMsg), true);
-            }
         }
         break;
 
@@ -2238,24 +2138,6 @@ NC_STACK_ypabact *NC_STACK_yparobo::AllocForce(robo_loct1 *arg)
         newUnit->setBACT_bactCollisions(bactCollisions);
 
         AddSubject(newUnit);
-        if ( _world->_isNetGame )
-        {
-            newUnit->_gid |= newUnit->_owner << 24;
-            newUnit->_commandID |= newUnit->_owner << 24;
-
-            uamessage_newVhcl nvMsg;
-
-            nvMsg.msgID = UAMSG_NEWVHCL;
-            nvMsg.owner = newUnit->_owner;
-            nvMsg.pos = newUnit->_position;
-            nvMsg.type = newUnit->_vehicleID;
-            nvMsg.parent = newUnit->_parent->_gid;
-            nvMsg.id = newUnit->_gid;
-            nvMsg.kind = 1;
-            nvMsg.commandID = newUnit->_commandID;
-
-            _world->NetBroadcastMessage(&nvMsg, sizeof(nvMsg), true);
-        }
 
         _roboState |= ROBOSTATE_DOCKINUSE;
 
@@ -4348,20 +4230,8 @@ void NC_STACK_yparobo::Die()
 {
     int lastSeconds = getBACT_yourLastSeconds();
 
-    uamessage_hostDie hdMsg;
-
     if ( !(_status_flg & BACT_STFLAG_DEATH1) )
     {
-        hdMsg.msgID = UAMSG_HOSTDIE;
-        hdMsg.owner = _owner;
-
-        if (_killer)
-            hdMsg.killer = _killer->_gid;
-        else
-            hdMsg.killer = 0;
-
-        hdMsg.killerOwner = _killer_owner;
-
         if ( _killer_owner )
         {
             if ( !(_status_flg & BACT_STFLAG_CLEAN) )
@@ -4500,25 +4370,6 @@ void NC_STACK_yparobo::Die()
         NC_STACK_ypabact::Die();
 
         _vp_extra[1].flags = 0;
-
-        if ( _world->_isNetGame )
-        {
-            if ( _owner )
-            {
-                _world->NetBroadcastMessage(&hdMsg, sizeof(hdMsg), true);
-
-                if ( this == _world->UserRobo() )
-                {
-                    World::Player *local = _world->LocalPlayer();
-
-                    _world->UserUnit()->setBACT_inputting(false, local);
-                    _world->UserUnit()->setBACT_viewer(false, local);
-
-                    setBACT_inputting(true, local);
-                    setBACT_viewer(true, local);
-                }
-            }
-        }
     }
 }
 
@@ -5066,20 +4917,6 @@ void NC_STACK_yparobo::DeadTimeUpdate(update_msg *arg)
         _vp_extra[0].rotate = _rotation;
         _vp_extra[0].model = _vp_genesis;
         _vp_extra[0].flags |= (EVPROTO_FLAG_ACTIVE | EVPROTO_FLAG_SCALE);
-
-        if ( _world->_isNetGame )
-        {
-            uamessage_startPlasma sbMsg;
-            sbMsg.msgID = UAMSG_STARTPLASMA;
-            sbMsg.owner = _owner;
-            sbMsg.scale = PlasmaStartScale;
-            sbMsg.time = plasmaTime;
-            sbMsg.id = _gid;
-            sbMsg.pos = _position;
-            sbMsg.dir = _rotation;
-
-            _world->NetBroadcastMessage(&sbMsg, sizeof(sbMsg), true);
-        }
     }
 }
 
@@ -5434,12 +5271,6 @@ void NC_STACK_yparobo::setROBO_proto(World::TRoboProto *proto)
             gun_obj->_host_station = this;
 
             _world->_nextCommandId++;
-
-            if ( _world->_isNetGame )
-            {
-                gun_obj->_gid |= gun_obj->_owner << 24;
-                gun_obj->_commandID |= gun_obj->_owner << 24;
-            }
 
             gun_obj->_aggr = 60;
 

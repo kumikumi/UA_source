@@ -7,13 +7,11 @@
 #include "yw_internal.h"
 #include "yw.h"
 #include "yw_mapscene.h"
-#include "yw_net.h"
 
 #include "font.h"
 
 #include "yparobo.h"
 #include "ypagun.h"
-#include "windp.h"
 #include "world/analyzer.h"
 
 
@@ -116,15 +114,12 @@ void NC_STACK_ypaworld::OpenConfirmDialog(const std::string &text, GuiBase *lstv
 
 void NC_STACK_ypaworld::ConfirmOpenHelp(const std::string &url)
 {
-    if ( !_isNetGame )
-    {
-        OpenConfirmDialog( Locale::Text::Advanced(Locale::ADV_RLYHELP) , &exit_menu);
+    OpenConfirmDialog( Locale::Text::Advanced(Locale::ADV_RLYHELP) , &exit_menu);
 
-        exitMenuPendingAction = 13;
+    exitMenuPendingAction = 13;
 
-        _helpURL.clear();
-        _helpSavedURL = url;
-    }
+    _helpURL.clear();
+    _helpSavedURL = url;
 }
 
 
@@ -3317,7 +3312,6 @@ int GUI_Open(NC_STACK_ypaworld *yw, const MapScene *scene)
     create_info_log(yw);
     create_exit_menu(yw);
     CreateConfirmWindow(yw);
-    CreateNetGameWindow(yw);
     yw->_viewDistanceWindow.Create(yw);
 
     yw->GuiWinAttach(&robo_map);
@@ -3325,7 +3319,6 @@ int GUI_Open(NC_STACK_ypaworld *yw, const MapScene *scene)
     yw->GuiWinAttach(&info_log);
     yw->GuiWinAttach(&exit_menu);
     yw->GuiWinAttach(&lstvw2);
-    yw->GuiWinAttach(&netgame_wnd);
     yw->GuiWinAttach(&yw->_viewDistanceWindow);
 
     if ( !CreateBottomBar(yw) )
@@ -3335,7 +3328,6 @@ int GUI_Open(NC_STACK_ypaworld *yw, const MapScene *scene)
         yw->GuiWinDetach(&info_log);
         yw->GuiWinDetach(&squadron_manager);
         yw->GuiWinDetach(&robo_map);
-        yw->GuiWinDetach(&netgame_wnd);
         yw->GuiWinDetach(&yw->_viewDistanceWindow);
 
         yw->_viewDistanceWindow.Free();
@@ -3504,38 +3496,16 @@ void buy_list_update_sub(NC_STACK_ypaworld *yw, int selected, GuiList *lstvw, Cm
     FontUA::next_line(cur);
 }
 
-float NC_STACK_ypaworld::GetUnitLimitCostFactor()
-{
-    return UnitLimitCostFactor(_playerOwner);
-}
-
-float NC_STACK_ypaworld::UnitLimitCostFactor(uint8_t owner)
-{
-    float factor = 1.0;
-
-    if ( _isNetGame )
-    {
-        if ( _levelUnitLimitType == 2 )
-        {
-            int excess = _countUnitsPerOwner[owner] - _levelUnitLimit;
-            if ( excess > 0 )
-                factor = (_levelUnitLimitArg * excess) * 0.01 + 1.0;
-        }
-    }
-
-    return factor;
-}
-
 int NC_STACK_ypaworld::OrderCost(uint8_t owner, int action, int proto)
 {
     switch ( action )
     {
     case World::DOACTION_ADD_UNIT1:
     case World::DOACTION_ADD_UNIT2:
-        return dround(UnitLimitCostFactor(owner) * (2 * _vhclProtos.at(proto).energy));
+        return 2 * _vhclProtos.at(proto).energy;
 
     case World::DOACTION_6:
-        return dround(UnitLimitCostFactor(owner) * _buildProtos.at(proto).Energy);
+        return _buildProtos.at(proto).Energy;
 
     default:
         return 0;
@@ -3577,7 +3547,7 @@ void BottomBarLayoutBuyList(NC_STACK_ypaworld *yw)
 
             const World::TVhclProto &proto = yw->_vhclProtos[vhclId];
 
-            int cost = dround(yw->GetUnitLimitCostFactor() * 2 * proto.energy / 100.0);
+            int cost = dround(2 * proto.energy / 100.0);
 
             const std::string name = yw->GetVehicleName(proto);
 
@@ -3591,13 +3561,9 @@ void BottomBarLayoutBuyList(NC_STACK_ypaworld *yw)
             int buildId = bzda.buyList[ entryIdx ].protoId;
             const World::TBuildingProto &buildProto = yw->_buildProtos[buildId];
 
-            int cost = dround(yw->GetUnitLimitCostFactor() * buildProto.Energy / 100.0);
+            int cost = dround(buildProto.Energy / 100.0);
             
-            std::string name;
-            if ( yw->_isNetGame )
-                name = yw->GetBuildingName(buildProto, true);
-            else
-                name = yw->GetBuildingName(buildProto, false);
+            std::string name = yw->GetBuildingName(buildProto, yw->IsNetworkLevel());
                 
             if ( entryIdx == gui_lstvw.selectedEntry )
                 selected = 1;
@@ -6964,18 +6930,6 @@ GuiBase * GetConfirmDialogOwner()
     return confirmDialogOwner;
 }
 
-void NC_STACK_ypaworld::NetSendExitMsg(uint8_t normExit)
-{
-    uamessage_exit exMsg;
-    exMsg.msgID = UAMSG_EXIT;
-    exMsg.owner = _GameShell->netPlayerOwner;
-    exMsg.norm = normExit;
-
-    NetBroadcastMessage(&exMsg, sizeof(exMsg), true);
-
-    _GameShell->sentAQ = false;
-}
-
 void LayoutCenteredTextField(TileMap *, CmdStream *cur, const std::string &txt, int width, uint8_t fillChar)
 {
     if ( width > 0 )
@@ -7083,7 +7037,9 @@ void ExitMenuLayoutItems(NC_STACK_ypaworld *yw, int pressedFlags, int disabledFl
     FontUA::set_txtColor(&exit_menu.itemBlock, yw->_iniColors[68].r, yw->_iniColors[68].g, yw->_iniColors[68].b);
 
     ExitMenuLayoutButton(yw, &exit_menu.itemBlock, disabledFlags & 0x100, pressedFlags & 0x100, Locale::Text::Common(Locale::CMN_EXITMISN));
-    ExitMenuLayoutButton(yw, &exit_menu.itemBlock, disabledFlags & 0x200, pressedFlags & 0x200, Locale::Text::Common(Locale::CMN_SAVE));
+    // Playing a game played elsewhere, Save goes back to watching it
+    ExitMenuLayoutButton(yw, &exit_menu.itemBlock, disabledFlags & 0x200, pressedFlags & 0x200,
+                         yw->PlayingLive() ? std::string("WATCH") : Locale::Text::Common(Locale::CMN_SAVE));
     ExitMenuLayoutButton(yw, &exit_menu.itemBlock, disabledFlags & 0x400, pressedFlags & 0x400, Locale::Text::Common(Locale::CMN_LOAD));
     ExitMenuLayoutButton(yw, &exit_menu.itemBlock, disabledFlags & 0x800, pressedFlags & 0x800, Locale::Text::Common(Locale::CMN_RESTART));
     ExitMenuLayoutButton(yw, &exit_menu.itemBlock, disabledFlags & 0x1000, pressedFlags & 0x1000, Locale::Text::Common(Locale::CMN_CONTINUE));
@@ -7149,9 +7105,6 @@ void NC_STACK_ypaworld::ExitMenuHandleInput(TInputState *inpt)
             case 8:
                 _levelInfo.State = TLevelInfo::STATE_ABORTED;
 
-                if ( _isNetGame )
-                    NetSendExitMsg(1);
-
                 break;
 
             case 9:
@@ -7203,10 +7156,10 @@ void NC_STACK_ypaworld::ExitMenuHandleInput(TInputState *inpt)
         if ( UserUnitOf(this).Status == BACT_STATUS_DEAD || (_GameShell && _GameShell->DirectStart) )
             disabledFlags |= 0x200;
 
-        // Nor is a game watched and played here, which runs at another
-        // machine, saved, loaded or started again from this one
-        if ( _isNetGame || PlayingLive() )
-            disabledFlags |= 0xE00;
+        // Nor is a game played here that runs at another machine saved,
+        // loaded or started again from this one; it's only watched again
+        if ( PlayingLive() )
+            disabledFlags = (disabledFlags & ~0x200) | 0xC00;
 
         if ( inpt->ClickInf.selected_btn == &exit_menu )
         {
@@ -7249,7 +7202,13 @@ void NC_STACK_ypaworld::ExitMenuHandleInput(TInputState *inpt)
                     if ( winpt->flag & (TClickBoxInf::FLAG_BTN_DOWN | TClickBoxInf::FLAG_BTN_HOLD) )
                         pressedFlags |= 0x200;
 
-                    if ( winpt->flag & TClickBoxInf::FLAG_BTN_UP )
+                    if ( (winpt->flag & TClickBoxInf::FLAG_BTN_UP) && PlayingLive() )
+                    {
+                        // Back to watching, once the game says so
+                        GuiWinClose( &exit_menu );
+                        _replay->JoinFaction(0);
+                    }
+                    else if ( winpt->flag & TClickBoxInf::FLAG_BTN_UP )
                     {
                         exitMenuPendingAction = 9;
 
@@ -7654,9 +7613,6 @@ void NC_STACK_ypaworld::HandleGuiInput(TInputState *inpt)
         if ( winpt->flag & TClickBoxInf::FLAG_OK )
         {
             HandleGuiWindows(inpt);
-
-            if ( _isNetGame )
-                NetGameWindowHandleInput(this, inpt);
 
             ConfirmDialogHandleInput(inpt);
             ExitMenuHandleInput(inpt);
@@ -8561,49 +8517,6 @@ void DrawGameMessages(NC_STACK_ypaworld *yw)
     CmdStream buf;
     buf.reserve(1024);
 
-    if ( yw->_isNetGame )
-    {
-        if ( yw->_netEvent.EventType )
-        {
-            uint32_t timeDelay;
-            std::string str;
-            
-            if ( yw->_netEvent.EventType == 1 )
-            {
-                str = Locale::Text::Advanced(Locale::ADV_VICTORY);
-                timeDelay = 40000;
-            }
-            else if ( yw->_netEvent.EventType > 1 && yw->_netEvent.EventType <= 4 )
-            {
-                str = fmt::sprintf( Locale::Text::Advanced(Locale::ADV_DEFEATED) , yw->_netEvent.PlayerName);
-
-                timeDelay = 20000;
-            }
-            else
-            {
-                timeDelay = 0;
-            }
-
-            if ( !str.empty() && yw->_timeStamp - yw->_netEvent.TimeStamp < timeDelay )
-            {
-                if ( yw->_timeStamp / 300 & 1 )
-                {
-                    FontUA::select_tileset(&buf, 15);
-                    FontUA::set_xpos(&buf, 0);
-                    FontUA::set_ypos(&buf, yw->_screenSize.y / 3);
-
-                    FontUA::set_txtColor(&buf, 255, 255, 255);
-
-                    FontUA::FormateCenteredSkipableItem(yw->_guiTiles[15], &buf, str, yw->_screenSize.x);
-                }
-            }
-            else
-            {
-                yw->_netEvent.EventType = 0;
-            }
-        }
-    }
-
     if ( DrawTechUpgrade(yw) )
         return;
 
@@ -9202,11 +9115,7 @@ void DrawTechUpgradeBuildingName(NC_STACK_ypaworld *yw, THudState *wis, CmdStrea
     {
         if ( yw->_timeStamp / 200 & 1 )
         {
-            std::string bldName;
-            if ( yw->_isNetGame )
-                bldName = yw->GetBuildingName(bldId, true);
-            else
-                bldName = yw->GetBuildingName(bldId, false);
+            std::string bldName = yw->GetBuildingName(bldId, yw->IsNetworkLevel());
 
             yw_RenderInfoVehicleName(yw, wis, cur, bldName, xpos, ypos);
         }
@@ -9525,62 +9434,6 @@ void yw_RenderHUDVectorGFX(NC_STACK_ypaworld *yw, CmdStream *cur, const THudSubj
         GFX::Engine.SetInverseClipCentered(Common::Rect());
 }
 
-void DrawNetPlayerName(NC_STACK_ypaworld *yw, CmdStream *cur, NC_STACK_ypabact *bact)
-{
-    if ( yw->_GameShell )
-    {
-        if ( yw->_isNetGame )
-        {
-            if ( !yw->_GameShell->netPlayers[bact->_owner].Name.empty() )
-            {
-                float dx = bact->_position.x - yw->_viewerPosition.x;
-                float dy = bact->_position.y - yw->_viewerPosition.y;
-                float dz = bact->_position.z - yw->_viewerPosition.z;
-
-                mat3x3 corrected = yw->_viewerRotation;
-                GFX::Engine.matrixAspectCorrection(corrected, false);
-
-                float viewX = corrected.m00 * dx + corrected.m01 * dy + corrected.m02 * dz;
-                float viewY = corrected.m10 * dx + corrected.m11 * dy + corrected.m12 * dz;
-                float viewZ = corrected.m20 * dx + corrected.m21 * dy + corrected.m22 * dz;
-
-                if ( viewZ > 30.0 && viewX < viewZ )
-                {
-                    if ( viewX > -viewZ && viewY < viewZ && viewY > -viewZ )
-                    {
-                        int tileH = yw->_guiTiles[15]->h;
-
-                        int screenX = ((yw->_screenSize.x / 2) * (viewX / viewZ + 1.0));
-                        int screenY = (yw->_screenSize.y / 2) * (viewY / viewZ + 1.0);
-
-                        int textWidth = 96;
-
-                        if ( screenX + 96 >= yw->_screenSize.x )
-                            textWidth = yw->_screenSize.x - screenX - 1;
-
-                        if ( textWidth > 0 && screenX >= 0 )
-                        {
-                            if ( textWidth + screenX <  yw->_screenSize.x && screenY >= 0 )
-                            {
-                                if ( tileH + screenY < yw->_screenSize.y )
-                                {
-                                    FontUA::select_tileset(cur, 15);
-                                    FontUA::set_center_xpos(cur, screenX - (yw->_screenSize.x / 2) );
-                                    FontUA::set_center_ypos(cur, screenY - (yw->_screenSize.y / 2) );
-
-                                    FontUA::set_txtColor(cur, yw->_iniColors[ bact->_owner ].r, yw->_iniColors[ bact->_owner ].g, yw->_iniColors[ bact->_owner ].b);
-
-                                    FontUA::FormateClippedText(yw->_guiTiles[15], cur,  yw->_GameShell->netPlayers[bact->_owner].Name, textWidth, 32);
-                                }
-                            }
-                        }
-                    }
-                }
-            }
-        }
-    }
-}
-
 void yw_RenderUnitLifeBar(NC_STACK_ypaworld *yw, CmdStream *cur, const MapScene::Unit &bact)
 {
     // Render fraction triangles above units
@@ -9708,15 +9561,6 @@ void yw_RenderOverlayCursors(NC_STACK_ypaworld *yw, CmdStream *cur)
                             {
                                 if ( bct.Type != BACT_TYPES_GUN || !bct.RoboGun )
                                     yw_RenderCursorOverUnit(yw, bct);
-
-                                if ( yw->_isNetGame && bct.Bact )
-                                {
-                                    if ( bct.StatusFlags & BACT_STFLAG_ISVIEW )
-                                    {
-                                        if ( yw->_GameShell )
-                                            DrawNetPlayerName(yw, cur, bct.Bact);
-                                    }
-                                }
                             }
                         }
                     });
@@ -10365,141 +10209,6 @@ void yw_RenderHUDRadare(NC_STACK_ypaworld *yw)
 }
 
 
-struct aab
-{
-    int a;
-    int b;
-};
-
-int CompareScoresDesc(const void *lhs, const void *rhs)
-{
-    return (((const aab *)rhs)->b) - (((const aab *)lhs)->b);
-}
-
-void DrawNetScores(NC_STACK_ypaworld *yw, CmdStream *cur, const std::array<World::TPlayerStatus, World::CVFractionsCount> &statuses, int width)
-{
-    if ( yw->_isNetGame )
-    {
-        aab scores[8];
-
-        int nums = 0;
-
-        for (int i = 0; i < 8; i++)
-        {
-            if ( (1 << i) & yw->_levelInfo.OwnerMask )
-            {
-                scores[nums].a = i;
-                scores[nums].b = statuses[i].Score;
-                nums++;
-            }
-        }
-
-        qsort(scores, nums, sizeof(aab), CompareScoresDesc);
-
-        for (int i = 0; i < nums; i++)
-        {
-            int clrid;
-            
-            FontUA::ColumnItem columns[2];
-
-            switch ( scores[i].a )
-            {
-            case 1:
-                columns[0].txt = Locale::Text::Advanced(Locale::ADV_RESIST);
-                clrid = 1;
-                break;
-
-            case 2:
-                columns[0].txt = Locale::Text::Advanced(Locale::ADV_SULG);
-                clrid = 2;
-                break;
-
-            case 3:
-                columns[0].txt = Locale::Text::Advanced(Locale::ADV_MYKO);
-                clrid = 3;
-                break;
-
-            case 4:
-                columns[0].txt = Locale::Text::Advanced(Locale::ADV_TAER);
-                clrid = 4;
-                break;
-
-            case 5:
-                columns[0].txt = Locale::Text::Advanced(Locale::ADV_BLKSCT);
-                clrid = 5;
-                break;
-
-            case 6:
-                columns[0].txt = Locale::Text::Advanced(Locale::ADV_GHOR);
-                clrid = 6;
-                break;
-
-            default:
-                columns[0].txt = Locale::Text::Advanced(Locale::ADV_NEUTRAL);
-                clrid = 7;
-                break;
-            }
-
-            FontUA::set_txtColor(cur, yw->_iniColors[clrid].r, yw->_iniColors[clrid].g, yw->_iniColors[clrid].b);
-
-            columns[0].spaceChar = 32;
-            columns[0].prefixChar = 0;
-            columns[0].postfixChar = 0;
-            columns[0].fontID = 15;
-            columns[0].flags = 36;
-            columns[0].width = width * 0.5;
-
-            columns[1].txt = fmt::sprintf("%d", statuses[ scores[i].a ].Score);
-            columns[1].width = width * 0.5;
-            columns[1].fontID = 15;
-            columns[1].spaceChar = 32;
-            columns[1].flags = 36;
-            columns[1].prefixChar = 0;
-            columns[1].postfixChar = 0;
-
-            FormateColumnItem(yw, cur, 2, columns);
-
-            FontUA::next_line(cur);
-        }
-
-        FontUA::next_line(cur);
-    }
-}
-
-
-void DrawUnitLimit(NC_STACK_ypaworld *yw, CmdStream *cur, int width)
-{
-    if ( yw->_isNetGame )
-    {
-        if ( yw->_countUnitsPerOwner[ yw->GetPlayerOwner() ] <= yw->_levelUnitLimit )
-            FontUA::set_txtColor(cur, yw->_iniColors[63].r, yw->_iniColors[63].g, yw->_iniColors[63].b);
-        else
-            FontUA::set_txtColor(cur, yw->_iniColors[6].r, yw->_iniColors[6].g, yw->_iniColors[6].b);
-
-        FontUA::ColumnItem columns[2];
-
-        columns[0].txt = Locale::Text::Advanced(Locale::ADV_UNITS);
-        columns[0].width = width * 0.5;
-        columns[0].spaceChar = 32;
-        columns[0].fontID = 15;
-        columns[0].prefixChar = 0;
-        columns[0].postfixChar = 0;
-        columns[0].flags = 36;
-
-        columns[1].txt = fmt::sprintf("%d / %d", yw->_countUnitsPerOwner[ yw->GetPlayerOwner() ], yw->_levelUnitLimit);
-        columns[1].width = width * 0.5;
-        columns[1].fontID = 15;
-        columns[1].postfixChar = 0;
-        columns[1].spaceChar = 32;
-        columns[1].flags = 36;
-        columns[1].prefixChar = 0;
-
-        FormateColumnItem(yw, cur, 2, columns);
-
-        FontUA::next_line(cur);
-    }
-}
-
 void DrawGameStatus(NC_STACK_ypaworld *yw)
 {
     CmdStream buf;
@@ -10512,8 +10221,6 @@ void DrawGameStatus(NC_STACK_ypaworld *yw)
     FontUA::set_xpos(&buf, textX);
     FontUA::set_ypos(&buf, up_panel.panelHeight + (yw->_fontH / 2));
 
-    DrawUnitLimit(yw, &buf, columnWidth);
-    DrawNetScores(yw, &buf, yw->_gameplayStats, columnWidth);
 
     for (const TMapSuperItem &sitem : yw->_levelInfo.SuperItems)
     {
@@ -10775,9 +10482,6 @@ int NC_STACK_ypaworld::UserActCreateCheck(TClickBoxInf *winp)
     if ( !yw_MouseFindCreationPoint(winp) )
         return 1;
 
-    if ( _isNetGame && !_levelUnitLimitType && _levelUnitLimit <= _countUnitsPerOwner[robo.Owner] )
-        return 3;
-
     return 0;
 }
 
@@ -10825,7 +10529,7 @@ int NC_STACK_ypaworld::CheckBuild(const MapScene &scene, const MapScene::Unit &r
          purpose == cellArea::PT_GATECLOSED || 
          purpose == cellArea::PT_GATEOPENED || 
          purpose == cellArea::PT_STOUDSON || 
-         (purpose == cellArea::PT_TECHDEACTIVE && _isNetGame) )
+         (purpose == cellArea::PT_TECHDEACTIVE && IsNetworkLevel()) )
         return 1; // NO with no tip
 
     return 0; // Can build
@@ -11287,12 +10991,12 @@ void NC_STACK_ypaworld::UpdateActionEnergyCost()
     {
         if ( bzda.selVhclIdx != -1 )
         {
-            _actionEnergyCost = dround(GetUnitLimitCostFactor() * (2 * _vhclProtos[bzda.vhclProtoIds[bzda.selVhclIdx]].energy));
+            _actionEnergyCost = 2 * _vhclProtos[bzda.vhclProtoIds[bzda.selVhclIdx]].energy;
         }
     }
     else if ( bzda.activeMode == 16 && bzda.selBuildIdx != -1 )
     {
-        _actionEnergyCost = dround(GetUnitLimitCostFactor() * _buildProtos[bzda.buildProtoIds[bzda.selBuildIdx]].Energy);
+        _actionEnergyCost = _buildProtos[bzda.buildProtoIds[bzda.selBuildIdx]].Energy;
     }
 }
 
@@ -12093,7 +11797,6 @@ void NC_STACK_ypaworld::GUI_Close()
         GuiWinDetach(&info_log);
         GuiWinDetach(&squadron_manager);
         GuiWinDetach(&robo_map);
-        GuiWinDetach(&netgame_wnd);
         GuiWinDetach(&_viewDistanceWindow);
 
         _viewDistanceWindow.Free();
@@ -12143,7 +11846,6 @@ void NC_STACK_ypaworld::RelayoutGameGui()
     CreateEnergyPanel(this);
     SetBottomBarLayout(this);
     SetHudLayout(this);
-    SetNetGameWindowLayout(this);
     RoboMapKeepOnScreen(this);
 
     GuiList *windows[] = {&squadron_manager, &info_log, &exit_menu, &lstvw2, &gui_lstvw, &_viewDistanceWindow};

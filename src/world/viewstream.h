@@ -9,7 +9,8 @@
 namespace World
 {
 
-// A game's view for those watching it as it's played: the host's recorder's
+// A game's view for those who play or watch it at their machines: the
+// server's recorder's
 // steps, the same bytes as in its recording, after an image of the view to
 // read them from. Its messages, each beginning with its type:
 //
@@ -19,14 +20,14 @@ namespace World
 //   'I'  the view after a step, which the steps after it are read from: u32
 //        the step, u32 objects, each u8 kind, u32 id, its last bytes and
 //        those before (both of its kind's size, in the order of the
-//        objects' keys); sent to a watcher who joins, and to all again when
+//        objects' keys); sent to a client who joins, and to all again when
 //        the host's view is taken anew
 //   'S'  a step: u32 the step, u8 1 when the guesses start over before it
 //        (at a keyframe of the recording), then the recorder's step: what
 //        changed of the view, then the messages shown (Recorder)
-//   'Y'  you: u32 the player the watcher plays as from the next step on, 0
-//        when they only watch (Net::ViewServer)
-//   'U'  your unit, after a step, to a watcher who plays and drives a
+//   'Y'  you: u32 the player the client plays as from the next step on, 0
+//        when they only watch (Net::Server)
+//   'U'  your unit, after a step, to a client who plays and drives a
 //        unit: the unit as ControlledUnit has it, u32 the step, i32 the
 //        time, u32 the controls, u8 the kind, u32 the id, then its fields,
 //        u32 their size and their bytes
@@ -48,8 +49,8 @@ namespace ViewStream
     constexpr uint16_t Format = 3;
 }
 
-// The unit a watcher drives (World::Player::Driven) as the game had it after
-// a step, for the watcher's machine to drive on from as they steer it
+// The unit a client drives (World::Player::Driven) as the game had it after
+// a step, for the client's machine to drive on from as they steer it
 // (World::Prediction)
 struct ControlledUnit
 {
@@ -103,7 +104,7 @@ public:
     // The messages shown in the last step; after an image, none
     const std::vector<StepMessage> &Messages() const { return _messages; }
 
-    // The player the watcher plays as, 0 for none
+    // The player the client plays as, 0 for none
     uint32_t Player() const { return _player; }
 
     // The unit they control, as the last 'U' had it

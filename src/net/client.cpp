@@ -2,8 +2,8 @@
 #include <zlib.h>
 #include <SDL3/SDL_timer.h>
 
-#include "viewclient.h"
-#include "viewserver.h"
+#include "client.h"
+#include "server.h"
 #include "../world/consts.h"
 #include "../log.h"
 
@@ -16,9 +16,9 @@ constexpr size_t FRAMES_KEPT = 4 * World::CVStepsPerSecond;
 // The controls sent again with the next ones
 constexpr size_t CONTROLS_RESENT = 4;
 
-ViewClient::ViewClient() {}
+Client::Client() {}
 
-ViewClient::~ViewClient()
+Client::~Client()
 {
     if ( _unpacker )
         inflateEnd(_unpacker.get());
@@ -26,27 +26,35 @@ ViewClient::~ViewClient()
     _session.Close();
 }
 
-bool ViewClient::Join(const std::string &address, const std::string &name, uint32_t timeoutMs)
+JoinResult Client::Connect(const std::string &address, const std::string &name, uint32_t timeoutMs)
 {
-    uint64_t deadline = SDL_GetTicks() + timeoutMs;
-
     _unpacker.reset(new z_stream_s());
     if ( inflateInit(_unpacker.get()) != Z_OK )
     {
         _unpacker.reset();
-        return false;
+        return JOIN_NO_ANSWER;
     }
 
-    JoinResult result = _session.Join(address, name, VIEW_VERSION, timeoutMs);
+    JoinResult result = _session.Join(address, name, VERSION, timeoutMs);
 
     if ( result != JOIN_OK )
-    {
-        ypa_log_out("Watching: can't join %s (%d)\n", address.c_str(), (int)result);
-        return false;
-    }
+        ypa_log_out("Client: can't join %s (%d)\n", address.c_str(), (int)result);
+    else
+        ypa_log_out("Client: joined %s as %s\n", address.c_str(), _session.MyName().c_str());
 
-    // The level and the view, before anything can be shown
-    while ( !_reader.HasView() && SDL_GetTicks() < deadline )
+    return result;
+}
+
+bool Client::Join(const std::string &address, const std::string &name, uint32_t timeoutMs, bool inLobbyToo)
+{
+    uint64_t deadline = SDL_GetTicks() + timeoutMs;
+
+    if ( Connect(address, name, timeoutMs) != JOIN_OK )
+        return false;
+
+    // The level and the view, before anything can be shown; in the lobby,
+    // until the game starts
+    while ( !_reader.HasView() && (SDL_GetTicks() < deadline || (inLobbyToo && _hasLobby && !_lobby.Started)) )
     {
         if ( !Update() )
             return false;
@@ -56,14 +64,42 @@ bool ViewClient::Join(const std::string &address, const std::string &name, uint3
 
     if ( !_reader.HasView() )
     {
-        ypa_log_out("Watching: %s sent no view\n", address.c_str());
+        ypa_log_out("Client: %s sent no view\n", address.c_str());
         return false;
     }
 
     return true;
 }
 
-bool ViewClient::Take(const std::vector<uint8_t> &packed)
+std::vector<Client::Chat> Client::TakeChat()
+{
+    std::vector<Chat> taken;
+    taken.swap(_chat);
+    return taken;
+}
+
+void Client::SendKey(const std::string &key)
+{
+    SendToServer(std::string(1, (char)CLIENT_KEY) + key);
+}
+
+void Client::SetReady(bool ready)
+{
+    std::string msg{(char)CLIENT_READY, (char)(ready ? 1 : 0)};
+    SendToServer(msg);
+}
+
+void Client::StartGame()
+{
+    SendToServer(std::string(1, (char)CLIENT_START));
+}
+
+void Client::SendChat(const std::string &text)
+{
+    SendToServer(std::string(1, (char)CLIENT_CHAT) + text);
+}
+
+bool Client::Take(const std::vector<uint8_t> &packed)
 {
     z_stream_s *z = _unpacker.get();
     std::string msg;
@@ -83,7 +119,7 @@ bool ViewClient::Take(const std::vector<uint8_t> &packed)
 
         if ( (r != Z_OK && r != Z_BUF_ERROR) || (!got && z->avail_in == before && z->avail_in > 0) )
         {
-            ypa_log_out("Watching: the stream doesn't unpack\n");
+            ypa_log_out("Client: the stream doesn't unpack\n");
             return false;
         }
 
@@ -93,6 +129,44 @@ bool ViewClient::Take(const std::vector<uint8_t> &packed)
 
     _received += packed.size();
     _unpacked += msg.size();
+
+    // The server's own messages, of the lobby
+    if ( !msg.empty() && msg[0] == SERVER_LOBBY )
+    {
+        if ( !_lobby.Read((const uint8_t *)msg.data(), msg.size()) )
+        {
+            ypa_log_out("Client: the lobby doesn't read\n");
+            return false;
+        }
+
+        _hasLobby = true;
+        return true;
+    }
+
+    if ( !msg.empty() && msg[0] == SERVER_CHAT )
+    {
+        const uint8_t *data = (const uint8_t *)msg.data();
+        const uint8_t *end = data + msg.size();
+        Chat chat;
+
+        if ( msg.size() < 5 )
+            return false;
+
+        chat.From = data[1] | (data[2] << 8) | (data[3] << 16) | ((uint32_t)data[4] << 24);
+        data += 5;
+
+        for ( std::string *text : {&chat.Name, &chat.Text} )
+        {
+            if ( data >= end || end - data < 1 + data[0] )
+                return false;
+
+            text->assign((const char *)data + 1, data[0]);
+            data += 1 + data[0];
+        }
+
+        _chat.push_back(chat);
+        return true;
+    }
 
     uint8_t type = _reader.Read((const uint8_t *)msg.data(), msg.size());
 
@@ -137,7 +211,7 @@ bool ViewClient::Take(const std::vector<uint8_t> &packed)
     }
 
     case World::ViewStream::YOU:
-        ypa_log_out("Watching: playing as player %u\n", _reader.Player());
+        ypa_log_out("Client: playing as player %u\n", _reader.Player());
         break;
 
     case World::ViewStream::UNIT:
@@ -145,7 +219,7 @@ bool ViewClient::Take(const std::vector<uint8_t> &packed)
         break;
 
     case World::ViewStream::END:
-        ypa_log_out("Watching: the game was left\n");
+        ypa_log_out("Client: the game was left\n");
         _ended = true;
         break;
     }
@@ -153,7 +227,7 @@ bool ViewClient::Take(const std::vector<uint8_t> &packed)
     return true;
 }
 
-bool ViewClient::Update()
+bool Client::Update()
 {
     if ( _ended )
         return false;
@@ -164,7 +238,7 @@ bool ViewClient::Update()
     {
         if ( event.type == Event::CLOSED )
         {
-            ypa_log_out("Watching: lost the game\n");
+            ypa_log_out("Client: lost the server\n");
             _ended = true;
             return false;
         }
@@ -172,7 +246,7 @@ bool ViewClient::Update()
         if ( event.type != Event::DATA )
             continue;
 
-        // Only what the game sends: what another watcher sends isn't part
+        // Only what the server sends: what another client sends isn't part
         // of its stream
         if ( _session.Players().empty() || event.From != _session.Players().front().Id )
             continue;
@@ -187,7 +261,7 @@ bool ViewClient::Update()
     return !_ended;
 }
 
-void ViewClient::SendToGame(const std::string &msg)
+void Client::SendToServer(const std::string &msg)
 {
     if ( _ended || _session.Players().empty() )
         return;
@@ -196,18 +270,18 @@ void ViewClient::SendToGame(const std::string &msg)
     _session.Flush();
 }
 
-void ViewClient::JoinFaction(uint8_t owner)
+void Client::JoinFaction(uint8_t owner)
 {
-    std::string msg{(char)WATCHER_JOIN, (char)owner};
-    SendToGame(msg);
+    std::string msg{(char)CLIENT_JOIN, (char)owner};
+    SendToServer(msg);
 }
 
-void ViewClient::SendOrder(const World::PlayerOrder &order)
+void Client::SendOrder(const World::PlayerOrder &order)
 {
-    SendToGame(std::string(1, (char)WATCHER_ORDER) + order.Write());
+    SendToServer(std::string(1, (char)CLIENT_ORDER) + order.Write());
 }
 
-void ViewClient::SendControls(const World::PlayerControls &controls)
+void Client::SendControls(const World::PlayerControls &controls)
 {
     if ( _ended || _session.Players().empty() )
         return;
@@ -218,7 +292,7 @@ void ViewClient::SendControls(const World::PlayerControls &controls)
     while ( _controlsSent.size() > CONTROLS_RESENT )
         _controlsSent.pop_front();
 
-    std::string msg{(char)WATCHER_CONTROLS, (char)_controlsSent.size()};
+    std::string msg{(char)CLIENT_CONTROLS, (char)_controlsSent.size()};
 
     for ( const World::PlayerControls &c : _controlsSent )
         msg += c.Write();
@@ -227,7 +301,7 @@ void ViewClient::SendControls(const World::PlayerControls &controls)
     _session.Flush();
 }
 
-bool ViewClient::TakeControlledUnit(World::ControlledUnit &out)
+bool Client::TakeControlledUnit(World::ControlledUnit &out)
 {
     if ( !_unitFresh )
         return false;
@@ -237,22 +311,22 @@ bool ViewClient::TakeControlledUnit(World::ControlledUnit &out)
     return true;
 }
 
-uint32_t ViewClient::FirstStep() const
+uint32_t Client::FirstStep() const
 {
     return _frames.empty() ? 0 : _frames.front().Step;
 }
 
-uint32_t ViewClient::LastStep() const
+uint32_t Client::LastStep() const
 {
     return _frames.empty() ? 0 : _frames.back().Step;
 }
 
-int32_t ViewClient::Duration() const
+int32_t Client::Duration() const
 {
     return (LastStep() - std::min(LastStep(), _joinStep)) * World::CVStepTicks;
 }
 
-bool ViewClient::FrameAt(double step, World::Frame &out)
+bool Client::FrameAt(double step, World::Frame &out)
 {
     if ( _frames.empty() )
         return false;
@@ -273,7 +347,7 @@ bool ViewClient::FrameAt(double step, World::Frame &out)
     return true;
 }
 
-const World::Frame *ViewClient::StepFrame(uint32_t step) const
+const World::Frame *Client::StepFrame(uint32_t step) const
 {
     if ( _frames.empty() || step < FirstStep() || step > LastStep() )
         return NULL;
@@ -281,7 +355,7 @@ const World::Frame *ViewClient::StepFrame(uint32_t step) const
     return &_frames[step - FirstStep()];
 }
 
-uint64_t ViewClient::ViewHash() const
+uint64_t Client::ViewHash() const
 {
     uint64_t hash = 14695981039346656037ull;
 

@@ -6,8 +6,6 @@
 #include "includes.h"
 #include "yw_internal.h"
 #include "yw.h"
-#include "yw_net.h"
-#include "windp.h"
 #include "loaders.h"
 
 #include "yparobo.h"
@@ -180,7 +178,6 @@ int NC_STACK_ypaworld::LevelCommonLoader(TLevelDescription *mapp, int levelID, c
 
     _techUpgrades.clear();
     
-    _netEvent = TNetGameEvent();
     _countUnitsPerOwner.fill(0);
 
     _dbgTotalSquadCountMax = 0;
@@ -777,26 +774,6 @@ int NC_STACK_ypaworld::CheckSquadRetreat(NC_STACK_ypabact *commander)
             msg.priority = 40;
 
             PlaceMessage(&msg);
-
-            if ( _isNetGame  )
-            {
-                NC_STACK_ypabact *enemy = commander->GetSectorTarget(commander->_cellId);
-                if ( enemy )
-                {
-                    uamessage_logmsg logMsg;
-                    logMsg.msgID = UAMSG_LOGMSG;
-                    logMsg.owner = commander->_owner;
-                    logMsg.sender = enemy->_gid;
-                    logMsg.senderOwner = enemy->_owner;
-                    logMsg.pr1 = 0;
-                    logMsg.pr2 = 0;
-                    logMsg.pr3 = 0;
-                    logMsg.pri = 34;
-                    logMsg.id = 19;
-
-                    NetBroadcastMessage(&logMsg, sizeof(logMsg), true);
-                }
-            }
         }
         else
         {
@@ -2506,13 +2483,9 @@ void NC_STACK_ypaworld::SetupPowerStationInfo(cellArea *cell, int power)
 
 void NC_STACK_ypaworld::PlaceBuilding(const Common::Point &cellId, int ownerid2, int blg_id, int skipGuns)
 {
-    uamessage_bldVhcl bvMsg;
-
     cellArea &cell = _cells(cellId);
     World::TBuildingProto *bld = &_buildProtos[ blg_id ];
     TSectorDesc *sectp = &_secTypeArray[ bld->SecType ];
-
-    int isLocal = 1;
 
     NC_STACK_yparobo *robo = NULL;
 
@@ -2556,15 +2529,9 @@ void NC_STACK_ypaworld::PlaceBuilding(const Common::Point &cellId, int ownerid2,
         // one's sectors (owner 0) get none.
         robo = FirstHostStation(ownerid2);
 
-        if ( _isNetGame )
-        {
-            if ( robo != UserRobo() )
-                isLocal = 0;
-        }
-
         if ( !skipGuns )
         {
-            if ( ownerid2 && isLocal )
+            if ( ownerid2 )
             {
                 NC_STACK_ypagun *commander = NULL;
 
@@ -2607,16 +2574,6 @@ void NC_STACK_ypaworld::PlaceBuilding(const Common::Point &cellId, int ownerid2,
                         gun_obj->_host_station = robo;
                         gun_obj->_commandID = commandId;
 
-                        if ( _isNetGame && i < 8 )
-                        {
-                            gun_obj->_gid |= ownerid2 << 24;
-
-                            bvMsg.vhcl[i].id = gun_obj->_gid;
-                            bvMsg.vhcl[i].base = GunProto.Dir;
-                            bvMsg.vhcl[i].pos = gun_obj->_position;
-                            bvMsg.vhcl[i].protoID = GunProto.VhclID;
-                        }
-
                         if ( commander )
                         {
                             commander->AddSubject(gun_obj);
@@ -2628,15 +2585,6 @@ void NC_STACK_ypaworld::PlaceBuilding(const Common::Point &cellId, int ownerid2,
                             AddCommander(gun_obj);
                         }
                     }
-                }
-
-                if ( _isNetGame )
-                {
-                    bvMsg.msgID = UAMSG_BUILDINGVHCL;
-                    bvMsg.tstamp = _timeStamp;
-                    bvMsg.owner = ownerid2;
-
-                    NetBroadcastMessage(&bvMsg, sizeof(bvMsg), true);
                 }
             }
         }
@@ -2655,34 +2603,14 @@ void NC_STACK_ypaworld::DestroyAllGunsInSector(cellArea *cell)
     {
         int destroy = 0;
 
-        if ( _isNetGame )
+        if ( itUnit->_status != BACT_STATUS_DEAD && itUnit->_status != BACT_STATUS_BEAM && itUnit->_status != BACT_STATUS_CREATE )
         {
-            // In netgame only destroy own units
-            if ( itUnit->_owner == UserUnit()->_owner )
+            if ( itUnit->_bact_type == BACT_TYPES_GUN )
             {
-                if ( itUnit->_status != BACT_STATUS_DEAD && itUnit->_status != BACT_STATUS_BEAM && itUnit->_status != BACT_STATUS_CREATE )
-                {
-                    if ( itUnit->_bact_type == BACT_TYPES_GUN )
-                    {
-                        NC_STACK_ypagun *gun = dynamic_cast<NC_STACK_ypagun *>( itUnit );
+                NC_STACK_ypagun *gun = dynamic_cast<NC_STACK_ypagun *>( itUnit );
 
-                        if (!gun->IsRoboGun())
-                            destroy = 1;
-                    }
-                }
-            }
-        }
-        else
-        {
-            if ( itUnit->_status != BACT_STATUS_DEAD && itUnit->_status != BACT_STATUS_BEAM && itUnit->_status != BACT_STATUS_CREATE )
-            {
-                if ( itUnit->_bact_type == BACT_TYPES_GUN )
-                {
-                    NC_STACK_ypagun *gun = dynamic_cast<NC_STACK_ypagun *>( itUnit );
-
-                    if (!gun->IsRoboGun())
-                        destroy = 1;
-                }
+                if (!gun->IsRoboGun())
+                    destroy = 1;
             }
         }
 
@@ -2972,22 +2900,6 @@ void UpdateReloadRatios(NC_STACK_ypaworld *yw)
         yw->_reloadRatioClamped[i] = NC_STACK_ypaworld::ReloadRatio(yw->_countSectorsPerOwner[i], ownerPower[i]);
         yw->_reloadRatioPositive[i] = yw->_reloadRatioClamped[i];
 
-        if ( yw->_isNetGame && yw->_levelUnitLimitType == 1 )
-        {
-            // TODO(bug): Every owner i is penalised by the local player's unit count, and
-            // penalty is an int, so it stays 0 until it reaches 1 and then wipes
-            // out the 0..1 reload ratio.
-            int unitsOverLimit = yw->_countUnitsPerOwner[yw->GetPlayerOwner()] - yw->_levelUnitLimit;
-
-            if ( unitsOverLimit > 0 )
-            {
-                int penalty = (float)yw->_levelUnitLimitArg * 0.01 * (float)unitsOverLimit;
-
-                yw->_reloadRatioClamped[i] -= penalty;
-                yw->_reloadRatioPositive[i] -= penalty;
-            }
-        }
-
         yw->_reloadRatioClamped[i] = std::min(std::max(yw->_reloadRatioClamped[i], 0.0f), 1.0f);
         yw->_reloadRatioPositive[i] = std::max(yw->_reloadRatioPositive[i], 0.0f);
     }
@@ -3203,9 +3115,6 @@ void NC_STACK_ypaworld::TriggerSuperItem(int id)
 
 int HandlePause(NC_STACK_ypaworld *yw, TUpdateArgs *arg)
 {
-    if ( yw->_isNetGame )
-        return 0;
-
     if ( !yw->_gamePaused )
     {
         if ( arg->Input->HotKeyID == 32 || arg->Input->KbdLastHit == Input::KC_PAUSE )
@@ -3558,15 +3467,8 @@ void NC_STACK_ypaworld::KillUnitsInSuperBombRadius(uint8_t activate, float cente
         {
             int affected = 1;
 
-            if ( _isNetGame )
-            {
-                if ( bct->_owner != UserUnit()->_owner || bct->_owner == activate || bct->_status == BACT_STATUS_DEAD )
-                    affected = 0;
-            }
-            else if ( bct->_owner == activate || bct->_status == BACT_STATUS_DEAD )
-            {
+            if ( bct->_owner == activate || bct->_status == BACT_STATUS_DEAD )
                 affected = 0;
-            }
 
             if ( affected )
             {
@@ -3803,94 +3705,6 @@ void NC_STACK_ypaworld::EnableLevelPasses()
                 _globalMapRegions.MapRegions[ lvl ].Status = TMapRegionInfo::STATUS_ENABLED;
         }
     }
-}
-
-void NC_STACK_ypaworld::NetReleaseMissiles(NC_STACK_ypabact *bact)
-{
-    while(!bact->_missiles_list.empty())
-    {
-        NC_STACK_ypamissile *misl = bact->_missiles_list.front();
-        bact->_missiles_list.pop_front();
-        
-        if ( misl->_primTtype == BACT_TGT_TYPE_UNIT )
-        {
-            misl->_primT.pbact->DeleteAttacker(misl, 0);
-            misl->_primTtype = BACT_TGT_TYPE_NONE;
-        }
-
-        misl->CleanAttackersTarget();
-
-        misl->_parent = NULL;
-
-        MoveToDeadCache(misl);
-
-        misl->_status_flg |= BACT_STFLAG_DEATH1;
-    }
-}
-
-void NC_STACK_ypaworld::DetachFromRoboGunSlot(NC_STACK_ypabact *bct)
-{
-    if ( bct->_bact_type == BACT_TYPES_GUN )
-    {
-        NC_STACK_ypagun *gun = dynamic_cast<NC_STACK_ypagun *>( bct );
-
-        if ( gun->IsRoboGun() )
-        {
-            for (World::TRoboGun &pgun : bct->_host_station->GetGuns())
-            {
-                if ( bct == pgun.gun_obj )
-                    pgun.gun_obj = NULL;
-            }
-        }
-    }
-}
-
-void NC_STACK_ypaworld::NetRemove(NC_STACK_ypabact *bct)
-{
-    while(!bct->_kidList.empty())
-    {
-        NC_STACK_ypabact *cmnder = bct->_kidList.front();
-
-        while ( !cmnder->_kidList.empty() )
-        {
-            NC_STACK_ypabact *slave = cmnder->_kidList.front();
-
-            NetReleaseMissiles(slave);
-            slave->CleanAttackersTarget();
-            DetachFromRoboGunSlot(slave);
-
-            slave->_status_flg |= BACT_STFLAG_DEATH1;
-            slave->_status = BACT_STATUS_DEAD;
-
-            MoveToDeadCache(slave);
-        }
-
-        NetReleaseMissiles(cmnder);
-        cmnder->CleanAttackersTarget();
-        DetachFromRoboGunSlot(cmnder);
-
-        cmnder->_status_flg |= BACT_STFLAG_DEATH1;
-        cmnder->_status = BACT_STATUS_DEAD;
-
-        MoveToDeadCache(cmnder);
-    }
-
-    if ( bct->_bact_type == BACT_TYPES_ROBO )
-    {
-        NC_STACK_yparobo *robo = dynamic_cast<NC_STACK_yparobo *>(bct);
-
-        for (World::TRoboGun &gun : robo->GetGuns())
-            gun.gun_obj = NULL;
-    }
-
-    bct->CleanAttackersTarget();
-    NetReleaseMissiles(bct);
-
-    bct->_status = BACT_STATUS_DEAD;
-
-    MoveToDeadCache(bct);
-
-    bct->_status_flg |= BACT_STFLAG_DEATH1;
 }
 
 void NC_STACK_ypaworld::ProtosFreeSounds()
@@ -4155,12 +3969,7 @@ void NC_STACK_ypaworld::debug_info_draw(TInputState *inpt)
             }
 
             int this_time = _timeStamp / 1024;
-            int all_time;
-
-            if ( _isNetGame )
-                all_time = 0;
-            else
-                all_time = (_timeStamp + _playersStats[1].ElapsedTime) / 1024;
+            int all_time = (_timeStamp + _playersStats[1].ElapsedTime) / 1024;
 
             DebugInfoPrintf(
                       this,
@@ -4192,9 +4001,6 @@ void NC_STACK_ypaworld::debug_info_draw(TInputState *inpt)
             FontUA::next_line(&dbg_txt);
             
             DebugInfoPrintf(this, &dbg_txt, buf_sprintf, "prof 2d rend: %d", _profileVals[PFID_NEWGUITIME]);
-            FontUA::next_line(&dbg_txt);
-
-            DebugInfoPrintf(this, &dbg_txt, buf_sprintf, "prof net: %d", _profileVals[PFID_NETTIME]);
             FontUA::next_line(&dbg_txt);
 
             DebugInfoPrintf(this, &dbg_txt, buf_sprintf, "sec type/wtype: %d/%d", UserUnit()->_pSector->type_id, UserUnit()->_pSector->PurposeType);
@@ -4259,117 +4065,8 @@ void NC_STACK_ypaworld::debug_info_draw(TInputState *inpt)
         }
         else if ( _showDebugMode == 2 )
         {
-            if ( _GameShell && _isNetGame )
-            {
-                FontUA::next_line(&dbg_txt);
-                FontUA::next_line(&dbg_txt);
-
-                for (UserData::TNetPlayerData &pl : _GameShell->netPlayers)
-                {
-                    if ( pl.Status )
-                    {
-                        const char *factionName;
-                        const char *statusName;
-
-                        switch ( pl.Owner )
-                        {
-                        case 1:
-                            factionName = "Resistance";
-                            break;
-
-                        case 3:
-                            factionName = "Mykonier  ";
-                            break;
-
-                        case 4:
-                            factionName = "Taerkasten";
-                            break;
-
-                        case 6:
-                            factionName = "Ghorkov   ";
-                            break;
-
-                        default:
-                            factionName = "Hae?!     ";
-                            break;
-                        }
-
-                        switch ( pl.Status )
-                        {
-                        case 1:
-                            statusName = "OK";
-                            break;
-
-                        case 2:
-                            statusName = "makes trouble";
-                            break;
-
-                        case 3:
-                            statusName = "left the game";
-                            break;
-
-                        case 4:
-                            statusName = "Removed";
-                            break;
-
-                        default:
-                            statusName = "Hae?!     ";
-                            break;
-                        }
-
-                        DebugInfoPrintf(this, &dbg_txt, buf_sprintf, "%s status: %s latency: %d", factionName, statusName, pl.Latency);
-
-                        FontUA::next_line(&dbg_txt);
-                    }
-                }
-
-                FontUA::next_line(&dbg_txt);
-
-                DebugInfoPrintf(this, &dbg_txt, buf_sprintf, "net send: %d bytes/sec", _GameShell->netsend_speed);
-                FontUA::next_line(&dbg_txt);
-
-                DebugInfoPrintf(this, &dbg_txt, buf_sprintf, "net rcv: %d bytes/sec", _GameShell->netrecv_speed);
-                FontUA::next_line(&dbg_txt);
-
-                DebugInfoPrintf(this, &dbg_txt, buf_sprintf, "packet: %d bytes", _GameShell->net_packet_size);
-                FontUA::next_line(&dbg_txt);
-
-                if ( _netInfoOverkill )
-                    DebugInfoPrintf(this, &dbg_txt, buf_sprintf, "WARNING: INFO OVERKILL");
-
-                FontUA::next_line(&dbg_txt);
-
-                if ( _netDriver )
-                {
-                    int netStats[6];
-                    _netDriver->GetStats(netStats);
-
-                    FontUA::next_line(&dbg_txt);
-
-                    DebugInfoPrintf(this, &dbg_txt, buf_sprintf, "round trip: %d ms", netStats[0]);
-                    FontUA::next_line(&dbg_txt);
-
-                    DebugInfoPrintf(this, &dbg_txt, buf_sprintf, "packet loss: %d%%", netStats[1]);
-                    FontUA::next_line(&dbg_txt);
-
-                    DebugInfoPrintf(this, &dbg_txt, buf_sprintf, "packets sent: %d", netStats[2]);
-                    FontUA::next_line(&dbg_txt);
-
-                    DebugInfoPrintf(this, &dbg_txt, buf_sprintf, "packets received: %d", netStats[3]);
-                    FontUA::next_line(&dbg_txt);
-
-                    DebugInfoPrintf(this, &dbg_txt, buf_sprintf, "kb sent: %d", netStats[4]);
-                    FontUA::next_line(&dbg_txt);
-
-                    DebugInfoPrintf(this, &dbg_txt, buf_sprintf, "kb received: %d", netStats[5]);
-                    FontUA::next_line(&dbg_txt);
-                }
-            }
-            else
-            {
-                DebugInfoPrintf(this, &dbg_txt, buf_sprintf, "not a network game");
-                FontUA::next_line(&dbg_txt);
-            }
+            DebugInfoPrintf(this, &dbg_txt, buf_sprintf, "not a network game");
+            FontUA::next_line(&dbg_txt);
         }
         else if ( _showDebugMode == 3 )
         {

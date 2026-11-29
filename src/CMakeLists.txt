@@ -34,10 +34,10 @@ set(SOURCES
 	lstvw.cpp
 	main.cpp
 	IFFile.cpp
+	net/client.cpp
+	net/server.cpp
+	net/serverprocess.cpp
 	net/session.cpp
-	net/viewclient.cpp
-	net/viewserver.cpp
-	network.cpp
 	nucleas.cpp
 	obj3d.cpp
 	particle.cpp
@@ -61,7 +61,6 @@ set(SOURCES
 	system/tform.cpp
 	utils.cpp
 	wav.cpp
-	windp.cpp
 	winp.cpp
 	wintimer.cpp
 	world/analyzer.cpp
@@ -88,7 +87,7 @@ set(SOURCES
 	yw_func2.cpp
 	yw_game.cpp
 	yw_game_ui.cpp
-	yw_net.cpp
+	yw_lobby.cpp
 	yw_replay.cpp
 	yw_replayui.cpp
 	yw_replays.cpp

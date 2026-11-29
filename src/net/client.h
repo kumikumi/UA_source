@@ -1,11 +1,12 @@
-#ifndef NET_VIEWCLIENT_H_INCLUDED
-#define NET_VIEWCLIENT_H_INCLUDED
+#ifndef NET_CLIENT_H_INCLUDED
+#define NET_CLIENT_H_INCLUDED
 
 #include <cstdint>
 #include <deque>
 #include <memory>
 #include <string>
 
+#include "server.h"
 #include "session.h"
 #include "../world/playback.h"
 #include "../world/viewstream.h"
@@ -16,19 +17,52 @@ struct z_stream_s;
 namespace Net
 {
 
-// Watching a game as it's played elsewhere (--watch): joined to the game's
-// ViewServer, it reads its view stream into frames for the replay viewer,
-// keeping only the latest.
-class ViewClient : public World::FrameSource
+// Playing or watching a network game at another machine, or in a server of
+// this one (--join, and hosting): joined to the game's Server, it reads the
+// lobby, and once the game runs, its view stream into frames for the replay
+// viewer, keeping only the latest.
+class Client : public World::FrameSource
 {
 public:
-    ViewClient();
-    ~ViewClient();
+    struct Chat
+    {
+        uint32_t From = 0;
+        std::string Name;
+        std::string Text;
+    };
 
-    // Joins the game watched at the address, as name, and waits up to
-    // timeoutMs for its level and view. False, after logging why, when
-    // that doesn't come.
-    bool Join(const std::string &address, const std::string &name, uint32_t timeoutMs);
+    Client();
+    ~Client();
+
+    // Joins the game at the address as name, waiting up to timeoutMs for
+    // the server to take them in. What comes after comes with Update.
+    JoinResult Connect(const std::string &address, const std::string &name, uint32_t timeoutMs);
+
+    // Joins the game at the address, as name, and waits up to timeoutMs
+    // for the game's level and view, or for as long as it's in the lobby if
+    // inLobbyToo. False, after logging why, when that doesn't come.
+    bool Join(const std::string &address, const std::string &name, uint32_t timeoutMs, bool inLobbyToo = false);
+
+    // Who's there and what they play, once it came
+    bool HasLobby() const { return _hasLobby; }
+    const Lobby &GetLobby() const { return _lobby; }
+
+    // The client as the server knows them, in the lobby
+    uint32_t MyId() const { return _session.MyId(); }
+    const std::string &MyName() const { return _session.MyName(); }
+
+    // The lobby's messages that came since the last time
+    std::vector<Chat> TakeChat();
+
+    // In the lobby: the key of the one who starts the game, ready or not,
+    // starting it (with the key), and a message to everyone
+    void SendKey(const std::string &key);
+    void SetReady(bool ready);
+    void StartGame();
+    void SendChat(const std::string &text);
+
+    // The game's level and view came: it runs
+    bool HasView() const { return _reader.HasView(); }
 
     int Level() const { return _reader.Level(); }
     const std::string &LevelDescription() const { return _reader.LevelDescription(); }
@@ -50,8 +84,9 @@ public:
     // The game was left, or can't be reached
     bool Ended() const { return _ended; }
 
-    // Asks to play a faction (1-7) from now on, or only to watch again (0)
-    void JoinFaction(uint8_t owner);
+    // Asks to play a faction (1-7) from now on, or only to watch (0); in
+    // the lobby, the one to play once the game starts
+    void JoinFaction(uint8_t owner) override;
 
     // The player they play as, once the game says so; 0 for none
     uint32_t Player() const override { return _reader.Player(); }
@@ -88,8 +123,8 @@ protected:
     // Unpacks and reads what came; false when it doesn't read
     bool Take(const std::vector<uint8_t> &packed);
 
-    // To the game, which hosts the session
-    void SendToGame(const std::string &msg);
+    // To the server
+    void SendToServer(const std::string &msg);
 
     Session _session;
     std::unique_ptr<z_stream_s> _unpacker;
@@ -106,6 +141,9 @@ protected:
     bool _unitFresh = false; // A unit came since it was taken
     uint32_t _hashEvery = 0;
     std::vector<std::pair<uint32_t, uint64_t>> _hashes;
+    bool _hasLobby = false;
+    Lobby _lobby;
+    std::vector<Chat> _chat;
 };
 
 }

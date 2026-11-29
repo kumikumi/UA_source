@@ -96,7 +96,6 @@ enum BACT_STFLAG
     BACT_STFLAG_WAYPOINT    = 0x4000000,
     BACT_STFLAG_WAYPOINTCCL = 0x8000000,
     BACT_STFLAG_NOMSG       = 0x10000000,
-    BACT_STFLAG_DSETTED     = 0x20000000,
     BACT_STFLAG_ATTACK      = 0x40000000
 };
 
@@ -491,12 +490,10 @@ public:
     virtual void StartDestFXByType(uint8_t arg);
     virtual void CorrectPositionOnLand();
     virtual void CorrectPositionInLevelBox(void *);
-    virtual void NetUpdate(update_msg *arg);
     virtual void Release();
     virtual size_t SetStateInternal(setState_msg *arg);
     virtual void ChangeSectorEnergy(TSectorDamage *arg);
     virtual void DeadTimeUpdate(update_msg *arg);
-    virtual void NetInterpolateMotion(update_msg *arg);
     virtual size_t PathFinder(TPathRequest *arg);
     virtual size_t SetPath(TPathRequest *arg);
     
@@ -611,7 +608,6 @@ public:
 
     // Whether a weapon of these flags (TWeapProto::_weaponFlags) has no sight
     static bool NoWeaponSight(int weaponFlags);
-    void NetBroadcastReorder(NC_STACK_ypabact *bact2, int mode);
     void StartDestFX(const World::DestFX &fx);
 
     void DoTargetWaypoint();
@@ -795,9 +791,6 @@ public:
     int16_t _killer_owner;
     int16_t _reb_count;
     int _atk_ret;
-    uint32_t _lastFrmStamp;
-    mat3x3 _netDRot;
-    mat3x3 _netRotation;
     float _scale_start; // Its destruction effect, as its prototype has it
     float _scale_speed; // (DestructionScale), and the time it's run for
     float _scale_accel;

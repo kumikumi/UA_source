@@ -4,9 +4,18 @@
 #include "system/fsmgr.h"
 #include "utils.h"
 
+// A network game's server writes its own, as it runs in the same game
+// folder as the game of its host
+static std::string LogPath = "env/ypa_log.txt";
+
+void ypa_log_set_file(const std::string &path)
+{
+    LogPath = path;
+}
+
 void ypa_log__ypa_general_log()
 {
-    FSMgr::FileHandle *f = FSMgr::iDir::openFileAlloc("env/ypa_log.txt", "w");
+    FSMgr::FileHandle *f = FSMgr::iDir::openFileAlloc(LogPath, "w");
     if ( f )
     {
         f->printf("YPA General Log\n");
@@ -19,7 +28,7 @@ void ypa_log_out(const char *format, ...)
 {
     va_list va;
     va_start(va, format);
-    FSMgr::FileHandle *f = FSMgr::iDir::openFileAlloc("env/ypa_log.txt", "a");
+    FSMgr::FileHandle *f = FSMgr::iDir::openFileAlloc(LogPath, "a");
     if ( f )
     {
         f->vprintf(format, va);
@@ -59,21 +68,6 @@ void init_dinputlog()
         f->printf("YPA DirectInput log\n---------------------\n");
         delete f;
     }
-}
-
-
-void log_netlog(const char *format, ...)
-{
-    va_list va;
-    va_start(va, format);
-    FSMgr::FileHandle *f = FSMgr::iDir::openFileAlloc("env/ypa_log.txt", "a");
-    if ( f )
-    {
-        f->printf("netlog: ");
-        f->vprintf(format, va);
-        delete f;
-    }
-    va_end(va);
 }
 
 

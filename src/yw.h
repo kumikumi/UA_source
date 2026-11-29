@@ -52,15 +52,17 @@
 
 class NC_STACK_ypaworld;
 class NC_STACK_button;
-class NC_STACK_windp;
+
+namespace Net
+{
+class Client;
+class ServerProcess;
+}
 
 struct TLego;
 struct TSubSectorDesc;
 struct TSectorDesc;
 struct map_event;
-struct uamessage_base;
-struct uamessage_vhclData;
-struct uamessage_vhclDataI;
 
 
 struct TSectorCollision;
@@ -482,7 +484,6 @@ public:
     enum
     {
         NETSCREEN_MODE_SELECT = 0,
-        NETSCREEN_SESSION_SELECT = 1, // Only on dedicated server
         NETSCREEN_ENTER_NAME  = 2,
         NETSCREEN_ENTER_IP = 5,
         NETSCREEN_CHOOSE_MAP  = 3,
@@ -667,24 +668,19 @@ public:
     std::string netLevelName;
 
     std::string netPlayerName;
-    uint32_t netCRC;
-    int32_t takTime;
-    uint8_t netPlayerOwner;
-    uint8_t FreeFraction;
-    uint8_t SelectedFraction;
-    
-    bool netGameCanStart;
     bool isHost;
-    bool modemAskSession;
-
-    uint32_t msgcount;
-    bool isWelcmd;
     bool rdyStart;
-    bool remoteMode;
-    bool disconnected;
-    bool blocked;
-    
-    int32_t problemTimer;
+
+    // The network game the menus host or join: the client, in the lobby
+    // until the game runs and the replay viewer takes it over; the server
+    // this machine runs to host it; its port; the faction the command line
+    // chose (--faction, 0 to watch; -1 when the lobby's choice stands); and
+    // whether the command line hosted it, to start it at once
+    Net::Client *netClient = NULL;
+    Net::ServerProcess *netServer = NULL;
+    uint16_t netPort = 0;
+    int netFaction = -1;
+    bool netStartAtOnce = false;
 
     std::deque<std::string> msgBuffers;
     std::string lastSender;
@@ -706,55 +702,8 @@ public:
     
     std::vector< TMapDescription > mapDescriptions;
 
-    bool noSent;
-    bool sentAQ; // sended annonce of quit
-    
-    uint8_t netProblemOwner;
-    std::string netProblemName;
-    int32_t netProblem;
-    int32_t netAllOk;
-    int32_t update_time_norm;
-    int32_t flush_time_norm;
-    int32_t kickTime;
-    int32_t latencyCheck;
-    int32_t netProblemCountDown;
-    int32_t netAllOkCountDown;
-    uint32_t deadCheckTime;
-    int32_t sendScoreCountDown;
-    
-    struct TNetPlayerLobbyData
-    {
-        std::string Name;
-        std::string Msg;
-        uint8_t  NetFraction = 0;
-        bool     IsTrouble   = false;
-        uint8_t  Owner       = 0;
-        bool     Ready       = false;
-        bool     Welcomed    = false;
-        int32_t  UpdateCountDown = 0;
-        uint32_t DataChecksum   = 0;
-    };
 
-    struct TNetPlayerData
-    {
-        std::string Name;
-        uint8_t  Owner       = 0;
-        bool     Ready       = false;
-        uint8_t DestroyFlags = 0;
-        uint8_t Status       = 0;
-        bool ConnectionProblem = false;
-        uint32_t LastMessageTime = 0;
-        uint32_t TimeStamp   = 0;
-        uint32_t MessageCount = 0;
-        int32_t ProblemCountDown = 0;
-        int32_t Latency      = 0;
-    };
-    
-    
-    std::array<TNetPlayerData, World::CVFractionsCount> netPlayers;
-    std::array<TNetPlayerLobbyData, World::CVMaxNetPlayers> lobbyPlayers;
-    
-    
+
     NC_STACK_button *confirm_button;
     
     uint8_t confirmMode;
@@ -793,23 +742,6 @@ public:
     TAudioTrackDelays loadingtrack__adv;
     TAudioTrackDelays debriefingtrack__adv;
     
-    uint32_t netsend_count;
-    uint32_t netrecv_count;
-    uint32_t netrecv_time;
-    uint32_t netsend_speed;
-    uint32_t netrecv_speed;
-    uint32_t netrecv_bpsMin;
-    uint32_t netrecv_bpsMax;
-    uint32_t netrecv_bpsAvr;
-    uint32_t netsend_bpsMin;
-    uint32_t netsend_bpsMax;
-    uint32_t netsend_bpsAvr;
-    uint32_t net_gcnt;
-    uint32_t net_packet_size;
-    uint32_t net_packet_min;
-    uint32_t net_packet_max;
-    uint32_t net_packet_cnt;
-    uint32_t net_packet_avr;
 
 public:
     void clear();
@@ -835,21 +767,26 @@ public:
     void ExitFromLanguageMenu();
 
     void GameShellUiHandleInput();
-    void NetCallsignChosen();
-    bool StartNetworkGame(int hostLevel, const std::string &address, const std::string &callsign);
-    void ConnectToServer(std::string connStr);
     void ShowToolTip(int id);
-    void ExitFromNetworkToMain();
-    void yw_NetPrintStartInfo();
 
+    // The network screens and the lobby (yw_lobby.cpp)
+    void NetModeChosen();
+    void NetCallsignChosen();
+    bool StartNetworkGame(int hostLevel, uint16_t port, const std::string &address, const std::string &callsign, int faction);
+    void ConnectToServer(std::string address);
     void AfterMapChoose();
-    void yw_NetOKProvider();
-    void yw_JoinNetGame();
-    void JoinLobbyLessGame();
-    void LogNetStatistics();
-    void yw_FractionInit();
-    void yw_netcleanup();
+    void UpdateNetwork();
+    void LobbyChooseFaction(uint8_t owner);
+    void LobbyCycleOtherChoice();
+    void LobbySetReady(bool ready);
+    void LobbySendChat();
     void StartNetGame();
+    std::string LobbyOtherChoiceText() const;
+    static std::string LobbyFactionName(uint8_t owner);
+    std::unique_ptr<Net::Client> TakeNetClient();
+    void CloseNetwork();
+    void LeaveNetwork();
+    void ExitFromNetworkToMain();
     void HideConfirmDialog();
     void ShowOptionsMenu();
     void GameShellUiOpenNetwork();
@@ -1904,14 +1841,6 @@ public:
         uint8_t BuildID = 0;
     };
     
-    struct TNetGameEvent
-    {
-        int8_t EventType = 0;
-        uint32_t TimeStamp = 0;
-        std::string PlayerName;
-        std::string Player2Name;
-    };
-
 public:
     virtual size_t Init(IDVList &stak);
     virtual size_t Deinit();
@@ -2035,7 +1964,6 @@ public:
     // with DOACTION_ADD_UNIT1/2 or DOACTION_6); with more units than the
     // network game's limit, more
     int OrderCost(uint8_t owner, int action, int proto);
-    float UnitLimitCostFactor(uint8_t owner);
 
     // What beaming a host station costs, from where it is to a point of a
     // sector
@@ -2129,17 +2057,20 @@ public:
     // stepped (yw_replay.cpp)
     bool StartReplay(const std::string &path, uint32_t startStep = 0);
 
-    // Or a game as it's played elsewhere, live (Net::ViewClient), shown a
+    // Or a game as it's played elsewhere, live (Net::Client), shown a
     // little behind its latest step
     bool StartWatching(std::unique_ptr<World::FrameSource> source, int level, const std::string &levelDescription);
     void ReplayFrame(TUpdateArgs *arg);
     bool LeavingReplay() const { return _replayLeave; }
 
-    // Playing the game watched live with the game's interface, which then
+    // Playing the network game with the game's interface, which then
     // takes the input a step at a time (PlayStep), as in a level; frames
     // drawn are fraction of the way from the step before the last to the
     // last, as the unit the player drives is
     bool PlayingLive() const { return _replay && _replayPlaying; }
+
+    // Watching or playing a network game, as opposed to a replay
+    bool PlayingNetworkGame() const { return _replay && _replay->Live(); }
     void PlayStep(TInputState *inpt);
     void SetPlayStepFraction(float fraction) { _playStepFraction = fraction; }
     void EndReplay();
@@ -2182,12 +2113,9 @@ public:
     // its sectors against the power of its power stations
     static float ReloadRatio(int sectors, int stationPower);
     virtual void HandleRoboDestroyed(TRoboDestroyed *arg);
-    virtual size_t CreateNetLevel(TLevelLoadRequest *arg);
     // A force feedback effect of a unit, played for the player here only
     // when it's the unit they control
     virtual void FFeedback_Play(NC_STACK_ypabact *unit, TFFeedbackEffect *arg);
-    virtual bool NetSendMessage(uamessage_base *data, size_t dataSize, const std::string &recvID, bool garantee);
-    virtual bool NetBroadcastMessage(uamessage_base *data, size_t dataSize, bool garantee);
 
     virtual size_t AdvancedCreateLevel(TLevelLoadRequest *arg);
     void ScoreEvent(const World::History::Event &event);
@@ -2280,7 +2208,6 @@ public:
     virtual int getYW_screenH();
     virtual TLevelInfo &GetLevelInfo();
     virtual int getYW_destroyFX();
-    virtual NC_STACK_windp *getYW_pNET();
     virtual int getYW_invulnerable();
 
 protected:
@@ -2361,6 +2288,10 @@ public:
     int CreateBriefingTextList();
     void RelayoutBriefingTextList();
     void yw_ActivateWunderstein(cellArea *cell, int gemid);
+    void ActivateNetworkGem(cellArea *cell, int gemId);
+    void RevokeNetworkGem(cellArea *cell, int gemId);
+    void ActivateTechUpgrade(cellArea *cell, int x, int y);
+    bool IsNetworkLevel() const;
     void yw_InitTechUpgradeBuildings();
     
     void DoSectorsEnergyRecalc();
@@ -2411,11 +2342,6 @@ public:
     
     //PRT - Position Robo Target
     
-    void yw_processVhclDataMsgs(uamessage_vhclDataI *msg, NC_STACK_ypabact *host_node);
-    NC_STACK_ypabact * yw_getHostByOwner(uint8_t owner);
-    void yw_netApplyVhclDataI(NC_STACK_ypabact *bact, uamessage_vhclDataI *dat, int id, uint32_t timestamp);
-    void NetRemove(NC_STACK_ypabact *bct);
-    void NetReleaseMissiles(NC_STACK_ypabact *bact);
     void DetachFromRoboGunSlot(NC_STACK_ypabact *bct);
     void BriefingSetObject(const TBriefObject &obj, bool doAdd);
     
@@ -2426,7 +2352,6 @@ public:
     
     
     bool yw_createRobos(const std::vector<MapRobo> &Robos, int playerOwner);
-    bool yw_NetSetHostStations(const std::vector<MapRobo> &Robos);
     void yw_InitSquads(const std::vector<MapSquad> &squads);
     
     
@@ -2452,7 +2377,6 @@ public:
     void ProfileCalcValues();
     
     
-    void SendCRC(int lvlid);
     
     
     void ScoreKill(NC_STACK_ypabact *bact);
@@ -2496,7 +2420,6 @@ public:
     
     void HandleWorldMouse(TInputState *arg);
     void UpdateActionEnergyCost();
-    float GetUnitLimitCostFactor();
     
     int SquadManagerBeginDrag(TClickBoxInf *winpt);
     void yw_SMAN_MouseSelect(TClickBoxInf *winp);
@@ -2568,7 +2491,6 @@ public:
     int yw_MouseFindCreationPoint(TClickBoxInf *winp);
     
     void OpenConfirmDialog(const std::string &text, GuiBase *lstvw);
-    void NetSendExitMsg(uint8_t normExit);
     void ConfirmOpenHelp(const std::string &url);
     
     void LoadKeyNames();
@@ -2867,8 +2789,8 @@ public:
 
     // Whether what happens to units in this world counts: their messages to
     // the player, the energy they gain and lose, and with it their lives,
-    // and a car's kamikaze blast. Not in the world of a game watched, which
-    // happens elsewhere: a unit driven here ahead of the game
+    // and a car's kamikaze blast. Not in the world of a replay or network game,
+    // which happens elsewhere: a unit driven here ahead of the game
     // (World::Prediction) only moves and fires.
     bool _decides = true;
     
@@ -3008,7 +2930,7 @@ public:
     void OpenReplayWindows();
     World::Frame _replayFrame; // The last drawn, for the input of the next
 
-    // Playing a game watched live (FrameSource::Player): the game's own
+    // Playing a network game (FrameSource::Player): the game's own
     // interface, on the frames shown, its orders sent to the game
     bool _replayPlaying = false;
     bool _playStepped = false;     // Its interface stepped since it began
@@ -3080,8 +3002,6 @@ public:
     int32_t _stoudsonCenterVehicleId = 0; // Not used :-/
     
     bool _prepareDebrief = false; // prepare debrief and do it? or exit without
-    bool _gameWasNetGame = false;
-    uint8_t _userOwnerIdWasInNetGame = 0;
     
     Common::PlaneBytes _lvlTypeMap;
     Common::PlaneBytes _lvlOwnMap;
@@ -3126,24 +3046,8 @@ public:
     float _ffPeriod = 0.0;
     float _ffMagnitude = 0.0;
     
-    NC_STACK_windp *_netDriver = NULL;
-    uint32_t _netUpdateTimeStamp = 0;
-    bool _isNetGame = false;
-    bool _isNetGameStarted = false;
-    int32_t _netFlushTimer = 0;
-
-    bool _netInfoOverkill = false;
-
-    int32_t _netStartTimer = 0;
-    
-    std::string _netTcpAddress; // your tcp address string (for printing)
-
-    bool _netExclusiveGem = false;
-
     int32_t _aiTimeline = 600000;  // game.timeline until the profile sets it
     bool _moviesEnabled = true;    // gfx.movie_player until the profile sets it
-    
-    bool _netChatSystem = false;
 
     
     enum PFID
@@ -3196,16 +3100,9 @@ public:
     float _maxImpulse = 0.0;
     
 
-    TNetGameEvent _netEvent;
     
     
     float _vehicleSectorRatio = 0.0; // not used
-    uint32_t _defaultUnitLimit = 0;
-    uint32_t _defaultUnitLimitArg = 0;
-    uint32_t _defaultUnitLimitType = 0;
-    uint32_t _levelUnitLimit = 0;
-    uint32_t _levelUnitLimitArg = 0;
-    uint32_t _levelUnitLimitType = 0;
     
     int16_t _kbdLastKeyHit = Input::KC_NONE;
     int32_t _tipOfDayId = 0;

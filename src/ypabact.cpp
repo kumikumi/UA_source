@@ -9,7 +9,6 @@
 #include "yparobo.h"
 #include "ypamissile.h"
 #include "world/state.h"
-#include "yw_net.h"
 
 #include "log.h"
 
@@ -112,7 +111,6 @@ NC_STACK_ypabact::NC_STACK_ypabact()
     _killer_owner = 0;
     _reb_count = 0;
     _atk_ret = 0;
-    _lastFrmStamp = 0;
     _scale_start = 0.0;
     _scale_speed = 0.0;
     _scale_accel = 0.0;
@@ -2805,21 +2803,6 @@ void NC_STACK_ypabact::Die()
     int maxy = _world->getYW_mapSizeY();
     int maxx = _world->getYW_mapSizeX();
 
-    uamessage_dead deadMsg;
-    deadMsg.msgID = UAMSG_DEAD;
-    deadMsg.owner = _owner;
-    deadMsg.id = _gid;
-    deadMsg.newParent = 0;
-    deadMsg.landed = 0;
-    deadMsg.classID = _bact_type;
-
-    if ( _killer )
-        deadMsg.killer = _killer->_gid;
-    else
-        deadMsg.killer = 0;
-
-    deadMsg.killerOwner = _killer_owner;
-
     NC_STACK_ypabact *deputy = NULL;
 
     if (!_kidList.empty())
@@ -2881,12 +2864,6 @@ void NC_STACK_ypabact::Die()
 
             deputy->_commandID = _commandID;
             deputy->_aggr = _aggr;
-
-            if ( _world->_isNetGame )
-            {
-                if (_owner)
-                    deadMsg.newParent = deputy->_gid;
-            }
         }
         else
         {
@@ -3031,12 +3008,6 @@ void NC_STACK_ypabact::Die()
             stateMsg.setFlags = BACT_STFLAG_DEATH2;
 
             SetStateInternal(&stateMsg);
-
-            if ( _world->_isNetGame )
-            {
-                if (_owner)
-                    deadMsg.landed = 1;
-            }
         }
     }
 
@@ -3046,15 +3017,6 @@ void NC_STACK_ypabact::Die()
         {
             if ( _parent )
                 setBACT_inputting(false, NULL);
-        }
-    }
-
-    if ( _world->_isNetGame )
-    {
-        if ( _owner )
-        {
-            if ( _bact_type != BACT_TYPES_ROBO )
-                _world->NetBroadcastMessage(&deadMsg, sizeof(deadMsg), true);
         }
     }
 
@@ -3078,24 +3040,7 @@ void NC_STACK_ypabact::SetState(setState_msg *arg)
     }
     else
     {
-        int changed = SetStateInternal(arg);
-
-        if ( _world->_isNetGame )
-        {
-            if ( changed && _owner && _bact_type != BACT_TYPES_MISSLE )
-            {
-                uamessage_setState ssMsg;
-                ssMsg.msgID = UAMSG_SETSTATE;
-                ssMsg.owner = _owner;
-                ssMsg.id = _gid;
-                ssMsg.newStatus = arg->newStatus;
-                ssMsg.setFlags = arg->setFlags;
-                ssMsg.unsetFlags = arg->unsetFlags;
-                ssMsg.classID = _bact_type;
-
-                _world->NetBroadcastMessage(&ssMsg, sizeof(ssMsg), true);
-            }
-        }
+        SetStateInternal(arg);
     }
 }
 
@@ -3248,9 +3193,6 @@ size_t NC_STACK_ypabact::LaunchMissile(TMissileLaunch *arg)
             }
         }
 
-        uamessage_newWeapon wpnMsg;
-        wpnMsg.targetPos = arg->tgt_pos;
-
         if ( missileType == 2 )
         {
             wobj->_primTtype = BACT_TGT_TYPE_DRCT;
@@ -3261,29 +3203,6 @@ size_t NC_STACK_ypabact::LaunchMissile(TMissileLaunch *arg)
         _weapon_time = arg->g_time;
 
         SFXEngine::SFXe.startSound(&wobj->_soundcarrier, 1);
-
-        if ( _world->_isNetGame )
-        {
-            wobj->_gid |= _owner << 24;
-
-            wpnMsg.msgID = UAMSG_NEWWEAPON;
-            wpnMsg.owner = _owner;
-            wpnMsg.id = wobj->_gid;
-            wpnMsg.launcher = _gid;
-            wpnMsg.type = arg->weapon;
-            wpnMsg.pos = spawn.pos;
-            wpnMsg.flags = 0;
-            wpnMsg.dir = wobj->_fly_dir * wobj->_fly_dir_length;
-            wpnMsg.targetType = wobj->_primTtype;
-
-            if ( wobj->_primTtype == BACT_TGT_TYPE_UNIT )
-            {
-                wpnMsg.target = wobj->_primT.pbact->_gid;
-                wpnMsg.targetOwner = wobj->_primT.pbact->_owner;
-            }
-
-            _world->NetBroadcastMessage(&wpnMsg, sizeof(wpnMsg), true);
-        }
 
         if ( arg->flags & 1 )
         {
@@ -3502,58 +3421,26 @@ void NC_STACK_ypabact::ModifyEnergy(TEnergyChange *arg)
             return;
     }
     
-    bool isNetGame = false;
-    if (_world && _world->_isNetGame)
-        isNetGame = true;
-    
-    bool friendlyFire = false;
-    if (!arg->unit || _owner == arg->unit->_owner)
-        friendlyFire = true;
+    _energy += arg->energy;
 
-    if ( isNetGame && friendlyFire == false )
+    if ( _energy <= 0 )
     {
-        uamessage_vhclEnergy vhclEnrgy;
-        vhclEnrgy.msgID = UAMSG_VHCLENERGY;
-        vhclEnrgy.owner = _owner;
-        vhclEnrgy.id = _gid;
-        vhclEnrgy.energy = arg->energy;
-
         if ( arg->unit )
-        {
-            vhclEnrgy.killer = arg->unit->_gid;
-            vhclEnrgy.killerOwner = arg->unit->_owner;
-        }
+            _killer_owner = arg->unit->_owner;
         else
-        {
-            vhclEnrgy.killer = 0;
-            vhclEnrgy.killerOwner = 0;
-        }
+            _killer_owner = arg->killerOwner;
 
-        _world->NetBroadcastMessage(&vhclEnrgy, sizeof(vhclEnrgy), true);
-    }
-    else
-    {
-        _energy += arg->energy;
+        _killer = arg->unit;
+        _status_flg &= ~BACT_STFLAG_LAND;
 
-        if ( _energy <= 0 )
-        {
-            if ( arg->unit )
-                _killer_owner = arg->unit->_owner;
-            else
-                _killer_owner = arg->killerOwner;
+        setState_msg stateMsg;
+        stateMsg.newStatus = BACT_STATUS_DEAD;
+        stateMsg.unsetFlags = 0;
+        stateMsg.setFlags = 0;
 
-            _killer = arg->unit;
-            _status_flg &= ~BACT_STFLAG_LAND;
+        SetState(&stateMsg);
 
-            setState_msg stateMsg;
-            stateMsg.newStatus = BACT_STATUS_DEAD;
-            stateMsg.unsetFlags = 0;
-            stateMsg.setFlags = 0;
-
-            SetState(&stateMsg);
-
-            Die();
-        }
+        Die();
     }
 }
 
@@ -4087,21 +3974,6 @@ size_t NC_STACK_ypabact::CollisionWithBact(int arg)
                         if ( _world->_GameShell )
                             SFXEngine::SFXe.startSound(&_world->_GameShell->samples1_info, World::SOUND_ID_PLASMA);
 
-                        if ( _world->_isNetGame )
-                        {
-                            uamessage_endPlasma epMsg;
-                            epMsg.msgID = UAMSG_ENDPLASMA;
-                            epMsg.owner = bnode->_owner;
-                            epMsg.id = bnode->_gid;
-
-                            _world->NetBroadcastMessage(&epMsg, sizeof(epMsg), true);
-
-                            if ( bnode->_owner != _owner )
-                            {
-                                bnode->_vp_extra[0].flags = 0;
-                                bnode->_vp_extra[0].model = NULL;
-                            }
-                        }
                         break;
                     }
                 }
@@ -4826,10 +4698,6 @@ void NC_STACK_ypabact::Renew()
     _killer_owner = 0;
     _reb_count = 0;
     _atk_ret = 0;
-
-    _lastFrmStamp = 0;
-    _netDRot = mat3x3();
-    _netRotation = mat3x3();
 
     _scale_start = 0.0;
     _scale_speed = 0.0;
@@ -5650,11 +5518,6 @@ void NC_STACK_ypabact::StuckFree(update_msg *arg)
 
 size_t NC_STACK_ypabact::FireMinigun(TMinigunShot *arg)
 {
-    int isNetGame = 0;
-
-    if ( _world->_isNetGame )
-        isNetGame = 1;
-
     if ( _mgun == -1 )
         return 0;
 
@@ -5830,7 +5693,7 @@ size_t NC_STACK_ypabact::FireMinigun(TMinigunShot *arg)
 
     int userControlled = getBACT_inputting();
 
-    if ( (userControlled || _world->IsNearViewer(this)) && !isNetGame )
+    if ( userControlled || _world->IsNearViewer(this) )
     {
         int shotInterval;
 
@@ -6338,34 +6201,6 @@ NC_STACK_ypabact *PassGroupToNewLeader(NC_STACK_ypabact *bact, int nearestToTarg
     return NULL;
 }
 
-void NC_STACK_ypabact::NetBroadcastReorder(NC_STACK_ypabact *bact2, int mode)
-{
-    if ( _world->_isNetGame )
-    {
-        static uamessage_reorder ordMsg;
-
-        ordMsg.comm = bact2->_gid;
-        ordMsg.num = 0;
-        ordMsg.commID = bact2->_commandID;
-
-        for ( NC_STACK_ypabact* &bct : bact2->_kidList )
-        {
-            if ( ordMsg.num < 500 )
-            {
-                ordMsg.units[ordMsg.num] = bct->_gid;
-                ordMsg.num++;
-            }
-        }
-
-        ordMsg.owner = _owner;
-        ordMsg.sz = (char *)&ordMsg.units[ordMsg.num] - (char *)&ordMsg;
-        ordMsg.mode = mode;
-        ordMsg.msgID = UAMSG_REORDER;
-
-        _world->NetBroadcastMessage(&ordMsg, ordMsg.sz, true);
-    }
-}
-
 void NC_STACK_ypabact::ReorganizeGroup(TReorgOrder *arg)
 {
     switch ( arg->mode )
@@ -6397,7 +6232,6 @@ void NC_STACK_ypabact::ReorganizeGroup(TReorgOrder *arg)
                 }
 
                 CopyTargetOf(arg->unit);
-                NetBroadcastReorder(arg->unit, 1);
             }
         }
         break;
@@ -6434,7 +6268,6 @@ void NC_STACK_ypabact::ReorganizeGroup(TReorgOrder *arg)
                     }
 
                     _commandID = arg->unit->_commandID;
-                    NetBroadcastReorder(this, 2);
                 }
                 else
                 {
@@ -6444,7 +6277,6 @@ void NC_STACK_ypabact::ReorganizeGroup(TReorgOrder *arg)
                         _commandID = _world->_nextCommandId;
                         _world->_nextCommandId++;
                     }
-                    NetBroadcastReorder(this, 2);
                 }
             }
         }
@@ -6459,10 +6291,7 @@ void NC_STACK_ypabact::ReorganizeGroup(TReorgOrder *arg)
         {
             if ( IsCommander() )
             {
-                NC_STACK_ypabact *newLeader = PassGroupToNewLeader(this, 0);
-
-                if ( newLeader )
-                    NetBroadcastReorder(newLeader, 13);
+                PassGroupToNewLeader(this, 0);
             }
             else
             {
@@ -6470,30 +6299,19 @@ void NC_STACK_ypabact::ReorganizeGroup(TReorgOrder *arg)
             }
 
             _commandID = _world->_nextCommandId;
-
-            if (_world->_isNetGame)
-                _commandID |= _owner << 24;
-
             _world->_nextCommandId++;
-            NetBroadcastReorder(this, 3);
         }
         break;
 
     case 4:
         if ( arg->unit->IsCommander() )
-        {
-            NC_STACK_ypabact *newLeader = PassGroupToNewLeader(arg->unit, 0);
-
-            if ( newLeader )
-                NetBroadcastReorder(newLeader, 14);
-        }
+            PassGroupToNewLeader(arg->unit, 0);
 
         AddSubject(arg->unit);
 
         arg->unit->_commandID = _commandID;
 
         arg->unit->CopyTargetOf(this);
-        NetBroadcastReorder(this, 4);
         break;
 
     case 6:
@@ -6508,8 +6326,6 @@ void NC_STACK_ypabact::ReorganizeGroup(TReorgOrder *arg)
             {
                 newLeader->AddSubject(this);
                 newLeader->_commandID = _commandID;
-
-                NetBroadcastReorder(newLeader, 6);
             }
         }
     }
@@ -7070,149 +6886,10 @@ void NC_STACK_ypabact::CorrectPositionInLevelBox(void *)
     }
 }
 
-void ypabact_NetUpdate_VPHACKS(NC_STACK_ypabact *bact, update_msg *upd)
-{
-    if ( bact->_vp_extra_mode == 1 )
-    {
-        ShrinkAndSpinPlasma(bact, NC_STACK_ypabact::PlasmaDuration(bact->_energy_max), upd->frameTime);
-        bact->_scale_time -= upd->frameTime;
-
-        if ( bact->_scale_time < 0 )
-            bact->_vp_extra[0].model = NULL;
-    }
-
-    if ( bact->_vp_extra_mode == 2 )
-    {
-        NC_STACK_yparobo *roboo = dynamic_cast<NC_STACK_yparobo *>(bact);
-
-        if (roboo)
-        {
-            roboo->_roboBeamTimePre -= upd->frameTime;
-            if ( roboo->_roboBeamTimePre <= 0 )
-            {
-                roboo->_roboBeamTimePre = 0;
-                SFXEngine::SFXe.startSound(&bact->_soundcarrier, 10);
-
-                roboo->_roboState &= ~NC_STACK_yparobo::ROBOSTATE_MOVE;
-                bact->_vp_extra[0].flags = 0;
-                bact->_vp_extra[1].flags = 0;
-            }
-            else
-            {
-                if ( roboo->_roboBeamFXTime <= 0 )
-                {
-                    if ( bact->_vp_extra[0].flags & EVPROTO_FLAG_ACTIVE )
-                    {
-                        roboo->_roboBeamFXTime = roboo->_roboBeamTimePre / 10;
-                        bact->_vp_extra[0].flags &= ~EVPROTO_FLAG_ACTIVE;
-                    }
-                    else
-                    {
-                        roboo->_roboBeamFXTime = (1500 - roboo->_roboBeamTimePre) / 10;
-                        bact->_vp_extra[0].pos = bact->_position;
-                        bact->_vp_extra[0].rotate = bact->_rotation;;
-                        bact->_vp_extra[0].flags = 3;
-                        bact->_vp_extra[0].scale = 1.25;
-                        bact->_vp_extra[0].model = bact->_vp_genesis;
-                    }
-
-                    if ( roboo->_vp_extra[1].flags & EVPROTO_FLAG_ACTIVE )
-                    {
-                        roboo->_roboBeamFXTime = roboo->_roboBeamTimePre / 10;
-                        bact->_vp_extra[1].flags &= ~EVPROTO_FLAG_ACTIVE;
-                    }
-                    else
-                    {
-                        roboo->_roboBeamFXTime = (1500 - roboo->_roboBeamTimePre) / 10;
-                        bact->_vp_extra[1].pos = roboo->_roboBeamPos;
-                        bact->_vp_extra[1].rotate = bact->_rotation;
-                        bact->_vp_extra[1].flags = 1;
-                        bact->_vp_extra[1].model = bact->_vp_genesis;
-                    }
-                }
-                roboo->_roboBeamFXTime -= upd->frameTime;
-            }
-
-        }
-    }
-}
-
-void NC_STACK_ypabact::NetUpdate(update_msg *upd)
-{
-    ypabact_NetUpdate_VPHACKS(this, upd);
-
-    TSectorInfo sectorInfo;
-    sectorInfo.pos_x = _position.x;
-    sectorInfo.pos_z = _position.z;
-    if ( !_world->GetSectorInfo(&sectorInfo) )
-    {
-        FixBeyondTheWorld();
-
-        sectorInfo.pos_x = _position.x;
-        sectorInfo.pos_z = _position.z;
-        _world->GetSectorInfo(&sectorInfo);
-    }
-
-    cellArea *oldSect = _pSector;
-
-    _cellId = sectorInfo.CellId;
-    _pSector = sectorInfo.pcell;
-
-    if ( oldSect != sectorInfo.pcell )
-    {
-        _cellRef.Detach();
-        _cellRef = _pSector->unitsList.push_back(this);
-    }
-
-    _clock += upd->frameTime;
-
-    NetInterpolateMotion(upd);
-
-    for ( NC_STACK_ypamissile* misl : Utils::IterateListCopy<NC_STACK_ypamissile *>(_missiles_list) )
-    {
-        misl->SetLauncherBact(this);
-        misl->Update(upd);
-    }
-
-    ReleaseExpiredMissiles(this);
-
-    int units_cnt = upd->units_count;
-
-    upd->units_count = 0;
-
-    for (NC_STACK_ypabact* bct : _kidList.safe_iter())
-    {
-        bct->NetUpdate(upd);
-        upd->units_count++;
-    }
-
-    upd->units_count = units_cnt;
-
-    _soundcarrier.Position = _position;
-    _soundcarrier.Vector = _fly_dir * _fly_dir_length;
-
-    SFXEngine::SFXe.UpdateSoundCarrier(&_soundcarrier);
-}
-
-
 void NC_STACK_ypabact::Release()
 {
     if ( _owner )
     {
-        if ( _world->_isNetGame )
-        {
-            if ( _bact_type != BACT_TYPES_MISSLE )
-            {
-                uamessage_destroyVhcl destrMsg;
-
-                destrMsg.msgID = UAMSG_DESTROYVHCL;
-                destrMsg.owner = _owner;
-                destrMsg.id = _gid;
-                destrMsg.type = _bact_type;
-
-                _world->NetBroadcastMessage(&destrMsg, sizeof(destrMsg), true);
-            }
-        }
     }
 
     _world->MoveToDeadCache(this);
@@ -7545,34 +7222,6 @@ void NC_STACK_ypabact::ChangeSectorEnergy(TSectorDamage *arg)
     arg->OwnerID = World::OWNER_RECALC;
 
     _world->DamageSectorBuilding(arg);
-
-    TSectorInfo sectorInfo;
-    sectorInfo.pos_x = arg->pos.x;
-    sectorInfo.pos_z = arg->pos.z;
-
-    int sectorOwner;
-
-    if ( _world->GetSectorInfo(&sectorInfo) )
-        sectorOwner = sectorInfo.pcell->owner;
-    else
-        sectorOwner = 0;
-
-    if ( _world->_isNetGame )
-    {
-        uamessage_sectorEnergy seMsg;
-        seMsg.msgID = UAMSG_SECTORENERGY;
-        seMsg.owner = _owner;
-        seMsg.pos = arg->pos;
-        seMsg.energy = arg->energy;
-        seMsg.sectOwner = sectorOwner;
-
-        if ( arg->unit )
-            seMsg.whoHit = arg->unit->_gid;
-        else
-            seMsg.whoHit = 0;
-
-        _world->NetBroadcastMessage(&seMsg, sizeof(seMsg), true);
-    }
 }
 
 void ShrinkAndSpinPlasma(NC_STACK_ypabact *bact, int plasmaDuration, int frameTime)
@@ -7636,20 +7285,6 @@ void NC_STACK_ypabact::DeadTimeUpdate(update_msg *arg)
                 _vp_extra[0].rotate = _rotation;
                 _vp_extra[0].model = _vp_genesis;
                 _vp_extra[0].flags |= (EVPROTO_FLAG_ACTIVE | EVPROTO_FLAG_SCALE);
-
-                if ( _world->_isNetGame )
-                {
-                    uamessage_startPlasma splMsg;
-                    splMsg.msgID = UAMSG_STARTPLASMA;
-                    splMsg.owner = _owner;
-                    splMsg.scale = PlasmaStartScale;
-                    splMsg.time = plasmaDuration;
-                    splMsg.id = _gid;
-                    splMsg.pos = _position;
-                    splMsg.dir = _rotation;
-
-                    _world->NetBroadcastMessage(&splMsg, sizeof(splMsg), true);
-                }
             }
         }
         else if ( _yls_time <= 0 )
@@ -7667,51 +7302,6 @@ void NC_STACK_ypabact::DeadTimeUpdate(update_msg *arg)
         crashStep.frameTime = arg->frameTime;
 
         CrashOrLand(&crashStep);
-    }
-}
-
-void NC_STACK_ypabact::NetInterpolateMotion(update_msg *upd)
-{
-    float ftime = upd->frameTime * 0.001;
-
-    if ( 0.001 * (upd->gTime - _lastFrmStamp) > 0.0 )
-    {
-        // Interpolate rotation
-        _rotation += _netDRot * ftime;
-
-        vec3d axis = _rotation.AxisX();
-
-        if (axis.normalise() > 0.0001)
-            _rotation.SetX( axis );
-        else
-            _rotation.SetX( vec3d::OX(1.0) );
-
-        axis = _rotation.AxisY();
-
-        if (axis.normalise() > 0.0001)
-            _rotation.SetY( axis );
-        else
-            _rotation.SetY( vec3d::OY(1.0) );
-
-        // Get "90 - angle" between interpolated X and Y
-        float as = C_PI_2 - clp_acos( _rotation.AxisX().dot( _rotation.AxisY() ));
-
-        // Calculate correction axis
-        vec3d axs = _rotation.AxisX() * _rotation.AxisY();
-
-        // FIX MY MATH ?
-        // axs must be 1.0 normalised?
-
-        // Rotate Y axis for 90" between X and Y
-        vec3d newY = mat3x3::AxisAngle(axs, -as).Transform( _rotation.AxisY() );
-
-        _rotation.SetY( newY );
-
-        _rotation.SetZ( _rotation.AxisX() * _rotation.AxisY() );
-
-        _position += _fly_dir * (_fly_dir_length * ftime * 6.0);
-
-        CorrectPositionInLevelBox(NULL);
     }
 }
 
@@ -8025,8 +7615,6 @@ size_t NC_STACK_ypabact::SetPath(TPathRequest *arg)
 
 void NC_STACK_ypabact::setBACT_viewer(bool vwr, World::Player *player)
 {
-    uamessage_viewer viewMsg;
-
     if ( vwr )
     {
         if ( player->Unit && player->Unit->_bact_type != BACT_TYPES_MISSLE )
@@ -8035,9 +7623,6 @@ void NC_STACK_ypabact::setBACT_viewer(bool vwr, World::Player *player)
         _world->SetPlayerUnit(player, this);
 
         _oflags |= BACT_OFLAG_VIEWER;
-
-        if ( _world->_isNetGame )
-            viewMsg.view = 1;
 
         if ( _bact_type == BACT_TYPES_BACT && !(_status_flg & BACT_STFLAG_LAND) && _status == BACT_STATUS_NORMAL )
             _thraction = _force;
@@ -8050,9 +7635,6 @@ void NC_STACK_ypabact::setBACT_viewer(bool vwr, World::Player *player)
             return;
 
         _oflags &= ~BACT_OFLAG_VIEWER;
-
-        if ( _world->_isNetGame )
-            viewMsg.view = 0;
 
         SFXEngine::SFXe.stopSound(&_soundcarrier, 8);
 
@@ -8072,22 +7654,6 @@ void NC_STACK_ypabact::setBACT_viewer(bool vwr, World::Player *player)
                     CopyTargetOf(_parent);
             }
         }
-    }
-
-    if ( _world->_isNetGame ) // Network message send routine?
-    {
-        viewMsg.msgID = UAMSG_VIEWER;
-        viewMsg.owner = _owner;
-        viewMsg.classID = _bact_type;
-        viewMsg.id = _gid;
-
-        if ( viewMsg.classID == BACT_TYPES_MISSLE )
-        {
-            NC_STACK_ypamissile *miss = dynamic_cast<NC_STACK_ypamissile *>(this);
-            viewMsg.launcher = miss->GetLauncherBact()->_gid;
-        }
-
-        _world->NetBroadcastMessage(&viewMsg, sizeof(viewMsg), true);
     }
 }
 

@@ -3,12 +3,11 @@
 
 #include "includes.h"
 #include "yw.h"
+#include "net/client.h"
 #include "yw_internal.h"
 #include "font.h"
 #include "button.h"
 
-#include "yw_net.h"
-#include "windp.h"
 
 #include <math.h>
 
@@ -629,13 +628,14 @@ void NC_STACK_ypaworld::PlayIntroMovie()
 
 
 
+// The levels a network game can be hosted on: any
 void CollectNetworkLevels(UserData *usr)
 {
     usr->mapDescriptions.clear();
     
     for (size_t i = 0; i < usr->p_YW->_globalMapRegions.MapRegions.size(); i++)
     {
-        if (usr->p_YW->_globalMapRegions.MapRegions[i].Status == TMapRegionInfo::STATUS_NETWORK)
+        if (usr->p_YW->_globalMapRegions.MapRegions[i].Status != TMapRegionInfo::STATUS_NONE)
             usr->mapDescriptions.push_back( UserData::TMapDescription(i, usr->p_YW->GetLevelName(i)) );
     }
 
@@ -1142,29 +1142,6 @@ void UserData::ApplyOptions()
 }
 
 
-void UserData::StartNetGame()
-{
-    uamessage_load lvlMsg;
-    lvlMsg.msgID = UAMSG_LOAD;
-    lvlMsg.owner = 0;
-    lvlMsg.level = netLevelID;
-
-    p_YW->NetBroadcastMessage(&lvlMsg, sizeof(lvlMsg), true);
-
-    p_YW->_netDriver->FlushBroadcastBuffer();
-
-    envAction.action = EnvAction::ACTION_NETPLAY;
-    envAction.params[0] = netLevelID;
-    network_listvw.firstShownEntries = 0;
-    envAction.params[1] = netLevelID;
-
-    int lock = 1;
-    p_YW->_netDriver->LockSession(&lock);
-
-    yw_NetPrintStartInfo();
-}
-
-
 int UserData::IsSaveGameOutdated()
 {
     FSMgr::FileHandle *fl = uaOpenFileAlloc(fmt::sprintf("save:%s/sgisold.txt",UserName), "r");
@@ -1436,9 +1413,6 @@ void UserData::ShowToolTip(int id)
         case NETSCREEN_MODE_SELECT:
             p_YW->SetShowingTooltip(Locale::TIP_MENU_NETSELPROV);
             break;
-        case NETSCREEN_SESSION_SELECT:
-            p_YW->SetShowingTooltip(Locale::TIP_MENU_NETSELSESS);
-            break;
         case NETSCREEN_ENTER_NAME:
             p_YW->SetShowingTooltip(Locale::TIP_MENU_NETPLNAME);
             break;
@@ -1454,11 +1428,7 @@ void UserData::ShowToolTip(int id)
         break;
 
     case 1202:
-        if ( netSelMode == NETSCREEN_SESSION_SELECT )
-        {
-            p_YW->SetShowingTooltip(Locale::TIP_MENU_SELNEWLEVEL);
-        }
-        else if ( netSelMode == NETSCREEN_INSESSION )
+        if ( netSelMode == NETSCREEN_INSESSION )
         {
             p_YW->SetShowingTooltip(Locale::TIP_MENU_SENDTOALL);
         }
@@ -1471,9 +1441,6 @@ void UserData::ShowToolTip(int id)
     case 1205:
         switch ( netSelMode )
         {
-        case NETSCREEN_SESSION_SELECT:
-            p_YW->SetShowingTooltip(Locale::TIP_MENU_NETBACKPLAYER);
-            break;
         case NETSCREEN_ENTER_NAME:
             p_YW->SetShowingTooltip(Locale::TIP_MENU_NETBACKPROV);
             break;
@@ -2187,95 +2154,6 @@ int IsValidFileNameChar(char ch)
 
 
 
-// The call sign typed (or the one before, if nothing was): the host chooses
-// the level next, the others the address to join
-void UserData::NetCallsignChosen()
-{
-    if ( !netName.empty() )
-    {
-        netPlayerName = netName;
-        netName = "";
-    }
-
-    p_YW->_netDriver->SetWantedName(netPlayerName);
-
-    switch ( p_YW->_netDriver->GetMode() )
-    {
-        case 1:
-            isHost = true;
-            netSel = -1;
-            network_listvw.firstShownEntries = 0;
-            netSelMode = NETSCREEN_CHOOSE_MAP;
-            p_YW->GuiWinOpen( &network_listvw );
-            break;
-
-        case 2:
-            netSelMode = NETSCREEN_ENTER_IP;
-            netName = "";
-            netNameCurPos = 0;
-            break;
-
-        default:
-            break;
-    }
-}
-
-// From the title menu to the lobby of the network game the command line
-// hosts (a level) or joins (an address), as if chosen in the menus
-bool UserData::StartNetworkGame(int hostLevel, const std::string &address, const std::string &callsign)
-{
-    GameShellUiOpenNetwork();
-
-    netSel = hostLevel ? 0 : 1;
-    yw_NetOKProvider();
-
-    if ( !callsign.empty() )
-        netName = callsign;
-
-    NetCallsignChosen();
-
-    if ( hostLevel )
-    {
-        netLevelID = hostLevel;
-        netLevelName = p_YW->GetLevelName(hostLevel);
-        netSel = 0;
-        AfterMapChoose();
-    }
-    else
-    {
-        ConnectToServer(address);
-    }
-
-    return netSelMode == NETSCREEN_INSESSION;
-}
-
-void UserData::ConnectToServer(std::string connStr){
-    fmt::printf("Connectiong to: %s\n", connStr);
-    if ( p_YW->_netDriver->Connect(connStr) )
-    {
-        // As the host knows us: another player may have had the name
-        netPlayerName = p_YW->_netDriver->GetMyName();
-
-        if (p_YW->_netDriver->HasLobby())
-        {
-            netSelMode = NETSCREEN_SESSION_SELECT;
-            netSel = -1;
-            network_listvw.firstShownEntries = 0;
-
-            p_YW->GuiWinOpen( &network_listvw );
-        }
-        else
-        {
-            JoinLobbyLessGame();
-        }
-    }
-    else
-    {
-        printf("Can't connect: Time OUT\n");
-    }
-}
-
-
 void UserData::GameShellUiHandleInput()
 {
     int confirmShown = 0;
@@ -2283,28 +2161,7 @@ void UserData::GameShellUiHandleInput()
     if ( Input->ClickInf.flag & TClickBoxInf::FLAG_BTN_DOWN )
         SFXEngine::SFXe.startSound(&samples1_info, 3);
 
-    if ( netSelMode != NETSCREEN_MODE_SELECT )
-        yw_HandleNetMsg(p_YW);
-
-    if ( netSelMode == NETSCREEN_SESSION_SELECT )
-    {
-        if ( p_YW->_netDriver->GetProvType() == 4 )
-        {
-            if ( modemAskSession )
-            {
-                if ( Input->KbdLastHit == Input::KC_SPACE )
-                {
-                    GFX::Engine.BeginSystemDialog(NULL);
-                    p_YW->_netDriver->EnumSessions(NULL);
-                    GFX::Engine.EndSystemDialog(NULL);
-                }
-            }
-        }
-        else if ( p_YW->_netDriver->GetProvType() != 3 || Input->KbdLastHit == Input::KC_SPACE )
-        {
-            p_YW->_netDriver->EnumSessions(NULL);
-        }
-    }
+    UpdateNetwork();
 
     NC_STACK_button::WidgetState btnState;
     NC_STACK_button::WidgetState enableState;
@@ -2507,8 +2364,6 @@ void UserData::GameShellUiHandleInput()
             {
             case 1:
             {
-                p_YW->_isNetGame = false;
-
                 sub_bar_button->HideScreen();
 
                 envAction.action = EnvAction::ACTION_LOAD;
@@ -2560,7 +2415,6 @@ void UserData::GameShellUiHandleInput()
             {
             case 1:
             {
-                p_YW->_isNetGame = false;
                 sub_bar_button->HideScreen();
                 envAction.action = EnvAction::ACTION_LOAD;
                 envAction.params[0] = 0;
@@ -2713,8 +2567,6 @@ void UserData::GameShellUiHandleInput()
 
         case 1019:
         {
-            p_YW->_isNetGame = false;
-
             sub_bar_button->HideScreen();
 
             BriefRequestPlayLevel(p_YW);
@@ -3101,8 +2953,7 @@ void UserData::GameShellUiHandleInput()
         {
             _settingsChangeOptions |= 0x1000;
             
-            if (!remoteMode)
-                UpdateSelected3DDevFromList();
+            UpdateSelected3DDevFromList();
         }
 
         if ( d3d_listvw.IsClosed() )
@@ -3672,11 +3523,6 @@ void UserData::GameShellUiHandleInput()
         network_listvw.maxShownEntries = 12;
         netListY = 3 * (p_YW->_fontH + vertMenuSpace);
         break;
-    case NETSCREEN_SESSION_SELECT:
-        nInputMode = 0;
-        network_listvw.maxShownEntries = 12;
-        netListY = 3 * (p_YW->_fontH + vertMenuSpace);
-        break;
     case NETSCREEN_CHOOSE_MAP:
         nInputMode = 0;
         network_listvw.maxShownEntries = 12;
@@ -3699,8 +3545,6 @@ void UserData::GameShellUiHandleInput()
         break;
     }
 
-    uamessage_fraction fracMsg;
-
     r = network_button->ProcessWidgetsEvents(Input);
 
     if ( r )
@@ -3708,55 +3552,25 @@ void UserData::GameShellUiHandleInput()
         if ( r.btn )
             ShowToolTip(r.btn);
 
-        if ( r.code == 1204 || r.code == 1205 || r.code == 1206 || r.code == 1207 )
-        {
-            fracMsg.msgID = UAMSG_FRACTION;
-            fracMsg.owner = 0;
-        }
-
         if ( r.code == 103 || r.code == 1202 )
         {
             ExitFromNetworkToMain();
         }
         else if ( r.code == 1204 )
         {
-            fracMsg.freefrac = SelectedFraction;
-            FreeFraction |= SelectedFraction;
-            fracMsg.newfrac = World::OWNER_RESIST_BIT;
-            SelectedFraction = World::OWNER_RESIST_BIT;
-            FreeFraction &= ~World::OWNER_RESIST_BIT;
-
-            p_YW->NetBroadcastMessage(&fracMsg, sizeof(fracMsg), true);
+            LobbyChooseFaction(World::OWNER_RESIST);
         }
         else if ( r.code == 1205 )
         {
-            fracMsg.freefrac = SelectedFraction;
-            FreeFraction |= SelectedFraction;
-            fracMsg.newfrac = World::OWNER_GHOR_BIT;
-            FreeFraction &= ~World::OWNER_GHOR_BIT;
-            SelectedFraction = World::OWNER_GHOR_BIT;
-
-            p_YW->NetBroadcastMessage(&fracMsg, sizeof(fracMsg), true);
+            LobbyChooseFaction(World::OWNER_GHOR);
         }
         else if ( r.code == 1206 )
         {
-            fracMsg.freefrac = SelectedFraction;
-            FreeFraction |= SelectedFraction;
-            fracMsg.newfrac = World::OWNER_MYKO_BIT;
-            SelectedFraction = World::OWNER_MYKO_BIT;
-            FreeFraction &= ~World::OWNER_MYKO_BIT;
-
-            p_YW->NetBroadcastMessage(&fracMsg, sizeof(fracMsg), true);
+            LobbyChooseFaction(World::OWNER_MYKO);
         }
         else if ( r.code == 1207 )
         {
-            fracMsg.freefrac = SelectedFraction;
-            FreeFraction |= SelectedFraction;
-            fracMsg.newfrac = World::OWNER_TAER_BIT;
-            SelectedFraction = World::OWNER_TAER_BIT;
-            FreeFraction &= ~World::OWNER_TAER_BIT;
-
-            p_YW->NetBroadcastMessage(&fracMsg, sizeof(fracMsg), true);
+            LobbyChooseFaction(World::OWNER_TAER);
         }
 
         switch ( netSelMode )
@@ -3764,29 +3578,11 @@ void UserData::GameShellUiHandleInput()
         case NETSCREEN_MODE_SELECT:
             if ( r.code == 1200 )
             {
-                yw_NetOKProvider();
+                NetModeChosen();
             }
             else if ( r.code == 1250 )
             {
                 p_YW->_helpURL = Locale::Text::Help(Locale::HELP_NETSELPROV);
-            }
-            break;
-
-        case NETSCREEN_SESSION_SELECT:
-            if ( r.code == 1200 )
-            {
-                yw_JoinNetGame();
-            }
-            else if ( r.code == 1201 )
-            {
-                isHost = true;
-                netSel = -1;
-                network_listvw.firstShownEntries = 0;
-                netSelMode = NETSCREEN_CHOOSE_MAP;
-            }
-            else if ( r.code == 1250 )
-            {
-                p_YW->_helpURL = Locale::Text::Help(Locale::HELP_NETSELSESS);
             }
             break;
 
@@ -3854,114 +3650,28 @@ void UserData::GameShellUiHandleInput()
         case NETSCREEN_INSESSION:
             if ( r.code == 1200 )
             {
-                if ( isHost )
-                {
-                    std::string unused;
-                    std::string unusedText;
-
-                    if ( p_YW->_netDriver->GetPlayerCount() <= 1 )
-                    {
-                        ShowConfirmDialog(2, Locale::Text::Advanced(Locale::ADV_WANTSTART)
-                                    , Locale::Text::Advanced(Locale::ADV_NETALONE), 0);
-                    }
-                    else
-                    {
-                        StartNetGame();
-                    }
-                }
+                // Alone, the host is asked first
+                if ( isHost && netClient && netClient->GetLobby().Members.size() <= 1 )
+                    ShowConfirmDialog(2, Locale::Text::Advanced(Locale::ADV_WANTSTART), Locale::Text::Advanced(Locale::ADV_NETALONE), 0);
+                else
+                    StartNetGame();
             }
             else if ( r.code == 1203 )
             {
-                if ( isHost )
-                {
-                    netSel = -1;
-                    network_listvw.firstShownEntries = 0;
-                    msgBuffers.clear();
-                    lastSender.clear();
-                    netName = "";
-                    netSelMode = NETSCREEN_CHOOSE_MAP;
-                }
+                // The last choice: to watch, or a faction without an icon
+                LobbyCycleOtherChoice();
             }
             else if ( r.code == 1208 )
             {
-                uamessage_ready rdyMsg;
-
-                rdyStart = true;
-                
-                int myIndex = p_YW->_netDriver->GetMyIndex();
-                
-                if (myIndex >= 0)
-                    lobbyPlayers[myIndex].Ready = true;
-
-                rdyMsg.msgID = UAMSG_READY;
-                rdyMsg.owner = 0;
-                rdyMsg.rdy = 1;
-
-                p_YW->NetBroadcastMessage(&rdyMsg, sizeof(rdyMsg), true);
-
-                p_YW->_netDriver->FlushBroadcastBuffer();
+                LobbySetReady(true);
             }
             else if ( r.code == 1209 )
             {
-                uamessage_ready rdyMsg;
-
-                rdyStart = false;
-                
-                int myIndex = p_YW->_netDriver->GetMyIndex();
-                
-                if (myIndex >= 0)
-                    lobbyPlayers[myIndex].Ready = false;
-
-                rdyMsg.msgID = UAMSG_READY;
-                rdyMsg.owner = 0;
-                rdyMsg.rdy = 0;
-
-                p_YW->NetBroadcastMessage(&rdyMsg, sizeof(rdyMsg), true);
-
-                p_YW->_netDriver->FlushBroadcastBuffer();
+                LobbySetReady(false);
             }
             else if ( r.code == 1210 )
             {
-//                if ( str17_NOT_FALSE )
-//                {
-//                    windd_dlgBox v316;
-//                    memset(&v316, 0, sizeof(windd_dlgBox));
-//
-//                    v316.title = get_lang_string(422, "ENTER MESSAGE");
-//                    v316.ok = get_lang_string(2, "OK");
-//                    v316.cancel = get_lang_string(3, "CANCEL");
-//                    v316.startText = netName;
-//                    v316.timer_func = NULL;
-//                    v316.maxLen = 64;
-//
-//                    windd->ShowTextInputDialog(&v316);
-//
-//                    if ( v316.result )
-//                    {
-//                        strncpy(netName, v316.result, 64);
-//                        netName[63] = 0;
-//                    }
-//                }
-
-                if ( !netName.empty() )
-                {
-                    uamessage_message msgMsg;
-                    msgMsg.msgID = UAMSG_MESSAGE;
-                    msgMsg.owner = 0;
-
-                    strncpy(msgMsg.message, netName.c_str(), 64);
-
-                    p_YW->NetBroadcastMessage(&msgMsg, sizeof(msgMsg), true);
-
-                    AddChatMessage(p_YW, netPlayerName, msgMsg.message);
-
-                    netName = "";
-                    netNameCurPos = 0;
-
-                    int voiceId = strtol(msgMsg.message, NULL, 0);
-                    if ( voiceId > 0 )
-                        PlayChatVoiceSample(p_YW, voiceId);
-                }
+                LobbySendChat();
             }
             else if ( r.code == 1250 )
             {
@@ -3988,31 +3698,15 @@ void UserData::GameShellUiHandleInput()
             switch ( netSelMode )
             {
             case NETSCREEN_MODE_SELECT:
-            case NETSCREEN_SESSION_SELECT:
                 nInputMode = 0;
                 break;
             case NETSCREEN_CHOOSE_MAP:
-            {
-                uint32_t playerCount = p_YW->_netDriver->GetPlayerCount();
-
-                int filteredID = 0;
-
-                for (const UserData::TMapDescription &desc : mapDescriptions)
+                if ( netSel >= 0 && netSel < (int)mapDescriptions.size() )
                 {
-                    if ( playerCount <= 1 || playerCount <= p_YW->_globalMapRegions.MapRegions.at( desc.id ).RoboCount)
-                    {
-                        if ( filteredID == netSel )
-                        {
-                            netLevelName = desc.pstring;
-                            netLevelID = desc.id;
-                            break;
-                        }
-
-                        filteredID++;
-                    }
+                    netLevelName = mapDescriptions[netSel].pstring;
+                    netLevelID = mapDescriptions[netSel].id;
                 }
-            }
-            break;
+                break;
 
             default:
                 break;
@@ -4080,21 +3774,7 @@ void UserData::GameShellUiHandleInput()
                 switch ( netSelMode )
                 {
                 case NETSCREEN_MODE_SELECT:
-                    yw_NetOKProvider();
-                    break;
-
-                case NETSCREEN_SESSION_SELECT:
-                    if ( network_listvw.numEntries )
-                    {
-                        yw_JoinNetGame();
-                    }
-                    else
-                    {
-                        isHost = true;
-                        netSel = -1;
-                        netSelMode = NETSCREEN_CHOOSE_MAP;
-                        network_listvw.firstShownEntries = 0;
-                    }
+                    NetModeChosen();
                     break;
 
                 case NETSCREEN_ENTER_NAME:
@@ -4122,24 +3802,7 @@ void UserData::GameShellUiHandleInput()
                     AfterMapChoose();
                     break;
                 case NETSCREEN_INSESSION:
-                    if ( !netName.empty() )
-                    {
-                        uamessage_message msgMsg;
-                        msgMsg.msgID = UAMSG_MESSAGE;
-                        msgMsg.owner = 0;
-
-                        strncpy(msgMsg.message, netName.c_str(), 64);
-
-                        p_YW->NetBroadcastMessage(&msgMsg, sizeof(msgMsg), true);
-
-                        AddChatMessage(p_YW, netPlayerName, msgMsg.message);
-                        netName.clear();
-                        netNameCurPos = 0;
-
-                        int voiceId = strtol(msgMsg.message, NULL, 0);
-                        if ( voiceId > 0 )
-                            PlayChatVoiceSample(p_YW, voiceId);
-                    }
+                    LobbySendChat();
                     break;
                 default:
                     break;
@@ -4156,9 +3819,6 @@ void UserData::GameShellUiHandleInput()
                 {
                 case NETSCREEN_MODE_SELECT:
                     p_YW->_helpURL = Locale::Text::Help(Locale::HELP_NETSELPROV);
-                    break;
-                case NETSCREEN_SESSION_SELECT:
-                    p_YW->_helpURL = Locale::Text::Help(Locale::HELP_NETSELSESS);
                     break;
                 case NETSCREEN_ENTER_NAME:
                     p_YW->_helpURL = Locale::Text::Help(Locale::HELP_NETNAME);
@@ -4198,30 +3858,6 @@ void UserData::GameShellUiHandleInput()
             }
 
             Input->KbdLastHit = Input::KC_NONE;
-        }
-    }
-
-    if ( isHost )
-    {
-        if ( netSelMode == NETSCREEN_INSESSION && envAction.action != EnvAction::ACTION_NETPLAY )
-        {
-            if ( p_YW->_netDriver->GetPlayerCount()   <   p_YW->_globalMapRegions.MapRegions[ netLevelID ].RoboCount )
-            {
-                if ( blocked )
-                {
-                    int lock = 0;
-                    p_YW->_netDriver->LockSession(&lock);
-
-                    blocked = false;
-                }
-            }
-            else if ( !blocked )
-            {
-                int lock = 1;
-                p_YW->_netDriver->LockSession(&lock);
-
-                blocked = true;
-            }
         }
     }
 
@@ -4294,32 +3930,14 @@ void UserData::GameShellUiHandleInput()
     enableState.butID = 1217;
     network_button->Disable(&enableState);
 
-    if ( (netSelMode != NETSCREEN_SESSION_SELECT || p_YW->_netDriver->GetProvType() != 3)
-            && (netSelMode != NETSCREEN_SESSION_SELECT || modemAskSession != 1 || p_YW->_netDriver->GetProvType() != 4)
-            && netSelMode != NETSCREEN_MODE_SELECT )
+    if ( netSelMode != NETSCREEN_MODE_SELECT )
     {
         enableState.butID = 1228;
         network_button->Disable(&enableState);
     }
     else
     {
-        std::string infoText;
-
-        if ( netSelMode != NETSCREEN_MODE_SELECT )
-        {
-            infoText = Locale::Text::Advanced(Locale::ADV_REFRESHSESS);
-        }
-        else
-        {
-            if ( !p_YW->_netTcpAddress.empty() )
-            {
-                infoText = fmt::sprintf("%s  %s",  Locale::Text::Advanced(Locale::ADV_YOURIP) , p_YW->_netTcpAddress);
-            }
-            else
-                infoText = " ";
-        }
-
-        network_button->SetText(1228, infoText);
+        network_button->SetText(1228, " ");
 
         enableState.butID = 1228;
         network_button->Enable(&enableState);
@@ -4390,41 +4008,6 @@ void UserData::GameShellUiHandleInput()
         network_button->SetText(UIWidgets::NETWORK_MENU_WIDGET_IDS::TXT_MENU_DESCR_LINE2, Locale::Text::Netdlg(Locale::NETDLG_TXT3));
         break;
 
-    case NETSCREEN_SESSION_SELECT:
-    {
-        if ( p_YW->_netDriver->GetProvType() != 4 || !modemAskSession )
-        {
-            network_button->SetText(UIWidgets::NETWORK_MENU_WIDGET_IDS::BTN_CREATE_SESSTION, Locale::Text::Netdlg(Locale::NETDLG_NEW));
-
-            enableState.butID = UIWidgets::NETWORK_MENU_WIDGET_IDS::BTN_CREATE_SESSTION;
-            network_button->Enable(&enableState);
-        }
-
-        network_button->SetText(UIWidgets::NETWORK_MENU_WIDGET_IDS::TXT_MENU_TITLE, Locale::Text::Netdlg(Locale::NETDLG_SELSESS));
-
-        network_button->SetText(UIWidgets::NETWORK_MENU_WIDGET_IDS::TXT_MENU_DESCR_LINE1, Locale::Text::Netdlg(Locale::NETDLG_TXT5));
-
-        network_button->SetText(UIWidgets::NETWORK_MENU_WIDGET_IDS::TXT_MENU_DESCR_LINE2, Locale::Text::Netdlg(Locale::NETDLG_TXT6));
-
-        windp_getNameMsg msg;
-        msg.id = 0;
-
-        if ( p_YW->_netDriver->GetSessionName(&msg) )
-        {
-            network_button->SetText(1201, Locale::Text::Netdlg(Locale::NETDLG_JOIN));
-        }
-        else if ( p_YW->_netDriver->GetProvType() != 4 || modemAskSession )
-        {
-            enableState.butID = 1201;
-            network_button->Disable(&enableState);
-        }
-        else
-        {
-            network_button->SetText(1201, Locale::Text::Netdlg(Locale::NETDLG_CONNECT));
-        }
-    }
-    break;
-
     case NETSCREEN_ENTER_NAME:
         network_button->SetText(UIWidgets::NETWORK_MENU_WIDGET_IDS::TXT_MENU_TITLE, Locale::Text::Netdlg(Locale::NETDLG_ENTERPL));
         network_button->SetText(UIWidgets::NETWORK_MENU_WIDGET_IDS::TXT_MENU_DESCR_LINE1, Locale::Text::Netdlg(Locale::NETDLG_TXT11));
@@ -4438,12 +4021,6 @@ void UserData::GameShellUiHandleInput()
         break;
 
     case NETSCREEN_CHOOSE_MAP:
-        if ( remoteMode )
-        {
-            enableState.butID = 1205;
-            network_button->Disable(&enableState);
-        }
-
         network_button->SetText(UIWidgets::NETWORK_MENU_WIDGET_IDS::TXT_MENU_TITLE, Locale::Text::Netdlg(Locale::NETDLG_SELLVL));
 
         network_button->SetText(UIWidgets::NETWORK_MENU_WIDGET_IDS::TXT_MENU_DESCR_LINE1, Locale::Text::Netdlg(Locale::NETDLG_TXT8));
@@ -4452,6 +4029,7 @@ void UserData::GameShellUiHandleInput()
         break;
 
     case NETSCREEN_INSESSION:
+    {
         enableState.butID = 1225;
         network_button->Enable(&enableState);
 
@@ -4468,175 +4046,47 @@ void UserData::GameShellUiHandleInput()
         else
             network_button->SetText(1226, " ");
 
-        if ( isHost )
-        {  // Change map 
-            enableState.butID = 1205;
-            //network_button->show(&v410);
-        }
-
-        if ( rdyStart )
-        {
-            if ( !isHost )
-            {
-                enableState.butID = 1205;
-                network_button->Disable(&enableState);
-            }
-        }
-
         enableState.butID = 1220;
         network_button->Enable(&enableState);
 
-        if ( netLevelID > 0 && netLevelID < 256 )
+        // What everyone plays: one of the level's races with an icon, the
+        // last button for watching or the level's other factions. Several
+        // may play the same.
+        const Net::Lobby *lobby = (netClient && netClient->HasLobby()) ? &netClient->GetLobby() : NULL;
+        const Net::Lobby::Member *me = lobby ? lobby->Find(netClient->MyId()) : NULL;
+        uint8_t mine = me ? me->Faction : 0;
+        uint8_t factions = lobby ? lobby->Factions : 0;
+
+        const std::array<std::pair<int, uint8_t>, 4> raceButtons
+        {{ {1206, World::OWNER_RESIST}, {1207, World::OWNER_GHOR}, {1208, World::OWNER_MYKO}, {1209, World::OWNER_TAER} }};
+
+        for ( const auto &race : raceButtons )
         {
+            enableState.butID = race.first;
 
-            if ( !isHost && rdyStart )
-            {
-                enableState.butID = 1220;
-                network_button->Disable(&enableState);
-            }
+            if ( factions & (1 << race.second) )
+                network_button->Enable(&enableState);
             else
-            {
-                enableState.butID = 1206;
-                if ( p_YW->_globalMapRegions.MapRegions[ netLevelID ].IsFraction(World::OWNER_RESIST) )
-                    network_button->Enable(&enableState);
-                else
-                    network_button->Disable(&enableState);
+                network_button->Disable(&enableState);
 
-                enableState.butID = 1207;
-                if ( p_YW->_globalMapRegions.MapRegions[ netLevelID ].IsFraction(World::OWNER_GHOR) )
-                    network_button->Enable(&enableState);
-                else
-                    network_button->Disable(&enableState);
-
-                enableState.butID = 1208;
-                if ( p_YW->_globalMapRegions.MapRegions[ netLevelID ].IsFraction(World::OWNER_MYKO) )
-                    network_button->Enable(&enableState);
-                else
-                    network_button->Disable(&enableState);
-
-                enableState.butID = 1209;
-                if ( p_YW->_globalMapRegions.MapRegions[ netLevelID ].IsFraction(World::OWNER_TAER) )
-                    network_button->Enable(&enableState);
-                else
-                    network_button->Disable(&enableState);
-            }
-
-            btnState.butID = 0;
-
-            switch ( SelectedFraction )
-            {
-            case World::OWNER_RESIST_BIT:
-                btnState.butID = 1206;
-                break;
-            case World::OWNER_GHOR_BIT:
-                btnState.butID = 1207;
-                break;
-                case World::OWNER_MYKO_BIT:
-                btnState.butID = 1208;
-                break;
-            case World::OWNER_TAER_BIT:
-                btnState.butID = 1209;
-                break;
-                
-            default:
-                break;
-            }
-
-            if ( btnState.butID )
-            {
-                btnState.state = 1;
-                network_button->SetState(&btnState);
-            }
-
-            int FractionErrorMask = 0;
-
-            netGameCanStart = true;
-            isWelcmd = true;
-
-            // First of all if fraction not allowed - fill 
-            if ( !p_YW->_globalMapRegions.MapRegions[netLevelID].IsFraction(World::OWNER_RESIST) )
-                FractionErrorMask |= World::OWNER_RESIST_BIT;
-
-            if ( !p_YW->_globalMapRegions.MapRegions[netLevelID].IsFraction(World::OWNER_GHOR) )
-                FractionErrorMask |= World::OWNER_GHOR_BIT;
-
-            if ( !p_YW->_globalMapRegions.MapRegions[netLevelID].IsFraction(World::OWNER_MYKO) )
-                FractionErrorMask |= World::OWNER_MYKO_BIT;
-
-            if ( !p_YW->_globalMapRegions.MapRegions[netLevelID].IsFraction(World::OWNER_TAER) )
-                FractionErrorMask |= World::OWNER_TAER_BIT;
-
-            int FractionPlID[World::CVFractionsCount];
-
-            for ( TDPPlayerData &p : p_YW->_netDriver->GetPlayersData() )
-            {
-                int fraction;
-
-                if ( p.IsItMe() )
-                    fraction = SelectedFraction;
-                else
-                    fraction = lobbyPlayers[p.Index].NetFraction;
-
-                if ( fraction & FractionErrorMask )
-                {
-                    lobbyPlayers[p.Index].IsTrouble = true;
-                    netGameCanStart = false;
-
-                    switch ( fraction )
-                    {
-                    case World::OWNER_RESIST_BIT:
-                        lobbyPlayers[ FractionPlID[World::OWNER_RESIST] ].IsTrouble = true;
-                        break;
-                    case World::OWNER_GHOR_BIT:
-                        lobbyPlayers[ FractionPlID[World::OWNER_GHOR] ].IsTrouble = true;
-                        break;
-                    case World::OWNER_MYKO_BIT:
-                        lobbyPlayers[ FractionPlID[World::OWNER_MYKO] ].IsTrouble = true;
-                        break;
-                    case World::OWNER_TAER_BIT:
-                        lobbyPlayers[ FractionPlID[World::OWNER_TAER] ].IsTrouble = true;
-                        break;
-                    default:
-                        break;
-                    }
-                }
-                else
-                {
-                    lobbyPlayers[p.Index].IsTrouble = false;
-
-                    switch ( fraction )
-                    {
-                    case World::OWNER_RESIST_BIT:
-                        FractionPlID[World::OWNER_RESIST] = p.Index;
-                        break;
-                    case World::OWNER_GHOR_BIT:
-                        FractionPlID[World::OWNER_GHOR] = p.Index;
-                        break;
-                    case World::OWNER_MYKO_BIT:
-                        FractionPlID[World::OWNER_MYKO] = p.Index;
-                        break;
-                    case World::OWNER_TAER_BIT:
-                        FractionPlID[World::OWNER_TAER] = p.Index;
-                        break;
-                    default:
-                        break;
-                    }
-
-                }
-                
-                FractionErrorMask |= fraction;
-            }
+            btnState.butID = race.first;
+            btnState.state = (mine == race.second) ? 1 : 0;
+            network_button->SetState(&btnState);
         }
 
-        for ( TDPPlayerData &p : p_YW->_netDriver->GetPlayersData() )
-        {
-            if ( !p.IsItMe() )
-            {
-                if ( !lobbyPlayers[p.Index].Ready )
-                    netGameCanStart = false;
+        enableState.butID = 1205;
+        network_button->Enable(&enableState);
+        network_button->SetText(1205, LobbyOtherChoiceText());
 
-                if ( !lobbyPlayers[p.Index].Welcomed )
-                    isWelcmd = false;
+        // The host starts once everyone else is ready
+        bool allReady = true;
+
+        if ( lobby )
+        {
+            for ( const Net::Lobby::Member &m : lobby->Members )
+            {
+                if ( !m.Ready && !m.Leader )
+                    allReady = false;
             }
         }
 
@@ -4644,13 +4094,13 @@ void UserData::GameShellUiHandleInput()
         {
             network_button->SetText(UIWidgets::NETWORK_MENU_WIDGET_IDS::TXT_MENU_TITLE, Locale::Text::Netdlg(Locale::NETDLG_STARTOR));
 
-            network_button->SetText(UIWidgets::NETWORK_MENU_WIDGET_IDS::TXT_MENU_DESCR_LINE1, Locale::Text::Netdlg(Locale::NETDLG_TXT14));
+            network_button->SetText(UIWidgets::NETWORK_MENU_WIDGET_IDS::TXT_MENU_DESCR_LINE1, "Choose the faction you want to play by clicking its icon, or watch.");
 
-            network_button->SetText(UIWidgets::NETWORK_MENU_WIDGET_IDS::TXT_MENU_DESCR_LINE2, Locale::Text::Netdlg(Locale::NETDLG_TXT15));
+            network_button->SetText(UIWidgets::NETWORK_MENU_WIDGET_IDS::TXT_MENU_DESCR_LINE2, "Several players can play the same faction. Start once everyone is ready.");
 
             network_button->SetText(1201, Locale::Text::Netdlg(Locale::NETDLG_START));
 
-            if ( !netGameCanStart )
+            if ( !allReady || !lobby )
             {
                 enableState.state = 0;
                 enableState.butID = 1201;
@@ -4661,11 +4111,11 @@ void UserData::GameShellUiHandleInput()
         {
             network_button->SetText(UIWidgets::NETWORK_MENU_WIDGET_IDS::TXT_MENU_TITLE, Locale::Text::Netdlg(Locale::NETDLG_WAITOR));
 
-            network_button->SetText(UIWidgets::NETWORK_MENU_WIDGET_IDS::TXT_MENU_DESCR_LINE1, Locale::Text::Netdlg(Locale::NETDLG_TXT17));
+            network_button->SetText(UIWidgets::NETWORK_MENU_WIDGET_IDS::TXT_MENU_DESCR_LINE1, "Choose the faction you want to play by clicking its icon, or watch.");
 
-            network_button->SetText(UIWidgets::NETWORK_MENU_WIDGET_IDS::TXT_MENU_DESCR_LINE2, Locale::Text::Netdlg(Locale::NETDLG_TXT18));
+            network_button->SetText(UIWidgets::NETWORK_MENU_WIDGET_IDS::TXT_MENU_DESCR_LINE2, "Several players can play the same faction. The host starts the game.");
 
-            if ( isWelcmd )
+            if ( lobby )
             {
                 enableState.butID = 1219;
                 network_button->Enable(&enableState);
@@ -4677,117 +4127,68 @@ void UserData::GameShellUiHandleInput()
             enableState.butID = 1201;
             network_button->Disable(&enableState);
         }
-        enableState.butID = 1210;
-        network_button->Enable(&enableState);
 
-        enableState.butID = 1211;
-        network_button->Enable(&enableState);
+        // Who is there: four rows, the last one counting those it can't
+        // show
+        static const int NameRows[4] = {1210, 1211, 1212, 1213};
+        static const int StatusRows[4] = {1214, 1215, 1216, 1217};
+        size_t count = lobby ? lobby->Members.size() : 0;
 
-        enableState.butID = 1212;
-        network_button->Enable(&enableState);
-
-        enableState.butID = 1213;
-        network_button->Enable(&enableState);
-
-        enableState.butID = 1214;
-        network_button->Enable(&enableState);
-
-        enableState.butID = 1215;
-        network_button->Enable(&enableState);
-
-        enableState.butID = 1216;
-        network_button->Enable(&enableState);
-
-        enableState.butID = 1217;
-        network_button->Enable(&enableState);
-
-        for (size_t i = 0; i < World::CVMaxNetPlayers; i++)
+        for (size_t i = 0; i < 4; i++)
         {
-            int statusBtnId;
-            TDPPlayerData pData;
-            bool hasPlayer = p_YW->_netDriver->GetPlayerData(i, &pData);
+            enableState.butID = NameRows[i];
+            network_button->Enable(&enableState);
+
+            enableState.butID = StatusRows[i];
+            network_button->Enable(&enableState);
 
             std::string name = " ";
-            int btID;
-
-            switch ( i )
-            {
-            case 0:
-                statusBtnId = 1214;
-                btID = 1210;
-                if ( hasPlayer )
-                    name = pData.name;
-                break;
-
-            case 1:
-                statusBtnId = 1215;
-                btID = 1211;
-                if ( hasPlayer )
-                    name = pData.name;
-                break;
-
-            case 2:
-                statusBtnId = 1216;
-                btID = 1212;
-                if ( hasPlayer )
-                    name = pData.name;
-                break;
-
-            case 3:
-                statusBtnId = 1217;
-                btID = 1213;
-                if ( hasPlayer )
-                    name = pData.name;
-                break;
-
-            default:
-                break;
-            }
-
-            network_button->SetText(btID, name);
-
             std::string statusIcons("     "); // 5 spaces
-            
-            if ( hasPlayer )
+
+            if ( i == 3 && count > 4 )
             {
-                int faction;
+                name = fmt::sprintf("AND %d MORE", (int)(count - 3));
+            }
+            else if ( i < count )
+            {
+                const Net::Lobby::Member &m = lobby->Members[i];
 
-                if ( pData.IsItMe() )
-                {
-                    faction = SelectedFraction;
-                }
-                else
-                {
-                    faction = lobbyPlayers[pData.Index].NetFraction;
-                }
+                name = m.Name;
 
-                switch ( faction )
+                if ( m.Leader )
+                    name += " (HOST)";
+
+                switch ( m.Faction )
                 {
-                case World::OWNER_RESIST_BIT:
+                case World::OWNER_RESIST:
                     statusIcons[0] = 'P';
                     break;
-                case World::OWNER_GHOR_BIT:
+                case World::OWNER_GHOR:
                     statusIcons[0] = 'R';
                     break;
-                case World::OWNER_MYKO_BIT:
+                case World::OWNER_MYKO:
                     statusIcons[0] = 'T';
                     break;
-                case World::OWNER_TAER_BIT:
+                case World::OWNER_TAER:
                     statusIcons[0] = 'V';
                     break;
+                case 0:
+                    name += " - WATCHING";
+                    break;
                 default:
+                    name += " - " + LobbyFactionName(m.Faction);
                     break;
                 }
-                if ( lobbyPlayers[pData.Index].IsTrouble && ((GlobalTime / 300) & 1) )
-                    statusIcons[1] = 'f';
 
-                if ( lobbyPlayers[pData.Index].Ready )
+                if ( m.Ready || m.Leader )
                     statusIcons[2] = 'h';
             }
 
-            network_button->SetText(statusBtnId, statusIcons);
+            network_button->SetText(NameRows[i], name);
+            network_button->SetText(StatusRows[i], statusIcons);
         }
-        break;
+    }
+    break;
 
     default:
         break;
@@ -4955,7 +4356,6 @@ int UserData::UnfinishedLevel()
 void UserData::ContinueGame()
 {
     sub_bar_button->HideScreen();
-    p_YW->_isNetGame = false;
     envAction.action = EnvAction::ACTION_CONTINUE;
 }
 

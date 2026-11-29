@@ -14,7 +14,7 @@ namespace World
 // their input that units read (User_layer), as the game's interface leaves
 // it (NC_STACK_ypaworld::PrepareUserInput). A player at another machine
 // sends theirs every step, and the game goes by them step by step in the
-// order they were made (Net::ViewServer::TakeControls).
+// order they were made (Net::Server::TakeControls).
 struct PlayerControls
 {
     // The input's sliders and buttons that units read: sliders 0-5 and 15,

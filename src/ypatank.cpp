@@ -8,7 +8,6 @@
 #include "yparobo.h"
 #include "log.h"
 
-#include "yw_net.h"
 #include "world/state.h"
 
 NC_STACK_ypatank::NC_STACK_ypatank()
@@ -1337,21 +1336,6 @@ size_t NC_STACK_ypatank::CollisionWithBact(int arg)
                                 if ( _world->_GameShell )
                                     SFXEngine::SFXe.startSound(&_world->_GameShell->samples1_info, World::SOUND_ID_PLASMA);
 
-                                if ( _world->_isNetGame )
-                                {
-                                    uamessage_endPlasma eplMsg;
-                                    eplMsg.msgID = UAMSG_ENDPLASMA;
-                                    eplMsg.owner = unit->_owner;
-                                    eplMsg.id = unit->_gid;
-
-                                    _world->NetBroadcastMessage(&eplMsg, sizeof(eplMsg), true);
-
-                                    if ( _owner != unit->_owner )
-                                    {
-                                        unit->_vp_extra[0].flags = 0;
-                                        unit->_vp_extra[0].model = NULL;
-                                    }
-                                }
                                 break;
                             }
                             else
@@ -1441,39 +1425,36 @@ size_t NC_STACK_ypatank::CollisionWithBact(int arg)
 
                 for (int i = 0; i < pushCount; i++)
                 {
-                    if ( !_world->_isNetGame || _owner == pushBacts[i]->_owner )
+                    float momentum = _mass * 8.0 * fabs(_fly_dir_length);
+                    float thrustPush = _thraction * dtime * 100.0;
+
+                    float pushDist = dtime * ((momentum + thrustPush) / pushBacts[i]->_mass);
+
+                    if ( pushDist > 0.05 )
                     {
-                        float momentum = _mass * 8.0 * fabs(_fly_dir_length);
-                        float thrustPush = _thraction * dtime * 100.0;
+                        vec3d newPos = pushDirs[i] * pushDist + pushBacts[i]->_position;
 
-                        float pushDist = dtime * ((momentum + thrustPush) / pushBacts[i]->_mass);
+                        TRayIntersection ray;
+                        ray.stPos = pushBacts[i]->_position;
+                        ray.vect = newPos - pushBacts[i]->_position;
+                        ray.flags = 0;
 
-                        if ( pushDist > 0.05 )
+                        _world->IntersectRay(&ray);
+
+                        if ( !ray.isect )
                         {
-                            vec3d newPos = pushDirs[i] * pushDist + pushBacts[i]->_position;
 
-                            TRayIntersection ray;
-                            ray.stPos = pushBacts[i]->_position;
-                            ray.vect = newPos - pushBacts[i]->_position;
-                            ray.flags = 0;
+                            pushBacts[i]->_old_pos = pushBacts[i]->_position;
 
-                            _world->IntersectRay(&ray);
+                            pushBacts[i]->_position = newPos;
 
-                            if ( !ray.isect )
-                            {
+                            pushBacts[i]->_status_flg &= ~BACT_STFLAG_LAND;
 
-                                pushBacts[i]->_old_pos = pushBacts[i]->_position;
-
-                                pushBacts[i]->_position = newPos;
-
-                                pushBacts[i]->_status_flg &= ~BACT_STFLAG_LAND;
-
-                                pushBacts[i]->CorrectPositionInLevelBox(NULL);
-                            }
+                            pushBacts[i]->CorrectPositionInLevelBox(NULL);
                         }
-
-                        avgDir += pushDirs[i];
                     }
+
+                    avgDir += pushDirs[i];
                 }
 
                 avgDir /= (float)pushCount;
