@@ -3875,14 +3875,15 @@ void HandleSnapshotKeys(NC_STACK_ypaworld *yw, TInputState *inpt)
 
 }
 
-void DebugInfoPrintf(NC_STACK_ypaworld *yw, CmdStream *in, char *buf, const char *fmt, ...)
+void DebugInfoPrintf(NC_STACK_ypaworld *yw, CmdStream *in, const char *fmt, ...)
 {
     FontUA::copy_position(in);
 
+    char buf[2048];
     va_list va;
     va_start(va, fmt);
 
-    vsprintf(buf, fmt, va);
+    vsnprintf(buf, sizeof(buf), fmt, va);
 
     va_end(va);
 
@@ -3980,7 +3981,6 @@ void NC_STACK_ypaworld::debug_info_draw(TInputState *inpt)
 
         CmdStream dbg_txt;
         dbg_txt.reserve(4096);
-        char buf_sprintf[2048];
 
         FontUA::select_tileset(&dbg_txt, 15);
         FontUA::set_xpos(&dbg_txt, 8);
@@ -3994,7 +3994,7 @@ void NC_STACK_ypaworld::debug_info_draw(TInputState *inpt)
 
             if ( !_buildDate.empty() )
             {
-                DebugInfoPrintf(this, &dbg_txt, buf_sprintf, "build id: %s", _buildDate.c_str());
+                DebugInfoPrintf(this, &dbg_txt, "build id: %s", _buildDate.c_str());
 
                 FontUA::next_line(&dbg_txt);
             }
@@ -4005,7 +4005,6 @@ void NC_STACK_ypaworld::debug_info_draw(TInputState *inpt)
             DebugInfoPrintf(
                       this,
                       &dbg_txt,
-                      buf_sprintf,
                       "time: (this: %02d:%02d:%02d) (all: %02d:%02d:%02d)",
                       this_time / 60 / 60,
                       this_time / 60 % 60,
@@ -4016,52 +4015,51 @@ void NC_STACK_ypaworld::debug_info_draw(TInputState *inpt)
 
             FontUA::next_line(&dbg_txt);
 
-            DebugInfoPrintf(this, &dbg_txt, buf_sprintf, "prof all: %d", _profileVals[PFID_FRAMETIME]);
+            DebugInfoPrintf(this, &dbg_txt, "prof all: %d", _profileVals[PFID_FRAMETIME]);
             FontUA::next_line(&dbg_txt);
 
-            DebugInfoPrintf(this, &dbg_txt, buf_sprintf, "prof fprint: %d", _profileVals[PFID_MARKTIME]);
+            DebugInfoPrintf(this, &dbg_txt, "prof fprint: %d", _profileVals[PFID_MARKTIME]);
             FontUA::next_line(&dbg_txt);
 
-            DebugInfoPrintf(this, &dbg_txt, buf_sprintf, "prof gui: %d", _profileVals[PFID_GUITIME]);
+            DebugInfoPrintf(this, &dbg_txt, "prof gui: %d", _profileVals[PFID_GUITIME]);
             FontUA::next_line(&dbg_txt);
 
-            DebugInfoPrintf(this, &dbg_txt, buf_sprintf, "prof ai: %d", _profileVals[PFID_UPDATETIME]);
+            DebugInfoPrintf(this, &dbg_txt, "prof ai: %d", _profileVals[PFID_UPDATETIME]);
             FontUA::next_line(&dbg_txt);
 
-            DebugInfoPrintf(this, &dbg_txt, buf_sprintf, "prof rend: %d", _profileVals[PFID_RENDERTIME]);
+            DebugInfoPrintf(this, &dbg_txt, "prof rend: %d", _profileVals[PFID_RENDERTIME]);
             FontUA::next_line(&dbg_txt);
             
-            DebugInfoPrintf(this, &dbg_txt, buf_sprintf, "prof 2d rend: %d", _profileVals[PFID_NEWGUITIME]);
+            DebugInfoPrintf(this, &dbg_txt, "prof 2d rend: %d", _profileVals[PFID_NEWGUITIME]);
             FontUA::next_line(&dbg_txt);
 
-            DebugInfoPrintf(this, &dbg_txt, buf_sprintf, "sec type/wtype: %d/%d", UserUnit()->_pSector->type_id, UserUnit()->_pSector->PurposeType);
+            DebugInfoPrintf(this, &dbg_txt, "sec type/wtype: %d/%d", UserUnit()->_pSector->type_id, UserUnit()->_pSector->PurposeType);
             FontUA::next_line(&dbg_txt);
 
-            DebugInfoPrintf(this, &dbg_txt, buf_sprintf, "beam energy: %d", _beamEnergyCapacity);
+            DebugInfoPrintf(this, &dbg_txt, "beam energy: %d", _beamEnergyCapacity);
             FontUA::next_line(&dbg_txt);
 
-            DebugInfoPrintf(this, &dbg_txt, buf_sprintf, "num sqd: %d,%d", _dbgTotalSquadCount, _dbgTotalSquadCountMax);
+            DebugInfoPrintf(this, &dbg_txt, "num sqd: %d,%d", _dbgTotalSquadCount, _dbgTotalSquadCountMax);
             FontUA::next_line(&dbg_txt);
 
-            DebugInfoPrintf(this, &dbg_txt, buf_sprintf, "num vhcl: %d,%d", _dbgTotalVehicleCount, _dbgTotalVehicleCountMax);
+            DebugInfoPrintf(this, &dbg_txt, "num vhcl: %d,%d", _dbgTotalVehicleCount, _dbgTotalVehicleCountMax);
             FontUA::next_line(&dbg_txt);
 
-            DebugInfoPrintf(this, &dbg_txt, buf_sprintf, "num flk: %d,%d", _dbgTotalFlakCount, _dbgTotalFlakCountMax);
+            DebugInfoPrintf(this, &dbg_txt, "num flk: %d,%d", _dbgTotalFlakCount, _dbgTotalFlakCountMax);
             FontUA::next_line(&dbg_txt);
 
-            DebugInfoPrintf(this, &dbg_txt, buf_sprintf, "num robo: %d,%d", _dbgTotalRoboCount, _dbgTotalRoboCountMax);
+            DebugInfoPrintf(this, &dbg_txt, "num robo: %d,%d", _dbgTotalRoboCount, _dbgTotalRoboCountMax);
             FontUA::next_line(&dbg_txt);
 
-            DebugInfoPrintf(this, &dbg_txt, buf_sprintf, "num wpn: %d,%d", _dbgTotalWeaponCount, _dbgTotalWeaponCountMax);
+            DebugInfoPrintf(this, &dbg_txt, "num wpn: %d,%d", _dbgTotalWeaponCount, _dbgTotalWeaponCountMax);
             FontUA::next_line(&dbg_txt);
 
-            DebugInfoPrintf(this, &dbg_txt, buf_sprintf, "reload const: %d", UserRobo() ? UserRobo()->_reload_const : 0);
+            DebugInfoPrintf(this, &dbg_txt, "reload const: %d", UserRobo() ? UserRobo()->_reload_const : 0);
             FontUA::next_line(&dbg_txt);
 
             DebugInfoPrintf(
                       this,
                       &dbg_txt,
-                      buf_sprintf,
                       "num all vhcl: %d,%d,%d,%d,%d,%d,%d,%d",
                       _countUnitsPerOwner[0],
                       _countUnitsPerOwner[1],
@@ -4076,7 +4074,6 @@ void NC_STACK_ypaworld::debug_info_draw(TInputState *inpt)
             DebugInfoPrintf(
                       this,
                       &dbg_txt,
-                      buf_sprintf,
                       "rld ratio: %8.2f,%8.2f,%8.2f,%8.2f,%8.2f,%8.2f,%8.2f,%8.2f",
                       _reloadRatioPositive[0],
                       _reloadRatioPositive[1],
@@ -4089,21 +4086,21 @@ void NC_STACK_ypaworld::debug_info_draw(TInputState *inpt)
             FontUA::next_line(&dbg_txt);
 
             if ( _localPlayer->Protected )
-                DebugInfoPrintf(this, &dbg_txt, buf_sprintf, "invulnerable: %s", "YES");
+                DebugInfoPrintf(this, &dbg_txt, "invulnerable: %s", "YES");
             else
-                DebugInfoPrintf(this, &dbg_txt, buf_sprintf, "invulnerable: %s", "NO");
+                DebugInfoPrintf(this, &dbg_txt, "invulnerable: %s", "NO");
             FontUA::next_line(&dbg_txt);
         }
         else if ( _showDebugMode == 2 )
         {
-            DebugInfoPrintf(this, &dbg_txt, buf_sprintf, "not a network game");
+            DebugInfoPrintf(this, &dbg_txt, "not a network game");
             FontUA::next_line(&dbg_txt);
         }
         else if ( _showDebugMode == 3 )
         {
             for (int i = 0; i < 17; i++)
             {
-                DebugInfoPrintf(this, &dbg_txt, buf_sprintf, "slider[%d] = %f", i, inpt->Sliders[i]);
+                DebugInfoPrintf(this, &dbg_txt, "slider[%d] = %f", i, inpt->Sliders[i]);
                 FontUA::next_line(&dbg_txt);
             }
 
@@ -4117,10 +4114,10 @@ void NC_STACK_ypaworld::debug_info_draw(TInputState *inpt)
                     buf += '_';
             }
 
-            DebugInfoPrintf(this, &dbg_txt, buf_sprintf, buf.c_str());
+            DebugInfoPrintf(this, &dbg_txt, buf.c_str());
             FontUA::next_line(&dbg_txt);
 
-            DebugInfoPrintf(this, &dbg_txt, buf_sprintf, "keycode = %d", inpt->KbdLastDown);
+            DebugInfoPrintf(this, &dbg_txt, "keycode = %d", inpt->KbdLastDown);
             FontUA::next_line(&dbg_txt);
         }
         else
@@ -4143,7 +4140,7 @@ void NC_STACK_ypaworld::debug_info_draw(TInputState *inpt)
 
                         found = 1;
 
-                        DebugInfoPrintf(this, &dbg_txt, buf_sprintf, "robo owner %d with energy %d / %d / %d / %d", robo->_owner, robo->_energy, robo->_roboBuildSpare, robo->_roboVehicleSpare, robo->_energy_max);
+                        DebugInfoPrintf(this, &dbg_txt, "robo owner %d with energy %d / %d / %d / %d", robo->_owner, robo->_energy, robo->_roboBuildSpare, robo->_roboVehicleSpare, robo->_energy_max);
                         FontUA::next_line(&dbg_txt);
 
                         const char *buildJob;
@@ -4199,10 +4196,10 @@ void NC_STACK_ypaworld::debug_info_draw(TInputState *inpt)
                             break;
                         }
 
-                        DebugInfoPrintf(this, &dbg_txt, buf_sprintf, "    do build job   >%s<   and vhcl job   >%s<", buildJob, vhclJob);
+                        DebugInfoPrintf(this, &dbg_txt, "    do build job   >%s<   and vhcl job   >%s<", buildJob, vhclJob);
                         FontUA::next_line(&dbg_txt);
 
-                        DebugInfoPrintf(this, &dbg_txt, buf_sprintf, "    wait power %d, radar %d, flak %d, location %d",
+                        DebugInfoPrintf(this, &dbg_txt, "    wait power %d, radar %d, flak %d, location %d",
                                          robo->_roboPowerDelay / 1000,
                                          robo->_roboRadarDelay / 1000,
                                          robo->_roboSafetyDelay / 1000,
@@ -4210,74 +4207,74 @@ void NC_STACK_ypaworld::debug_info_draw(TInputState *inpt)
 
                         FontUA::next_line(&dbg_txt);
 
-                        DebugInfoPrintf(this, &dbg_txt, buf_sprintf, "    wait conquer %d, defense %d, recon %d, robo %d",
+                        DebugInfoPrintf(this, &dbg_txt, "    wait conquer %d, defense %d, recon %d, robo %d",
                                          robo->_roboConqDelay / 1000,
                                          robo->_roboEnemyDelay / 1000,
                                          robo->_roboExploreDelay / 1000,
                                          robo->_roboDangerDelay / 1000);
                         FontUA::next_line(&dbg_txt);
 
-                        DebugInfoPrintf(this, &dbg_txt, buf_sprintf, "    values  ");
+                        DebugInfoPrintf(this, &dbg_txt, "    values  ");
                         FontUA::next_line(&dbg_txt);
 
                         if ( robo->_roboPowerDelay > 0 )
-                            DebugInfoPrintf(this, &dbg_txt, buf_sprintf, "power -1, ");
+                            DebugInfoPrintf(this, &dbg_txt, "power -1, ");
                         else
-                            DebugInfoPrintf(this, &dbg_txt, buf_sprintf, "power %d, ", robo->_roboPowerValue);
+                            DebugInfoPrintf(this, &dbg_txt, "power %d, ", robo->_roboPowerValue);
 
                         FontUA::next_line(&dbg_txt);
 
                         if ( robo->_roboRadarDelay > 0 )
-                            DebugInfoPrintf(this, &dbg_txt, buf_sprintf, "radar -1, ");
+                            DebugInfoPrintf(this, &dbg_txt, "radar -1, ");
                         else
-                            DebugInfoPrintf(this, &dbg_txt, buf_sprintf, "radar %d, ", robo->_roboRadarValue);
+                            DebugInfoPrintf(this, &dbg_txt, "radar %d, ", robo->_roboRadarValue);
 
                         FontUA::next_line(&dbg_txt);
 
                         if ( robo->_roboSafetyDelay > 0 )
-                            DebugInfoPrintf(this, &dbg_txt, buf_sprintf, "flak -1, ");
+                            DebugInfoPrintf(this, &dbg_txt, "flak -1, ");
                         else
-                            DebugInfoPrintf(this, &dbg_txt, buf_sprintf, "flak %d, ", robo->_roboSafetyValue);
+                            DebugInfoPrintf(this, &dbg_txt, "flak %d, ", robo->_roboSafetyValue);
 
                         FontUA::next_line(&dbg_txt);
 
                         if ( robo->_roboPositionDelay > 0 )
-                            DebugInfoPrintf(this, &dbg_txt, buf_sprintf, "power -1, ");
+                            DebugInfoPrintf(this, &dbg_txt, "power -1, ");
                         else
-                            DebugInfoPrintf(this, &dbg_txt, buf_sprintf, "power %d, ", robo->_roboPositionValue);
+                            DebugInfoPrintf(this, &dbg_txt, "power %d, ", robo->_roboPositionValue);
 
                         FontUA::next_line(&dbg_txt);
 
                         if ( robo->_roboEnemyDelay > 0 )
-                            DebugInfoPrintf(this, &dbg_txt, buf_sprintf, "defense -1, ");
+                            DebugInfoPrintf(this, &dbg_txt, "defense -1, ");
                         else
-                            DebugInfoPrintf(this, &dbg_txt, buf_sprintf, "defense %d, ", robo->_roboEnemyValue);
+                            DebugInfoPrintf(this, &dbg_txt, "defense %d, ", robo->_roboEnemyValue);
 
                         FontUA::next_line(&dbg_txt);
 
                         if ( robo->_roboConqDelay > 0 )
-                            DebugInfoPrintf(this, &dbg_txt, buf_sprintf, "conquer -1, ");
+                            DebugInfoPrintf(this, &dbg_txt, "conquer -1, ");
                         else
-                            DebugInfoPrintf(this, &dbg_txt, buf_sprintf, "conquer %d, ", robo->_roboConqValue);
+                            DebugInfoPrintf(this, &dbg_txt, "conquer %d, ", robo->_roboConqValue);
 
                         FontUA::next_line(&dbg_txt);
 
                         if ( robo->_roboExploreDelay > 0 )
-                            DebugInfoPrintf(this, &dbg_txt, buf_sprintf, "recon -1, ");
+                            DebugInfoPrintf(this, &dbg_txt, "recon -1, ");
                         else
-                            DebugInfoPrintf(this, &dbg_txt, buf_sprintf, "recon %d, ", robo->_roboExploreValue);
+                            DebugInfoPrintf(this, &dbg_txt, "recon %d, ", robo->_roboExploreValue);
 
                         FontUA::next_line(&dbg_txt);
 
                         if ( robo->_roboDangerDelay > 0 )
-                            DebugInfoPrintf(this, &dbg_txt, buf_sprintf, "robo -1, ");
+                            DebugInfoPrintf(this, &dbg_txt, "robo -1, ");
                         else
-                            DebugInfoPrintf(this, &dbg_txt, buf_sprintf, "robo %d, ", robo->_roboDangerValue);
+                            DebugInfoPrintf(this, &dbg_txt, "robo %d, ", robo->_roboDangerValue);
 
                         FontUA::next_line(&dbg_txt);
 
                         if ( robo->_roboState & NC_STACK_yparobo::ROBOSTATE_DOCKINUSE )
-                            DebugInfoPrintf(this, &dbg_txt, buf_sprintf, "dock energy %d time %d", robo->_roboDockEnerg, robo->_roboDockTime);
+                            DebugInfoPrintf(this, &dbg_txt, "dock energy %d time %d", robo->_roboDockEnerg, robo->_roboDockTime);
                     }
                 }
             }
@@ -4289,10 +4286,10 @@ void NC_STACK_ypaworld::debug_info_draw(TInputState *inpt)
 
         FontUA::next_line(&dbg_txt);
 
-        DebugInfoPrintf(this, &dbg_txt, buf_sprintf, "fps: %d", _FPS);
+        DebugInfoPrintf(this, &dbg_txt, "fps: %d", _FPS);
         FontUA::next_line(&dbg_txt);
 
-        DebugInfoPrintf(this, &dbg_txt, buf_sprintf, "polys: %d,%d", _polysCount, _polysDraw);
+        DebugInfoPrintf(this, &dbg_txt, "polys: %d,%d", _polysCount, _polysDraw);
         FontUA::next_line(&dbg_txt);
 
         FontUA::set_end(&dbg_txt);

@@ -825,7 +825,7 @@ DirIter::operator bool() const
 
 FileHandle::FileHandle(const std::string &diskPath, const std::string &mode)
 {
-    hndl = __FPtr( fopen(diskPath.c_str(), mode.c_str()), &fclose );
+    hndl = __FPtr( fopen(diskPath.c_str(), mode.c_str()) );
     
     if (mode.find("w") != std::string::npos)
         _writeMode = true;

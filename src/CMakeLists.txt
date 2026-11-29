@@ -1,4 +1,4 @@
-cmake_minimum_required(VERSION 3.5)
+cmake_minimum_required(VERSION 3.16)
 project(UA_source)
 
 list(APPEND CMAKE_MODULE_PATH "${CMAKE_CURRENT_SOURCE_DIR}/cmake")
@@ -144,18 +144,21 @@ add_library(enet STATIC
 	enet/list.c
 	enet/packet.c
 	enet/peer.c
-	enet/protocol.c
-	enet/unix.c
-	enet/win32.c)
+	enet/protocol.c)
 target_include_directories(enet PUBLIC enet/include)
 
 if(WIN32)
+	target_sources(enet PRIVATE enet/win32.c)
 	target_link_libraries(enet PUBLIC ws2_32 winmm)
-elseif(NOT APPLE)
-	# What ENet's own build finds on any current Linux or BSD; on macOS its
-	# unix.c sets these itself
-	target_compile_definitions(enet PRIVATE HAS_POLL=1 HAS_FCNTL=1 HAS_INET_PTON=1 HAS_INET_NTOP=1
-		HAS_MSGHDR_FLAGS=1 HAS_SOCKLEN_T=1 HAS_GETADDRINFO=1 HAS_GETNAMEINFO=1)
+else()
+	target_sources(enet PRIVATE enet/unix.c)
+
+	if(NOT APPLE)
+		# What ENet's own build finds on any current Linux or BSD; on macOS its
+		# unix.c sets these itself
+		target_compile_definitions(enet PRIVATE HAS_POLL=1 HAS_FCNTL=1 HAS_INET_PTON=1 HAS_INET_NTOP=1
+			HAS_MSGHDR_FLAGS=1 HAS_SOCKLEN_T=1 HAS_GETADDRINFO=1 HAS_GETNAMEINFO=1)
+	endif()
 endif()
 
 # The SDL_GPU renderer's shaders are written in Slang (src/shaders) and

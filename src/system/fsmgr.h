@@ -234,9 +234,15 @@ public:
     }
 
 protected:
-    typedef std::unique_ptr<FILE, decltype(&fclose)> __FPtr;
+    // A deleter type rather than decltype(&fclose): GCC warns that fclose's
+    // attributes are dropped from the template argument
+    struct FileCloser
+    {
+        void operator()(FILE *f) const { fclose(f); }
+    };
+    typedef std::unique_ptr<FILE, FileCloser> __FPtr;
     
-    __FPtr hndl = {nullptr, nullptr};
+    __FPtr hndl;
     bool _writeMode = false;
     
 };
