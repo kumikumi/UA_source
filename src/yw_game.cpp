@@ -382,13 +382,36 @@ bool NC_STACK_ypaworld::LoadHightMap(const std::string &mapName)
     return true;
 }
 
-// The level's host stations; the player gets their faction's first one
+// The host station of a faction's race, as network levels give them: they
+// all name the Resistance's
+static int NetworkHostStation(uint8_t owner, int levelVehicle)
+{
+    switch ( owner )
+    {
+    case World::OWNER_RESIST:
+        return 56;
+    case World::OWNER_GHOR:
+        return 57;
+    case World::OWNER_MYKO:
+        return 58;
+    case World::OWNER_TAER:
+        return 60;
+    default:
+        return levelVehicle;
+    }
+}
+
+// The level's host stations; the player gets their faction's first one. On
+// a network level, as in the original network game, each faction gets its
+// race's host station, and every one starts the same, with a quarter of the
+// level's energy.
 bool NC_STACK_ypaworld::yw_createRobos(const std::vector<MapRobo> &Robos, int playerOwner)
 {
     _levelInfo.OwnerMask = 0;
     _levelInfo.UserMask = 2;
-    
+
     bool playersPlaced = false;
+    bool network = IsNetworkLevel();
 
     for ( const MapRobo &roboInf : Robos)
     {
@@ -403,7 +426,7 @@ bool NC_STACK_ypaworld::yw_createRobos(const std::vector<MapRobo> &Robos, int pl
         ray.flags = 0;
 
         TUnitSpawn spawn;
-        spawn.vehicle_id = roboInf.VhclID;
+        spawn.vehicle_id = network ? NetworkHostStation(roboInf.Owner, roboInf.VhclID) : roboInf.VhclID;
         spawn.pos = roboInf.Pos;
 
         IntersectRay(&ray);
@@ -421,7 +444,11 @@ bool NC_STACK_ypaworld::yw_createRobos(const std::vector<MapRobo> &Robos, int pl
 
             int energy;
 
-            if ( !first )
+            if ( network )
+            {
+                energy = roboInf.Energy / 4;
+            }
+            else if ( !first )
             {
                 energy = roboInf.Energy;
             }
