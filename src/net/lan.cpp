@@ -58,9 +58,9 @@ uint32_t GetU32(const uint8_t *data)
 
 void PutText(std::string &out, const std::string &text, size_t max)
 {
-    size_t size = std::min(text.size(), max);
-    out += (char)size;
-    out.append(text, 0, size);
+    std::string cut = CutText(text, max);
+    out += (char)cut.size();
+    out += cut;
 }
 
 bool GetText(const uint8_t *&data, const uint8_t *end, std::string &out)

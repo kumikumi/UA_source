@@ -37,34 +37,101 @@ static const size_t CallsignMaxSize = 20;
 static const size_t ChatMaxSize = 38;
 static const size_t AddressMaxSize = 63;
 
+// Whether a byte of UTF-8 text continues a character, and how many bytes the
+// character a byte starts has
+static bool ContinuesCharacter(uint8_t c)
+{
+    return (c & 0xC0) == 0x80;
+}
+
+static int CharacterSize(uint8_t c)
+{
+    if ( c >= 0xF0 )
+        return 4;
+    if ( c >= 0xE0 )
+        return 3;
+    if ( c >= 0xC0 )
+        return 2;
+    return 1;
+}
+
+// Where the character before a place in the text starts, and where the one
+// after it ends
+static int CharacterBefore(const std::string &text, int at)
+{
+    if ( at <= 0 )
+        return 0;
+
+    at--;
+
+    while ( at > 0 && ContinuesCharacter(text[at]) )
+        at--;
+
+    return at;
+}
+
+static int CharacterAfter(const std::string &text, int at)
+{
+    if ( at >= (int)text.size() )
+        return text.size();
+
+    at++;
+
+    while ( at < (int)text.size() && ContinuesCharacter(text[at]) )
+        at++;
+
+    return at;
+}
+
 // A line typed on the network screens: characters at the cursor, which the
-// arrows move, Backspace and Delete taking them out
+// arrows move, Backspace and Delete taking them out. The text is UTF-8, which
+// comes a byte a frame: a character of several bytes goes in whole or not at
+// all, and is moved over and taken out whole.
 static void EditTypedText(TInputState *input, std::string &text, int16_t &cursor, size_t maxSize)
 {
     cursor = std::max(0, std::min((int)cursor, (int)text.size()));
 
-    if ( text.size() < maxSize && input->chr > ' ' && input->chr != '*' )
+    uint8_t c = input->chr;
+
+    if ( c > ' ' && c != '*' )
     {
-        text.insert(cursor, 1, input->chr);
-        cursor++;
+        bool fits;
+
+        if ( ContinuesCharacter(c) )
+        {
+            // Only into the character before the cursor, while it lacks some
+            int start = CharacterBefore(text, cursor);
+            fits = cursor > 0 && !ContinuesCharacter(text[start]) && CharacterSize(text[start]) > cursor - start;
+        }
+        else
+        {
+            fits = text.size() + CharacterSize(c) <= maxSize;
+        }
+
+        if ( fits )
+        {
+            text.insert(cursor, 1, (char)c);
+            cursor++;
+        }
     }
 
     if ( input->KbdLastHit == Input::KC_BACKSPACE && cursor > 0 )
     {
-        text.erase(cursor - 1, 1);
-        cursor--;
+        int start = CharacterBefore(text, cursor);
+        text.erase(start, cursor - start);
+        cursor = start;
     }
-    else if ( input->KbdLastHit == Input::KC_LEFT && cursor > 0 )
+    else if ( input->KbdLastHit == Input::KC_LEFT )
     {
-        cursor--;
+        cursor = CharacterBefore(text, cursor);
     }
-    else if ( input->KbdLastHit == Input::KC_RIGHT && cursor < (int)text.size() )
+    else if ( input->KbdLastHit == Input::KC_RIGHT )
     {
-        cursor++;
+        cursor = CharacterAfter(text, cursor);
     }
     else if ( input->KbdLastHit == Input::KC_DELETE && cursor < (int)text.size() )
     {
-        text.erase(cursor, 1);
+        text.erase(cursor, CharacterAfter(text, cursor) - cursor);
     }
 }
 

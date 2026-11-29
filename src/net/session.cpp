@@ -3,6 +3,7 @@
 #include <map>
 #include <random>
 #include <string.h>
+#include <SDL3/SDL_stdinc.h>
 #include <SDL3/SDL_timer.h>
 #include "enet/enet.h"
 #include "session.h"
@@ -126,22 +127,40 @@ protected:
     bool _ok = true;
 };
 
-// Printable ASCII, not too long
-std::string CleanName(std::string name)
+// Printable characters, in UTF-8, not too long: what isn't a character, or
+// is a control character, goes as a space
+std::string CleanName(const std::string &name)
 {
-    if ( name.size() > PLAYER_NAME_MAX )
-        name.resize(PLAYER_NAME_MAX);
+    std::string out;
+    const char *at = name.c_str();
+    size_t left = name.size();
 
-    for ( char &c : name )
+    while ( left > 0 )
     {
-        if ( c < ' ' || c > '~' )
-            c = ' ';
+        const char *start = at;
+        Uint32 c = SDL_StepUTF8(&at, &left);
+
+        // A zero byte isn't stepped over
+        if ( at == start )
+        {
+            at++;
+            left--;
+            c = 0;
+        }
+
+        bool printable = c >= ' ' && c != SDL_INVALID_UNICODE_CODEPOINT && !(c >= 0x7F && c < 0xA0);
+        std::string character = printable ? std::string(start, at - start) : std::string(" ");
+
+        if ( out.size() + character.size() > PLAYER_NAME_MAX )
+            break;
+
+        out += character;
     }
 
-    if ( name.empty() )
-        name = "Player";
+    if ( out.empty() )
+        out = "Player";
 
-    return name;
+    return out;
 }
 
 bool SameName(const std::string &a, const std::string &b)
@@ -181,6 +200,18 @@ int ENET_CALLBACK InterceptLan(ENetHost *host, ENetEvent *)
     return 1;
 }
 
+}
+
+std::string CutText(const std::string &text, size_t max)
+{
+    if ( text.size() <= max )
+        return text;
+
+    // Back to the start of the character the cut falls in
+    while ( max > 0 && ((uint8_t)text[max] & 0xC0) == 0x80 )
+        max--;
+
+    return text.substr(0, max);
 }
 
 void EnetUse()
@@ -515,7 +546,7 @@ std::string Session::UniqueName(std::string name) const
             return name;
 
         std::string suffix = "." + std::to_string(n);
-        name = base.substr(0, PLAYER_NAME_MAX - suffix.size()) + suffix;
+        name = CutText(base, PLAYER_NAME_MAX - suffix.size()) + suffix;
     }
 }
 

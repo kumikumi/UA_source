@@ -20,6 +20,9 @@ constexpr uint16_t DEFAULT_PORT = 61234;
 void EnetUse();
 void EnetRelease();
 
+// The text, in UTF-8, cut to at most max bytes, not inside a character
+std::string CutText(const std::string &text, size_t max);
+
 // How a message travels
 enum Delivery
 {
