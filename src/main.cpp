@@ -277,6 +277,8 @@ static void TakeClientsRequests()
     // the view anew with the next step.
     if ( rewind && !restartAsked && ypaworld->RewindLevel() )
     {
+        // The recorder's steps go on from lower: none of them is served yet
+        servedStep = UINT32_MAX;
         MatchClientsPlayers();
         server.DropControls();
         hostNotice = Locale::Text::Feedback(Locale::FEEDBACK_REWOUND);
@@ -1997,6 +1999,7 @@ static void RunHeadless()
             // everyone with its messages
             server.ViewAnew();
             server.DropControls();
+            servedStep = UINT32_MAX; // The new level's steps start over
             MatchClientsPlayers();
             ServeClients();
             hostNotice = "THE HOST STARTED THE LEVEL AGAIN.";

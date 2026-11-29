@@ -5977,7 +5977,8 @@ bool NC_STACK_ypaworld::RewindLevel()
     _particles.Clear();
     _cameraShake = mat3x3::Ident();
 
-    if ( !_frames.Empty() && _frames.Last().Step > _rewindTarget )
+    // Not drawn, as a server's, it's there at once
+    if ( !_doNotRender && !_frames.Empty() && _frames.Last().Step > _rewindTarget )
     {
         _rewindPosition = std::min(_drawnStep, (double)_frames.Last().Step);
         _rewinding = true;
@@ -6039,7 +6040,8 @@ bool NC_STACK_ypaworld::EndRewind()
     // The frames kept end with the step's
     _frames.DropAfter(_rewindTarget);
 
-    if ( _frames.Empty() || _frames.Last().Step != _rewindTarget )
+    // A world not drawn keeps none: going back again, it's there at once
+    if ( !_doNotRender && (_frames.Empty() || _frames.Last().Step != _rewindTarget) )
     {
         _frames.Clear();
         AddFrame();
