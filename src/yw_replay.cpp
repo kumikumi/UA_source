@@ -804,9 +804,22 @@ void NC_STACK_ypaworld::HandleReplayInput(TInputState *inpt)
 
     int key = inpt->KbdLastHit;
 
-    // Live, it can't be gone back in, sped up or paused
-    if ( replay.Live() && (key == Input::KC_PAUSE || key == Input::KC_LEFT || key == Input::KC_RIGHT || key == Input::KC_UP ||
-                           key == Input::KC_DOWN || key == Input::KC_HOME || key == Input::KC_END) )
+    // Live, the pause key stops the game, the host's, whose any key then
+    // lets it go on, as in a level; and what's shown can't be gone back in
+    // or sped up
+    if ( LivePaused() && key != Input::KC_NONE && replay.Hosts() )
+    {
+        _replay->AskPause(false);
+        key = Input::KC_NONE;
+    }
+    else if ( replay.Live() && (key == Input::KC_PAUSE || inpt->HotKeyID == 32) )
+    {
+        LivePauseKey();
+        key = Input::KC_NONE;
+    }
+
+    if ( replay.Live() && (key == Input::KC_LEFT || key == Input::KC_RIGHT || key == Input::KC_UP || key == Input::KC_DOWN ||
+                           key == Input::KC_HOME || key == Input::KC_END) )
         key = Input::KC_NONE;
 
     switch ( key )
@@ -971,7 +984,7 @@ void NC_STACK_ypaworld::DrawReplayControls()
 
     // Live: how long it's been watched, and whether it still goes on
     if ( replay.Live() )
-        left = fmt::sprintf("%s   %s", ReplayTime(replay.Duration()), _replayLiveEnded ? "ENDED" : "LIVE");
+        left = fmt::sprintf("%s   %s", ReplayTime(replay.Duration()), _replayLiveEnded ? "ENDED" : (replay.Paused() ? "PAUSED" : "LIVE"));
 
     const SDL_Color &txt = _iniColors[World::COLOR_TEXT_HUD];
 
@@ -1405,6 +1418,11 @@ void NC_STACK_ypaworld::ReplayFrame(TUpdateArgs *arg)
     if ( !_replayPlaying )
         DrawReplayControls();
 
+    // Its host has stopped the network game, whose key lets it go on
+    if ( LivePaused() )
+        DrawPausedText(this, _replayClock, _replay->Hosts() ? Locale::Text::Common(Locale::CMN_PAUSED)
+                                                            : std::string("--- Game Paused by the Host ---"));
+
     DrawPerfOverlay(arg->Input);
 
     GFX::Engine.EndFrame();
@@ -1643,6 +1661,13 @@ void NC_STACK_ypaworld::PlayStep(TInputState *inpt)
     if ( !_replayPlaying )
         return;
 
+    // The pause key stops the game, the host's, for everyone
+    if ( inpt->HotKeyID == 32 || inpt->KbdLastHit == Input::KC_PAUSE )
+    {
+        LivePauseKey();
+        inpt->HotKeyID = -1;
+    }
+
     // The interface's own clock, as while it's drawn
     int32_t gameTime = _timeStamp;
     _timeStamp = _replayClock;
@@ -1668,6 +1693,24 @@ void NC_STACK_ypaworld::PlayStep(TInputState *inpt)
     }
 
     _playStepped = true;
+}
+
+// The pause key in a network game: its host stops it for everyone; others
+// are told it's the host's
+void NC_STACK_ypaworld::LivePauseKey()
+{
+    if ( _replay->Hosts() )
+        _replay->AskPause(true);
+    else
+        LogMessage(0, 10, 0, "ONLY THE HOST CAN STOP THE GAME");
+}
+
+// Playing a network game its host has stopped: a key of the host's lets it
+// go on, as any key ends a pause in a level
+void NC_STACK_ypaworld::PausedLiveKeys(TInputState *inpt)
+{
+    if ( inpt->KbdLastHit != Input::KC_NONE && _replay->Hosts() )
+        _replay->AskPause(false);
 }
 
 // A step of the game's interface, as SimulationStep runs it, on the frame

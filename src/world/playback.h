@@ -67,6 +67,12 @@ public:
     // (State::WritePrototypes), once: false when none came since
     virtual bool TakePrototypes(std::string &out) { return false; }
     virtual const State::Schema *UnitSchema() const { return NULL; }
+
+    // A game played elsewhere: whether its host stopped it, whether this
+    // machine is its host, and the host stopping it or letting it go on
+    virtual bool Paused() const { return false; }
+    virtual bool Hosts() const { return false; }
+    virtual void AskPause(bool paused) {}
 };
 
 // A recording played back as it was drawn, from any step: the frames of the

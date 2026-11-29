@@ -68,6 +68,12 @@ void Client::SendKey(const std::string &key)
     SendToServer(std::string(1, (char)CLIENT_KEY) + key);
 }
 
+void Client::AskPause(bool paused)
+{
+    std::string msg{(char)CLIENT_PAUSE, (char)(paused ? 1 : 0)};
+    SendToServer(msg);
+}
+
 void Client::SetReady(bool ready)
 {
     std::string msg{(char)CLIENT_READY, (char)(ready ? 1 : 0)};

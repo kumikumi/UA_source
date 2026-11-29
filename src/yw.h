@@ -2073,6 +2073,13 @@ public:
 
     // Watching or playing a network game, as opposed to a replay
     bool PlayingNetworkGame() const { return _replay && _replay->Live(); }
+
+    // The network game's host has stopped it. Playing it meanwhile, the
+    // keys go only to letting it go on (PausedLiveKeys).
+    bool LivePaused() const { return PlayingNetworkGame() && _replay->Paused(); }
+    void PausedLiveKeys(TInputState *inpt);
+    void LivePauseKey();
+
     void PlayStep(TInputState *inpt);
     void SetPlayStepFraction(float fraction) { _playStepFraction = fraction; }
     void EndReplay();

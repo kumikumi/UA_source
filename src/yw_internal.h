@@ -417,6 +417,7 @@ void HandleWorldMouse(NC_STACK_ypaworld *yw, TInputState *arg);
 
 
 int HandlePause(NC_STACK_ypaworld *yw, TUpdateArgs *arg);
+void DrawPausedText(NC_STACK_ypaworld *yw, int32_t time, const std::string &text);
 void UpdatePlayerInRoboGun(NC_STACK_ypaworld *yw);
 void UpdateSuperItems(NC_STACK_ypaworld *yw);
 void UpdateGates(NC_STACK_ypaworld *yw);

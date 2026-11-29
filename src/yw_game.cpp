@@ -3122,6 +3122,27 @@ void NC_STACK_ypaworld::TriggerSuperItem(int id)
 }
 
 
+// That the game is paused, in the middle of the screen, blinking by the time
+void DrawPausedText(NC_STACK_ypaworld *yw, int32_t time, const std::string &text)
+{
+    if ( !(time / 500 & 1) )
+        return;
+
+    CmdStream drawCmds;
+    drawCmds.reserve(256);
+
+    FontUA::select_tileset(&drawCmds, 15);
+
+    FontUA::set_xpos(&drawCmds, 0);
+    FontUA::set_center_ypos(&drawCmds, -yw->_fontH / 2);
+
+    FontUA::FormateCenteredSkipableItem(yw->_guiTiles[15], &drawCmds, text, yw->_screenSize.x);
+
+    FontUA::set_end(&drawCmds);
+
+    GFX::Engine.ProcessDrawSeq(drawCmds);
+}
+
 int HandlePause(NC_STACK_ypaworld *yw, TUpdateArgs *arg)
 {
     if ( !yw->_gamePaused )
@@ -3151,24 +3172,7 @@ int HandlePause(NC_STACK_ypaworld *yw, TUpdateArgs *arg)
 
         SFXEngine::SFXe.BeginSoundFrame(1, listenerPos, vec3d(0.0), mat3x3::Ident());
 
-        if ( arg->TimeStamp / 500 & 1 )
-        {
-            const std::string pausedText = Locale::Text::Common(Locale::CMN_PAUSED);
-
-            CmdStream drawCmds;
-            drawCmds.reserve(256);
-
-            FontUA::select_tileset(&drawCmds, 15);
-
-            FontUA::set_xpos(&drawCmds, 0);
-            FontUA::set_center_ypos(&drawCmds, -yw->_fontH / 2);
-
-            FontUA::FormateCenteredSkipableItem(yw->_guiTiles[15], &drawCmds, pausedText, yw->_screenSize.x);
-
-            FontUA::set_end(&drawCmds);
-
-            GFX::Engine.ProcessDrawSeq(drawCmds);
-        }
+        DrawPausedText(yw, arg->TimeStamp, Locale::Text::Common(Locale::CMN_PAUSED));
 
         SFXEngine::SFXe.EndSoundFrame();
 

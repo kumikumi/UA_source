@@ -22,7 +22,7 @@ namespace Net
 // What a network game's server and its clients send each other, to tell
 // them from other sessions: change it whenever a message, or what's done
 // with one, changes
-constexpr const char *VERSION = "ua-net-6";
+constexpr const char *VERSION = "ua-net-7";
 
 // What a client sends the server, each message beginning with its type,
 // unpacked; on the reliable channel:
@@ -35,6 +35,8 @@ constexpr const char *VERSION = "ua-net-6";
 //   'G'  start the game, from the lobby: only theirs who has the key
 //   'M'  a message to everyone in the lobby: its text
 //   'O'  an order, as World::PlayerOrder writes it
+//   'P'  the game stands still, or goes on: u8 1 or 0; only theirs who
+//        has the key
 //
 // and every step, on the latest-only channel:
 //
@@ -49,14 +51,15 @@ enum ClientMessage : uint8_t
     CLIENT_START = 'G',
     CLIENT_CHAT = 'M',
     CLIENT_ORDER = 'O',
+    CLIENT_PAUSE = 'P',
     CLIENT_CONTROLS = 'C',
 };
 
 // What the server sends its clients besides the view's stream
 // (World::ViewStream), on the same stream:
 //
-//   'L'  the lobby, whenever it changes: u8 1 once the game runs, u16 the
-//        level, u8 the level's factions (a bit for each owner), the
+//   'L'  the lobby, whenever it changes: u8 flags (LOBBY_STARTED once the
+//        game runs, LOBBY_PAUSED while it stands still), u16 the level, u8 the level's factions (a bit for each owner), the
 //        level's name, u8 how many clients, then each: u32 the client,
 //        u8 the faction they play or will (0 to watch), u8 flags
 //        (LOBBY_READY, LOBBY_LEADER), their name. Texts are u8 their size
@@ -71,7 +74,15 @@ enum ServerMessage : uint8_t
     SERVER_PROTOTYPES = 'P',
 };
 
+// The lobby's
 enum LobbyFlags : uint8_t
+{
+    LOBBY_STARTED = 1,
+    LOBBY_PAUSED = 2,
+};
+
+// Each member's
+enum LobbyMemberFlags : uint8_t
 {
     LOBBY_READY = 1,
     LOBBY_LEADER = 2,
@@ -91,6 +102,7 @@ struct Lobby
     };
 
     bool Started = false;
+    bool Paused = false; // The game stands still: its leader stopped it
     int Level = 0;
     uint8_t Factions = 0;
     std::string LevelName;
@@ -141,6 +153,10 @@ public:
 
     // The one with the key asked to start the game
     bool StartAsked() const { return _startAsked; }
+
+    // The one with the key stopped the game: it doesn't step until they let
+    // it go on
+    bool Paused() const { return _lobby.Paused; }
 
     // Whether the one with the key is, or was, there: once they've gone,
     // the game is over for everyone

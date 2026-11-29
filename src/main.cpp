@@ -745,7 +745,25 @@ static int ProcessReplayFrame(int32_t frameTicks)
 {
     world_update_arg.DTime = frameTicks;
 
-    if ( ypaworld->PlayingLive() )
+    if ( ypaworld->PlayingLive() && ypaworld->LivePaused() )
+    {
+        // Its host stopped the game: the interface doesn't step, nor does
+        // the unit driven here. Any key of the host's lets it go on, as a
+        // key ends a pause in a level.
+        playPendingTicks = 0;
+
+        input_states = TInputState();
+        Input::Engine.QueryEvents(&input_states);
+        ypaworld->PausedLiveKeys(&input_states);
+
+        TInputState renderInput = input_states;
+        ClearInputEvents(&renderInput);
+
+        world_update_arg.Input = &renderInput;
+        ypaworld->ReplayFrame(&world_update_arg);
+        world_update_arg.Input = &input_states;
+    }
+    else if ( ypaworld->PlayingLive() )
     {
         // The game's interface takes the input a step at a time, as in a
         // level, and sends the controls the steps leave; the frame drawn
@@ -1881,22 +1899,31 @@ static std::string CheckResume(int32_t startTime, uint32_t step)
 static void RunHeadless()
 {
     const int32_t startTime = ypaworld->_timeStamp; // Late for a saved game
-    const uint64_t startTicks = SDL_GetTicksNS();
+    uint64_t startTicks = SDL_GetTicksNS(); // Later by the time a server stood still
     uint32_t steps = 0;
     std::string outcome;
 
     while ( outcome.empty() )
     {
         // A server goes at the game's own speed, keeping in touch between
-        // steps, until the one who started it from their window leaves
+        // steps, until the one who started it from their window leaves.
+        // While they've stopped it, it doesn't step, and goes on from where
+        // it stood, not catching up.
         if ( server.IsOpen() )
         {
-            uint64_t due = startTicks + (uint64_t)steps * World::CVStepTicks * 1000000000ull / 1024;
-
-            while ( SDL_GetTicksNS() < due )
+            while ( !server.LeaderLeft() )
             {
+                uint64_t due = startTicks + (uint64_t)steps * World::CVStepTicks * 1000000000ull / 1024;
+                uint64_t now = SDL_GetTicksNS();
+
+                if ( now >= due && !server.Paused() )
+                    break;
+
                 ServeClients();
                 SDL_DelayNS(1000000);
+
+                if ( server.Paused() )
+                    startTicks += SDL_GetTicksNS() - now;
             }
 
             if ( server.LeaderLeft() )

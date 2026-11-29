@@ -48,7 +48,7 @@ static bool GetText(const uint8_t *&data, const uint8_t *end, std::string &out)
 std::string Lobby::Write() const
 {
     std::string out(1, (char)SERVER_LOBBY);
-    out += (char)(Started ? 1 : 0);
+    out += (char)((Started ? LOBBY_STARTED : 0) | (Paused ? LOBBY_PAUSED : 0));
     out += (char)(Level & 0xFF);
     out += (char)((Level >> 8) & 0xFF);
     out += (char)Factions;
@@ -78,7 +78,8 @@ bool Lobby::Read(const uint8_t *data, size_t size)
         return false;
 
     Lobby lobby;
-    lobby.Started = data[1] != 0;
+    lobby.Started = (data[1] & LOBBY_STARTED) != 0;
+    lobby.Paused = (data[1] & LOBBY_PAUSED) != 0;
     lobby.Level = data[2] | (data[3] << 8);
     lobby.Factions = data[4];
     data += 5;
@@ -415,6 +416,18 @@ void Server::Receive(const Event &event)
 
         member->Ready = data[1] != 0 || member->Leader;
         _lobbyChanged = true;
+        return;
+
+    case CLIENT_PAUSE:
+        if ( size != 2 )
+            break;
+
+        if ( member->Leader && _lobby.Started && _lobby.Paused != (data[1] != 0) )
+        {
+            _lobby.Paused = data[1] != 0;
+            _lobbyChanged = true;
+            ypa_log_out("Server: %s %s\n", client->Name.c_str(), _lobby.Paused ? "stops the game" : "lets the game go on");
+        }
         return;
 
     case CLIENT_START:

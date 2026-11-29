@@ -104,6 +104,12 @@ public:
     bool TakePrototypes(std::string &out) override;
     const World::State::Schema *UnitSchema() const override { return &_reader.UnitSchema(); }
 
+    // The game stands still, as its host stopped it; the host is the one
+    // who leads its lobby, who alone may stop it or let it go on
+    bool Paused() const override { return _hasLobby && _lobby.Paused; }
+    bool Hosts() const override { return Leads(); }
+    void AskPause(bool paused) override;
+
     // What came so far, as it came and unpacked, and the steps
     uint64_t BytesReceived() const { return _received; }
     uint64_t BytesUnpacked() const { return _unpacked; }
