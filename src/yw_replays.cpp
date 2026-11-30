@@ -45,10 +45,12 @@ enum
     REPLAYS_VIEW = 1401,
     REPLAYS_DELETE = 1402,
     REPLAYS_BACK = 1403,
+    REPLAYS_SAVELEVEL = 1404,
 
     REPLAYS_VIEW_UP = 1410,
     REPLAYS_DELETE_UP = 1411,
     REPLAYS_BACK_UP = 1412,
+    REPLAYS_SAVELEVEL_UP = 1413,
 };
 
 std::string UserData::ReplaysPath(const std::string &username)
@@ -217,9 +219,10 @@ bool NC_STACK_ypaworld::CreateReplaysControls()
 
     bool added = usr->replays_button->Add(&btn);
 
-    // View and Delete under the list, Back where the other pages have theirs
+    // View, Save Level and Delete under the list, Back where the other pages
+    // have theirs
     int buttonsY = usr->replays_listvw.y + (ReplaysListRows + 1) * _fontH + 2 * _fontBorderH + 2 * vertMenuSpace;
-    int buttonW = (listW - buttonsSpace) / 2;
+    int buttonW = (listW - 2 * buttonsSpace) / 3;
 
     btn.tileset_down = 19;
     btn.tileset_up = 18;
@@ -238,6 +241,13 @@ bool NC_STACK_ypaworld::CreateReplaysControls()
     added = added && usr->replays_button->Add(&btn);
 
     btn.xpos = padX + buttonW + buttonsSpace;
+    btn.caption = Locale::Text::Title(Locale::TITLE_SAVELEVEL);
+    btn.upCode = REPLAYS_SAVELEVEL_UP;
+    btn.button_id = REPLAYS_SAVELEVEL;
+
+    added = added && usr->replays_button->Add(&btn);
+
+    btn.xpos = padX + 2 * (buttonW + buttonsSpace);
     btn.caption = Locale::Text::Dialogs(Locale::DLG_P_DELETE);
     btn.upCode = REPLAYS_DELETE_UP;
     btn.button_id = REPLAYS_DELETE;
@@ -402,10 +412,7 @@ void UserData::LoadReplayPreview()
     replayPreview = new TReplayPreview;
     TBriefengScreen &brf = replayPreview->Brf;
 
-    // Reading the level's description puts its maps in the world's, which
-    // aren't the shell's
-    bool loaded = p_YW->LoadDebriefMap(&brf, replay.Level) && !p_YW->_lvlOwnMap.IsNull() &&
-                  p_YW->_lvlOwnMap.Size() == brf.MapSize;
+    bool loaded = p_YW->LoadMapPreview(&brf, replay.Level, replaysMapArea);
 
     World::History::LevelLayout level;
 
@@ -417,29 +424,41 @@ void UserData::LoadReplayPreview()
         for (int y = 1; y < brf.MapSize.y - 1; y++)
         {
             for (int x = 1; x < brf.MapSize.x - 1; x++)
-                level.StartOwners[y * brf.MapSize.x + x] = p_YW->_lvlOwnMap(x, y);
+                level.StartOwners[y * brf.MapSize.x + x] = brf.OwnMap(x, y);
         }
 
-        brf.OwnMap = p_YW->_lvlOwnMap;
-        replayPreview->StartOwners = p_YW->_lvlOwnMap;
+        replayPreview->StartOwners = brf.OwnMap;
     }
-
-    p_YW->_lvlTypeMap.Clear();
-    p_YW->_lvlOwnMap.Clear();
-    p_YW->_lvlHeightMap.Clear();
-    p_YW->_lvlBuildingsMap.Clear();
 
     if ( !loaded || !replayPreview->History.Open(replay.Path, level) )
     {
         ypa_log_out("No map of the replay %s\n", replay.Path.c_str());
         delete replayPreview;
         replayPreview = NULL;
-        return;
     }
+}
 
-    // The map at its shape in the area for it
-    const Common::Rect &area = replaysMapArea;
-    float aspect = (float)brf.MapSize.x / std::max(1, brf.MapSize.y);
+// A level's map as its debriefing has it, at its shape in the area of the
+// screen, with whose sectors are whose as it starts. False, after logging
+// why, when there's none.
+bool NC_STACK_ypaworld::LoadMapPreview(TBriefengScreen *brf, const World::Level &level, const Common::Rect &area)
+{
+    // Reading the level's description puts its maps in the world's, which
+    // aren't the shell's
+    bool loaded = LoadDebriefMap(brf, level) && !_lvlOwnMap.IsNull() && _lvlOwnMap.Size() == brf->MapSize;
+
+    if ( loaded )
+        brf->OwnMap = _lvlOwnMap;
+
+    _lvlTypeMap.Clear();
+    _lvlOwnMap.Clear();
+    _lvlHeightMap.Clear();
+    _lvlBuildingsMap.Clear();
+
+    if ( !loaded )
+        return false;
+
+    float aspect = (float)brf->MapSize.x / std::max(1, brf->MapSize.y);
     int w = area.Width(), h = area.Height();
 
     if ( w > h * aspect )
@@ -450,13 +469,82 @@ void UserData::LoadReplayPreview()
     int x = area.left + (area.Width() - w) / 2;
     int y = area.top;
 
-    auto nx = [this](int px) { return 2.0f * px / p_YW->_screenSize.x - 1.0f; };
-    auto ny = [this](int py) { return 2.0f * py / p_YW->_screenSize.y - 1.0f; };
+    auto nx = [this](int px) { return 2.0f * px / _screenSize.x - 1.0f; };
+    auto ny = [this](int py) { return 2.0f * py / _screenSize.y - 1.0f; };
 
-    brf.MapBlitEnd = Common::FRect(nx(x), ny(y), nx(x + w), ny(y + h));
-    brf.MapBlitParams.pbitm = brf.MbmapImg->GetBitmap();
-    brf.MapBlitParams.srcRect = Common::FRect(-1.0, -1.0, 1.0, 1.0);
-    brf.MapBlitParams.dstRect = brf.MapBlitEnd;
+    brf->MapBlitEnd = Common::FRect(nx(x), ny(y), nx(x + w), ny(y + h));
+    brf->MapBlitParams.pbitm = brf->MbmapImg->GetBitmap();
+    brf->MapBlitParams.srcRect = Common::FRect(-1.0, -1.0, 1.0, 1.0);
+    brf->MapBlitParams.dstRect = brf->MapBlitEnd;
+    return true;
+}
+
+// Save Level: a box asks what to keep the replay's level as, its own name to
+// begin with
+void UserData::AskSaveSelectedLevel()
+{
+    if ( replaysSelected < 0 || replaysSelected >= (int)replays.size() )
+        return;
+
+    levelToSave = replays[replaysSelected].Level;
+    levelSaveName = levelToSave.Identifier;
+    levelSaveCurPos = levelSaveName.size();
+
+    ShowConfirmDialog(CONFIRM_SAVE_LEVEL, Locale::Text::Title(Locale::TITLE_SAVELEVELAS), " ", 0);
+}
+
+// What's wrong with the name typed in the box, for the box to say instead
+// of what it asks: not a level's name, or one of the game's own levels'.
+// Empty when nothing is.
+std::string UserData::LevelSaveNameProblem() const
+{
+    if ( !World::IsLevelIdentifier(levelSaveName) )
+        return Locale::Text::Title(Locale::TITLE_LEVELNAMERULES);
+
+    if ( p_YW->FindLevel(levelSaveName) )
+        return Locale::Text::Title(Locale::TITLE_LEVELOFGAME);
+
+    return std::string();
+}
+
+// The box's name taken: the level saved under it, or first asked whether to
+// overwrite the custom level that has it
+void UserData::SaveLevelAsTyped()
+{
+    if ( uaFileExist(CustomLevelPath(UserName, levelSaveName)) )
+        ShowConfirmDialog(CONFIRM_OVERWRITE_LEVEL, fmt::sprintf(Locale::Text::Title(Locale::TITLE_LEVELEXISTS), levelSaveName),
+                          Locale::Text::Title(Locale::TITLE_OVERWRITE), 0);
+    else
+        SaveLevel();
+}
+
+// Not overwriting: the box again, to type another name
+void UserData::AskLevelSaveNameAgain()
+{
+    levelSaveCurPos = levelSaveName.size();
+    ShowConfirmDialog(CONFIRM_SAVE_LEVEL, Locale::Text::Title(Locale::TITLE_SAVELEVELAS), " ", 0);
+}
+
+// The replay's level kept as a custom level under the name typed: its
+// description as the recording has it, saying it's one for network games
+// when it is
+void UserData::SaveLevel()
+{
+    std::string dir = CustomLevelsPath(UserName);
+
+    if ( !uaFileExist(dir) )
+        uaCreateDir(dir);
+
+    std::string text = levelToSave.Network ? World::WithNetworkRules(levelToSave.Description) : levelToSave.Description;
+    std::unique_ptr<FSMgr::FileHandle> file(uaOpenFileAlloc(CustomLevelPath(UserName, levelSaveName), "wb"));
+
+    bool saved = file && file->write(text.data(), text.size()) == text.size();
+    file.reset();
+
+    if ( saved )
+        ShowConfirmDialog(4, fmt::sprintf(Locale::Text::Title(Locale::TITLE_LEVELSAVED), levelSaveName), "", 1);
+    else
+        ShowConfirmDialog(4, Locale::Text::Title(Locale::TITLE_CANTSAVELEVEL), "", 1);
 }
 
 void UserData::ReplaysUiHandleInput()
@@ -488,6 +576,10 @@ void UserData::ReplaysUiHandleInput()
                 ShowConfirmDialog(7, Locale::Text::Advanced(Locale::ADV_RLYDELETEREPLAY), "", 0);
             break;
 
+        case REPLAYS_SAVELEVEL_UP:
+            AskSaveSelectedLevel();
+            break;
+
         case REPLAYS_BACK_UP:
             CloseReplays();
             return;
@@ -515,6 +607,12 @@ void UserData::ReplaysUiHandleInput()
         replays_button->Enable(&state);
 
     state.butID = REPLAYS_DELETE;
+    if ( replays.empty() )
+        replays_button->Disable(&state);
+    else
+        replays_button->Enable(&state);
+
+    state.butID = REPLAYS_SAVELEVEL;
     if ( replays.empty() )
         replays_button->Disable(&state);
     else

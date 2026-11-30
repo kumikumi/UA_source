@@ -158,6 +158,12 @@ FSMgr::DirIter uaOpenDir(const std::string &dir)
     return FSMgr::iDir::readDir(dst);
 }
 
+bool uaRescanDir(const std::string &dir)
+{
+    std::string dst = correctSeparatorAndExt( Common::Env.ApplyPrefix(dir) );
+    return FSMgr::iDir::rescanDir(dst);
+}
+
 bool uaDeleteFile(const std::string &path)
 {
     std::string dst = correctSeparatorAndExt( Common::Env.ApplyPrefix(path) );

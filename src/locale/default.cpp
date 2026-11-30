@@ -81,7 +81,22 @@ std::array<std::string, TITLE_MAX> DefaultStrings::Titles = Common::ArrayInit<st
     {TITLE_NOREPLAYS, "No replays saved yet. Save one from a debriefing."},
     {TITLE_REPLAYPAUSED, "PAUSED"},
     {TITLE_REPLAYMANUAL, "MANUAL"},
-    {TITLE_REPLAYFREE, "FREE LOOK"}
+    {TITLE_REPLAYFREE, "FREE LOOK"},
+    {TITLE_CUSTOMLEVELS, "Custom Levels"},
+    {TITLE_PLAY, "Play"},
+    {TITLE_NOCUSTOMLEVELS, "No custom levels yet."},
+    {TITLE_CUSTOMLEVELSWHERE, "Put levels as name.ldf files in %s,"},
+    {TITLE_CUSTOMLEVELSREPLAYS, "or save the level of a replay on the Replays page."},
+    {TITLE_SAVELEVEL, "Save Level"},
+    {TITLE_SAVELEVELAS, "Save the replay's level as:"},
+    {TITLE_LEVELNAMERULES, "A level's name is lowercase letters a-z and digits, words joined by _."},
+    {TITLE_LEVELOFGAME, "The game has a level of that name."},
+    {TITLE_LEVELEXISTS, "The custom level %s exists already."},
+    {TITLE_OVERWRITE, "Overwrite it?"},
+    {TITLE_CANTSAVELEVEL, "The level could not be saved."},
+    {TITLE_RLYDELETELEVEL, "Really delete this level?"},
+    {TITLE_CANTSTARTLEVEL, "The level could not be started."},
+    {TITLE_LEVELSAVED, "The level was saved as %s."}
 });
 
 
@@ -400,6 +415,10 @@ std::array<std::string, TIP_MAX> DefaultStrings::Tooltips = Common::ArrayInit<st
     {TIP_MENU_SAVEREPLAY, "Keep the Level's Replay, to Watch It Later"},
     {TIP_MENU_REPLAYVIEW, "Watch the Selected Replay"},
     {TIP_MENU_REPLAYDELETE, "Delete the Selected Replay"},
+    {TIP_MENU_CUSTOMLEVELS, "Play the Levels You Added or Saved"},
+    {TIP_MENU_CUSTOMPLAY, "Play the Selected Level, or Watch It if It Names No Faction to Play"},
+    {TIP_MENU_CUSTOMDELETE, "Delete the Selected Level"},
+    {TIP_MENU_SAVELEVEL, "Save the Selected Replay's Level as a Custom Level"},
     {TIP_MENU_NETFACTION, "CHOOSE ANOTHER FACTION TO PLAY, OR WATCH"},
     {TIP_MENU_NETJOIN, "Join the Chosen Game"},
     {TIP_MENU_NETCONNECTIP, "Connect to a Server by Its Host Name or IP Address"},

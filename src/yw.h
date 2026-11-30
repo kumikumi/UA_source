@@ -71,7 +71,7 @@ struct TSectorCollision;
 namespace UIWidgets {
     enum MAIN_MENU_WIDGET_IDS{
         BTN_SAVE_LOAD = 1001,
-        BTN_INPUT_SETTINGS = 1003,
+        BTN_CUSTOM_LEVELS = 1003,
         BTN_OPTIONS = 1004,
         BTN_QUIT = 1007,
         BTN_LANGUAGE = 1008,
@@ -83,7 +83,7 @@ namespace UIWidgets {
         ALL_DOWN = 1251,
         BTN_SINGLE_PLAYER_UP = 1024,
         BTN_MULTIPLAYER_UP = 1022,
-        BTN_INPUT_SETTINGS_UP = 1007,
+        BTN_CUSTOM_LEVELS_UP = 1007,
         BTN_OPTIONS_UP = 1005,
         BTN_SAVE_LOAD_UP = 1001,
         BTN_LANGUAGE_UP = 1011,
@@ -455,7 +455,8 @@ enum
     ENVMODE_SELLOCALE = 7,
     ENVMODE_ABOUT = 8,
     ENVMODE_SELPLAYER = 9,
-    ENVMODE_REPLAYS = 10
+    ENVMODE_REPLAYS = 10,
+    ENVMODE_CUSTOMLEVELS = 11
 };
 
 struct EnvAction
@@ -468,7 +469,8 @@ struct EnvAction
         ACTION_LOAD     = 3,
         ACTION_NETPLAY  = 4,
         ACTION_CONTINUE = 5, // The level left unfinished (UnfinishedLevel)
-        ACTION_VIEW_REPLAY = 6 // UserData::replayToView, in the replay viewer
+        ACTION_VIEW_REPLAY = 6, // UserData::replayToView, in the replay viewer
+        ACTION_PLAY_CUSTOM = 7  // UserData::customLevel, played
     };
 
     int8_t action = ACTION_NONE;
@@ -489,6 +491,17 @@ struct TReplayFile
 
 struct TReplayPreview;
 
+// A custom level of the profile, as the custom levels page lists it
+struct TCustomLevelFile
+{
+    World::Level Level;   // As its file has it
+    std::string Title;    // To show, from its description
+    Common::Point MapSize;
+    int Faction = 0;      // The player plays, 0 when it's watched
+};
+
+struct TLevelPreview;
+
 class UserData
 {
 friend class World::Parsers::ShellSoundParser;
@@ -502,8 +515,13 @@ public:
     };
 
     // The confirm dialog's mode that asks for the address of a server to
-    // join
+    // join; that asks for the name to save a replay's level as, and whether
+    // to overwrite the custom level that has it; and whether to delete a
+    // custom level
     static constexpr int CONFIRM_SERVER_ADDRESS = 8;
+    static constexpr int CONFIRM_SAVE_LEVEL = 9;
+    static constexpr int CONFIRM_OVERWRITE_LEVEL = 10;
+    static constexpr int CONFIRM_DELETE_LEVEL = 11;
     
     enum
     {
@@ -545,6 +563,7 @@ public:
     // Started straight into a level from the command line (--level, --load,
     // --bench): nothing is written to the player's profile, the exit menu
     // has no Save or Load, and the game quits after the level
+    // (OutsideCampaign)
     bool DirectStart = false;
 
     bool ResetInputPeriod = false;
@@ -669,6 +688,31 @@ public:
     // whether the debriefing it was started from shows again after
     std::string replayToView;
     bool replayFromDebriefing = false;
+
+    // The replay's level the box that asks for a name is to save as a custom
+    // level, and the name typed there
+    World::Level levelToSave;
+    std::string levelSaveName;
+    int16_t levelSaveCurPos = 0;
+
+    // The custom levels page (yw_customlevels.cpp): the profile's custom
+    // levels by their names, the one chosen, and its map, drawn in an area
+    // of the page
+    NC_STACK_button *customlevels_button = NULL;
+    GuiList customlevels_listvw;
+    std::vector<TCustomLevelFile> customLevels;
+    int customLevelsSelected = 0;
+    TLevelPreview *customLevelPreview = NULL;
+    std::string customLevelPreviewOf; // The level it was made for, or couldn't be
+    Common::Rect customLevelsMapArea;
+
+    // The custom level to play (EnvAction::ACTION_PLAY_CUSTOM); whether one
+    // started from its page is played, until back there after it, as
+    // OutsideCampaign() says; and whether the network game watched was
+    // started there, a custom level no one plays, to go back there after
+    World::Level customLevel;
+    bool PlayingCustomLevel = false;
+    bool netFromCustomLevels = false;
     GuiList network_listvw;
 
     int16_t netListY;
@@ -679,7 +723,7 @@ public:
     std::string netName;
 
     int16_t netNameCurPos;
-    int16_t netLevelID;
+    std::string netLevelIdentifier; // The level to host
     std::string netLevelName;
 
     std::string netPlayerName;
@@ -774,6 +818,8 @@ public:
     void ApplyOptions();
     void ShowSaveLoadMenu();
     void ShowInputSettings();
+    void CloseInputSettings();
+    void SaveProfileName();
     void ShowLanguageMenu();
     void yw_returnToTitle();
     void InputPageCancel();
@@ -803,7 +849,7 @@ public:
     void ShowAddressBox();
     void ConnectToTypedAddress();
     void CreateServer();
-    bool StartNetworkGame(int hostLevel, uint16_t port, const std::string &address, const std::string &callsign, int faction);
+    bool StartNetworkGame(const std::string &hostLevel, uint16_t port, const std::string &address, const std::string &callsign, int faction);
     void ConnectToServer(std::string address);
     void AfterMapChoose();
     void UpdateNetwork();
@@ -862,6 +908,30 @@ public:
     void LoadReplayPreview();
     void FreeReplayPreview();
     void SaveDebriefReplay();
+    void AskSaveSelectedLevel();
+    std::string LevelSaveNameProblem() const;
+    void SaveLevelAsTyped();
+    void AskLevelSaveNameAgain();
+    void SaveLevel();
+
+    // The profile's custom levels, and the page that lists them
+    static std::string CustomLevelsPath(const std::string &username);
+    static std::string CustomLevelPath(const std::string &username, const std::string &identifier);
+    std::string CustomLevelsFolder() const;
+    std::vector<TCustomLevelFile> ReadCustomLevels();
+    void FindCustomLevels();
+    void ShowCustomLevels();
+    void CloseCustomLevels();
+    void BackToCustomLevels();
+    void CustomLevelsUiHandleInput();
+    void PlaySelectedCustomLevel();
+    void DeleteSelectedCustomLevel();
+    void LoadCustomLevelPreview();
+    void FreeCustomLevelPreview();
+
+    // The level played isn't the campaign's, and nothing of it goes to the
+    // profile: started from the command line or the custom levels page
+    bool OutsideCampaign() const { return DirectStart || PlayingCustomLevel; }
     
     bool IsWindowedFlag()
     {
@@ -873,7 +943,8 @@ public:
     bool IsTypingText() const
     {
         return (EnvMode == ENVMODE_SELPLAYER && diskScreenMode) ||
-               (EnvMode == ENVMODE_NETPLAY && (nInputMode || confirmMode == CONFIRM_SERVER_ADDRESS));
+               (EnvMode == ENVMODE_NETPLAY && (nInputMode || confirmMode == CONFIRM_SERVER_ADDRESS)) ||
+               confirmMode == CONFIRM_SAVE_LEVEL;
     }
 
     bool IsVsyncFlag()
@@ -2072,7 +2143,7 @@ public:
     virtual void CloseGameShell();
     virtual void ProcessGameShell();
     virtual void ShowMessage(TInfoMessage *arg);
-    virtual size_t CreateLevel(TLevelLoadRequest *arg);
+    virtual size_t CreateLevel(const World::Level &level);
     virtual size_t LoadLanguage(const std::string &langname);
     virtual void UpdateGameShell();
     virtual size_t BeamUnitThroughGate(NC_STACK_ypabact *pbact);
@@ -2334,12 +2405,21 @@ public:
     bool ResumeDebriefing();
     bool CreateReplaysControls();
     void DeleteReplaysControls();
+    bool LoadMapPreview(TBriefengScreen *brf, const World::Level &level, const Common::Rect &area);
+    bool CreateCustomLevelsControls();
+    void DeleteCustomLevelsControls();
     void FreeDebrief();
     int ParseDebriefLevelDesc(TLevelDescription *mapproto, const World::Level &level);
     int ParseLevelDescription(TLevelDescription *mapp, const World::Level &level);
     std::string ReadLevelDescription(int levelId) const;
     World::Level ListedLevel(int levelId) const;
     int FindLevel(const std::string &identifier) const;
+    World::Level CustomLevel(const std::string &identifier) const;
+    World::Level LevelByIdentifier(const std::string &identifier) const;
+    int LevelPlayerFaction(const World::Level &level);
+    std::string LevelName(const World::Level &level) const;
+    uint8_t LevelFactions(const World::Level &level);
+    bool ParseLevelHeader(TLevelDescription *mapp, const World::Level &level);
     bool InitBriefing(int lvlid);
     void FreeBriefing();
     void FreeBriefDataSet();

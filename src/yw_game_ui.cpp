@@ -7094,9 +7094,10 @@ void NC_STACK_ypaworld::ExitMenuHandleInput(TInputState *inpt)
                 // Restart starts the level's recording again
                 _canRestart = _recorder.IsRecording();
 
-                // Started from the command line: nothing to load, and
-                // Restart starts the level the same way again
-                if ( _GameShell->DirectStart )
+                // Started from the command line or the custom levels page:
+                // nothing to load, and Restart starts the level the same way
+                // again
+                if ( _GameShell->OutsideCampaign() )
                 {
                     _hasSGMSave = false;
                     _canRestart = true;
@@ -7167,7 +7168,7 @@ void NC_STACK_ypaworld::ExitMenuHandleInput(TInputState *inpt)
         if ( !_canRestart )
             disabledFlags |= 0x800;
 
-        if ( UserUnitOf(this).Status == BACT_STATUS_DEAD || (_GameShell && _GameShell->DirectStart) )
+        if ( UserUnitOf(this).Status == BACT_STATUS_DEAD || (_GameShell && _GameShell->OutsideCampaign()) )
             disabledFlags |= 0x200;
 
         // Nor is a game that runs at another machine saved or loaded from

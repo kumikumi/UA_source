@@ -48,9 +48,23 @@ std::string MakeLevelIdentifier(const std::string &campaign, int number, const s
 // between words
 std::string IdentifierWords(const std::string &text);
 
+// The value a level's description gives a key (key = value), all of it, from
+// its first line with the key; empty when it gives none
+std::string LevelValue(const std::string &description, const std::string &key);
+
 // A level's title_default, all of it (the script parsers give only its first
 // word); empty when its description has none
 std::string LevelTitle(const std::string &description);
+
+// Whether a level's description says it plays by the network game's rules
+// (network_rules = yes in begin_level), as a file of it outside levels:multi
+// says
+bool LevelSaysNetworkRules(const std::string &description);
+
+// The description with network_rules = yes in its begin_level, to be kept as
+// a file of a level made for network games: as it is when it says so
+// already, or has no begin_level
+std::string WithNetworkRules(const std::string &description);
 
 }
 

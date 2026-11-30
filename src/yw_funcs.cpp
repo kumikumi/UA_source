@@ -1,3 +1,4 @@
+#include <algorithm>
 #include <inttypes.h>
 #include <string.h>
 
@@ -1767,10 +1768,11 @@ ON_ERR:
 
 
 // Adds the last level's score to the campaign's, once: the whole of its
-// history, what the debriefing hasn't played yet too, and its time
+// history, what the debriefing hasn't played yet too, and its time. A level
+// outside the campaign adds none.
 void yw_calcPlayerScore(NC_STACK_ypaworld *yw)
 {
-    if ( yw->_history.IsOpen() )
+    if ( yw->_history.IsOpen() && !(yw->_GameShell && yw->_GameShell->OutsideCampaign()) )
     {
         yw->_history.PlayUntil(UINT32_MAX);
 
@@ -1935,8 +1937,8 @@ World::Level NC_STACK_ypaworld::ListedLevel(int levelId) const
     const TMapRegionInfo &region = _globalMapRegions.MapRegions[levelId];
 
     level.Identifier = region.Identifier;
-    level.Network = region.Status == TMapRegionInfo::STATUS_NETWORK;
     level.Description = ReadLevelDescription(levelId);
+    level.Network = region.Status == TMapRegionInfo::STATUS_NETWORK || World::LevelSaysNetworkRules(level.Description);
     return level;
 }
 
@@ -1956,6 +1958,79 @@ int NC_STACK_ypaworld::FindLevel(const std::string &identifier) const
     }
 
     return 0;
+}
+
+// The level of that identifier this machine has: one of the game's own, or
+// else one of the profile's custom levels; one without a description when
+// there's none
+World::Level NC_STACK_ypaworld::LevelByIdentifier(const std::string &identifier) const
+{
+    int listed = FindLevel(identifier);
+    return listed ? ListedLevel(listed) : CustomLevel(identifier);
+}
+
+// The faction the player plays the level as: the one it names (player_owner),
+// or, one of the campaign's, its first host station's, as the campaign has
+// it. 0 for none, for a level to be watched: one for network games or a
+// custom one that names none.
+int NC_STACK_ypaworld::LevelPlayerFaction(const World::Level &level)
+{
+    TLevelDescription mapp;
+
+    if ( !ParseLevelHeader(&mapp, level) )
+        return 0;
+
+    bool names = strtol(World::LevelValue(level.Description, "player_owner").c_str(), NULL, 0) > 0;
+    bool campaigns = !level.Network && FindLevel(level.Identifier);
+
+    if ( !names && !campaigns )
+        return 0;
+
+    return mapp.PlayerOwner ? mapp.PlayerOwner : 1;
+}
+
+// A level's name to show: one of this machine's by its name in the game's
+// language, another by its title, as its words, or else its identifier
+std::string NC_STACK_ypaworld::LevelName(const World::Level &level) const
+{
+    int listed = FindLevel(level.Identifier);
+
+    if ( listed )
+        return GetLevelName(listed);
+
+    std::string title = World::LevelTitle(level.Description);
+    std::replace(title.begin(), title.end(), '_', ' ');
+
+    return title.empty() ? level.Identifier : title;
+}
+
+// The factions with host stations in a level, a bit for each
+uint8_t NC_STACK_ypaworld::LevelFactions(const World::Level &level)
+{
+    TLevelDescription mapp;
+    uint8_t factions = 0;
+
+    if ( ParseLevelHeader(&mapp, level) )
+    {
+        for ( const MapRobo &robo : mapp.Robos )
+            factions |= 1 << robo.Owner;
+    }
+
+    return factions;
+}
+
+// What ScanLevelFile reads of a level file, of a level's description
+bool NC_STACK_ypaworld::ParseLevelHeader(TLevelDescription *mapp, const World::Level &level)
+{
+    *mapp = TLevelDescription();
+    ScriptParser::HandlersList handlers {
+        new World::Parsers::LevelDataParser(this, mapp),
+        new World::Parsers::MapRobosParser(mapp),
+        new World::Parsers::MapSizesParser(mapp)
+    };
+
+    return !level.Description.empty() &&
+           ScriptParser::ParseText("level " + level.Identifier, level.Description, handlers, ScriptParser::FLAG_NO_INCLUDE);
 }
 
 int NC_STACK_ypaworld::ParseLevelDescription(TLevelDescription *mapp, const World::Level &level)
@@ -2241,7 +2316,7 @@ void DrawNetworkList(NC_STACK_ypaworld *yw, UserData *usr)
                     usr->network_button->SetText(UIWidgets::NETWORK_MENU_WIDGET_IDS::TXTBOX, usr->netName);
 
                     usr->netLevelName = usr->mapDescriptions[ i ].pstring;
-                    usr->netLevelID = usr->mapDescriptions[ i ].id;
+                    usr->netLevelIdentifier = yw->_globalMapRegions.MapRegions[ usr->mapDescriptions[ i ].id ].Identifier;
                     usr->netSel = 0;
                 }
             }
@@ -2669,6 +2744,10 @@ void DrawGameShellControls(NC_STACK_ypaworld *yw, UserData *usr)
         DrawReplaysPage(yw, usr);
         break;
 
+    case ENVMODE_CUSTOMLEVELS:
+        DrawCustomLevelsPage(yw, usr);
+        break;
+
     default:
         break;
     }
@@ -2824,7 +2903,7 @@ void UserData::clear()
     netName.clear();
 
     netNameCurPos = 0;
-    netLevelID = 0;
+    netLevelIdentifier.clear();
     netLevelName.clear();
 
     netPlayerName.clear();

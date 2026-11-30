@@ -94,7 +94,7 @@ bool IsLevelIdentifierOrNone(const std::string &text)
     return text.empty() || IsLevelIdentifier(text);
 }
 
-std::string LevelTitle(const std::string &description)
+std::string LevelValue(const std::string &description, const std::string &key)
 {
     size_t pos = 0;
 
@@ -106,25 +106,70 @@ std::string LevelTitle(const std::string &description)
 
         line.erase(std::min(line.find_first_of(";\r"), line.size()));
 
-        size_t key = line.find_first_not_of(" \t");
+        size_t start = line.find_first_not_of(" \t");
         size_t equals = line.find('=');
 
-        if ( key == std::string::npos || equals == std::string::npos || equals <= key )
+        if ( start == std::string::npos || equals == std::string::npos || equals <= start )
             continue;
 
-        std::string name = line.substr(key, equals - key);
+        std::string name = line.substr(start, equals - start);
         name.erase(name.find_last_not_of(" \t") + 1);
 
-        if ( !StriCmp(name, "title_default") )
+        if ( !StriCmp(name, key) )
         {
-            std::string title = line.substr(equals + 1);
-            title.erase(0, title.find_first_not_of(" \t"));
-            title.erase(title.find_last_not_of(" \t") + 1);
-            return title;
+            std::string value = line.substr(equals + 1);
+            value.erase(0, value.find_first_not_of(" \t"));
+            value.erase(value.find_last_not_of(" \t") + 1);
+            return value;
         }
     }
 
     return std::string();
+}
+
+std::string LevelTitle(const std::string &description)
+{
+    return LevelValue(description, "title_default");
+}
+
+bool LevelSaysNetworkRules(const std::string &description)
+{
+    return StrGetBool(LevelValue(description, "network_rules"));
+}
+
+std::string WithNetworkRules(const std::string &description)
+{
+    if ( LevelSaysNetworkRules(description) )
+        return description;
+
+    // After the line that begins begin_level, its line ends as the file's
+    size_t pos = 0;
+
+    while ( pos < description.size() )
+    {
+        size_t end = description.find('\n', pos);
+        size_t next = end == std::string::npos ? description.size() : end + 1;
+        std::string line = description.substr(pos, next - pos);
+
+        line.erase(std::min(line.find_first_of(";\r\n"), line.size()));
+
+        size_t start = line.find_first_not_of(" \t");
+
+        if ( start != std::string::npos && !StriCmp(line.substr(start, line.find_last_not_of(" \t") + 1 - start), "begin_level") )
+        {
+            bool crlf = end != std::string::npos && end > 0 && description[end - 1] == '\r';
+            std::string added = std::string("    network_rules = yes") + (crlf ? "\r\n" : "\n");
+
+            if ( end == std::string::npos )
+                added = (crlf ? "\r\n" : "\n") + added;
+
+            return description.substr(0, next) + added + description.substr(next);
+        }
+
+        pos = next;
+    }
+
+    return description;
 }
 
 std::string MakeLevelIdentifier(const std::string &campaign, int number, const std::string &title)

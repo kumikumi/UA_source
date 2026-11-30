@@ -27,13 +27,22 @@ static const Option Options[] = {
                                 "as devmode = on in nucleus.ini does"},
     {"renderer",     "gl|gpu",  "Draw with OpenGL or SDL_GPU, whatever the settings say"},
     {"gpudebug",     NULL,      "Check how SDL_GPU is used, which slows the drawing down"},
-    {"level",        "N",       "Start level N as new, without the menus or the intro. After a "
-                                "win comes the debriefing, and then the game quits. Nothing is "
-                                "written to the player's profile, and the exit menu has no Save or "
-                                "Load"},
+    {"level",        "NAME",    "Start the level NAME as new, without the menus or the intro: one of "
+                                "the game's, as main_021_drak or net_082_easy_net, or else a custom "
+                                "level of the player's profile, SAVE/<profile>/levels/NAME.ldf. The "
+                                "player plays the faction it names (player_owner), or a campaign "
+                                "level's own; one that names none, as a network level, is watched, "
+                                "hosted as --host hosts it. After a win comes the debriefing, and "
+                                "then the game quits. Nothing is written to the player's profile, "
+                                "and the exit menu has no Save or Load"},
     {"load",         "FILE",    "The same from the last keyframe of a saved game or a recording "
                                 "(--record), such as SAVE/Unnamed2/0.sav, the saved game of the "
                                 "profile Unnamed2"},
+    {"list-levels",  NULL,      "List the levels --level, --host and --bench-level take, a line each: "
+                                "its name; whether it's the campaign's, a network level or a custom "
+                                "level of the player's profile; the faction the player plays, or that "
+                                "it's watched; and its title. The game's setup (--env, --mod) has its "
+                                "own levels"},
     {"step",         "N",       "With --load, go on from the keyframe at step N instead, one of "
                                 "those every 600 steps; with --replay, start watching at step N"},
     {"replay",       "FILE",    "Watch a recording in the replay viewer, without the menus or the "
@@ -60,13 +69,13 @@ static const Option Options[] = {
                                 "reads it; the format is in src/world/recorder.h"},
     {"record-full",  NULL,      "With --record, a keyframe at every step, so that the level can go "
                                 "on from any of them; much bigger"},
-    {"host",         "N",       "Host a network game of level N, any level, at once: a server on "
-                                "this machine runs it, which others join (--join) to play or watch, "
-                                "also once it runs. In a window, the game joins it as well, to play "
-                                "--faction or else to watch, and the server goes when it does. With "
-                                "--headless it's only the server, at the game's own speed, until the "
-                                "level is over; no one plays for it. Hosting from the menus opens "
-                                "the lobby instead"},
+    {"host",         "NAME",    "Host a network game of the level NAME, any level, as --level names "
+                                "it, at once: a server on this machine runs it, which others join "
+                                "(--join) to play or watch, also once it runs. In a window, the game "
+                                "joins it as well, to play --faction or else to watch, and the "
+                                "server goes when it does. With --headless it's only the server, at "
+                                "the game's own speed, until the level is over; no one plays for it. "
+                                "Hosting from the menus opens the lobby instead"},
     {"join",         "ADDRESS", "Join the network game at ADDRESS, a name or an IP address "
                                 "(ADDRESS:PORT if the port isn't 61234): at its lobby, or in the "
                                 "game if it runs. With --headless nothing is shown: what came and "
@@ -80,9 +89,9 @@ static const Option Options[] = {
     {"lobby",        "KEY",     "With --host --headless, wait in the lobby until the one who joins "
                                 "with KEY starts the game, and end when they leave; hosting from the "
                                 "menus runs the server so"},
-    {"bench",        NULL,      "Run the benchmark: level 21 drawn over and over from above, the frame "
-                                "times reported"},
-    {"bench-level",  "N",       "The benchmark's level instead"},
+    {"bench",        NULL,      "Run the benchmark: level main_021_drak drawn over and over from above, "
+                                "the frame times reported"},
+    {"bench-level",  "NAME",    "The benchmark's level instead, as --level names it"},
     {"bench-view",   "default", "The game's default view distance, not an unlimited one"},
     {"bench-frames", "N",       "Frames to measure, 600 by default"},
     {"bench-out",    "FILE",    "Where the report goes, benchmark.txt by default"},

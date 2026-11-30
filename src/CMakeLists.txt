@@ -93,6 +93,7 @@ set(SOURCES
 	yw_replay.cpp
 	yw_replayui.cpp
 	yw_replays.cpp
+	yw_customlevels.cpp
 	yw_save.cpp
 	ypabact.cpp
 	ypacar.cpp

@@ -21,9 +21,10 @@ public:
 
     ~ServerProcess();
 
-    // Starts the server of the level on the port, with a key of its own,
-    // which Key() then gives. False, after logging why, when it can't.
-    bool Start(int level, uint16_t port);
+    // Starts the server of the level, by its identifier, on the port, with a
+    // key of its own, which Key() then gives. False, after logging why, when
+    // it can't.
+    bool Start(const std::string &level, uint16_t port);
 
     const std::string &Key() const { return _key; }
 

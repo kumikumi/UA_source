@@ -91,6 +91,12 @@ public:
     static bool createDir(const std::string &path);
     static bool deleteDir(const std::string &path);
     static DirIter readDir(const std::string &path);
+
+    // Reads the directory of the path again from the disk, or, while the
+    // tree doesn't have it, the nearest one it's in that the tree has: files
+    // put there while the game runs. Not the base directory. False when
+    // there's none to read.
+    static bool rescanDir(const std::string &path);
     static FileHandle *openFileAlloc(const std::string &path, const std::string &mode);
     static FileHandle *openFileAlloc(iNode *nod, const std::string &mode);
     static FileHandle openFile(const std::string &path, const std::string &mode);

@@ -86,6 +86,10 @@ static bool headless = false;
 static bool aiOnly = false; // --ai-only
 static int32_t headlessTimeLimit = 0;
 
+// --list-levels: the levels the command line takes listed, and nothing
+// started
+static bool listLevels = false;
+
 static std::string recordFile; // --record
 static bool recordFull = false; // --record-full
 static uint32_t checkResumeStep = 0; // --check-resume
@@ -190,6 +194,7 @@ static void MatchClientsPlayers()
 }
 
 static bool StartDirectLevel();
+static int StartCustomLevel(bool fromMenus);
 
 // What everyone's told with the next step, of what the host did in the last:
 // they got that step as its view anew, without its messages
@@ -392,7 +397,9 @@ static void ServeClients()
 // benchmark's, or the replay it shows (--replay). Nothing of it is written to the player's profile.
 struct DirectStart
 {
-    int Level = 0;        // Started as new
+    std::string Level;    // Started as new, by its identifier
+    World::Level Setup;   // As CheckDirectStart finds it
+    bool Watched = false; // No one plays it: it names no faction to play
     std::string SaveFile; // Or from this saved game or recording
     bool HasStep = false; // --step: from after this step of the recording
     uint32_t Step = 0;
@@ -406,15 +413,15 @@ static DirectStart directStart;
 // runs; --headless, the server or a client that shows nothing
 struct NetStart
 {
-    int HostLevel = 0;
+    std::string HostLevel; // Its identifier
     std::string JoinAddress;
     std::string Callsign;
     int Faction = 0;                    // --faction, 0 to watch
     uint16_t Port = Net::DEFAULT_PORT; // --port
     std::string LobbyKey;              // --lobby
 
-    bool Active() const { return HostLevel || !JoinAddress.empty(); }
-    bool Server() const { return HostLevel && headless; }
+    bool Active() const { return !HostLevel.empty() || !JoinAddress.empty(); }
+    bool Server() const { return !HostLevel.empty() && headless; }
 };
 
 static NetStart netStart;
@@ -626,7 +633,9 @@ int ProcessGameplayFrame(int32_t frameTicks, bool timeFrozen)
     {
         ypaworld->DeleteLevel();
 
-        if ( (tmpSettingsSaved || levelInfo.State == TLevelInfo::STATE_ABORTED) && !userdata.DirectStart )
+        // A custom level leaves the campaign's state as it was, won too
+        if ( (tmpSettingsSaved || levelInfo.State == TLevelInfo::STATE_ABORTED || userdata.PlayingCustomLevel) &&
+             !userdata.DirectStart )
         {
             if ( !ypaworld->LoadSettings("settings.tmp", 
                                          userdata.UserName,
@@ -648,6 +657,22 @@ int ProcessGameplayFrame(int32_t frameTicks, bool timeFrozen)
         // debriefing, after which the game quits
         if ( userdata.DirectStart )
             userdata.EnvMode = ENVMODE_SINGLEPLAY;
+
+        // A custom level from its page: the campaign screen for the
+        // debriefing after a win, then the page, as at once when it's left
+        if ( userdata.PlayingCustomLevel )
+        {
+            if ( levelInfo.State == TLevelInfo::STATE_COMPLETED )
+            {
+                userdata.EnvMode = ENVMODE_SINGLEPLAY;
+            }
+            else
+            {
+                ypaworld->_levelInfo.State = TLevelInfo::STATE_MENU;
+                userdata.PlayingCustomLevel = false;
+                userdata.EnvMode = ENVMODE_CUSTOMLEVELS;
+            }
+        }
 
         if ( ypaworld->OpenGameShell() )
         {
@@ -671,6 +696,15 @@ int ProcessGameplayFrame(int32_t frameTicks, bool timeFrozen)
         {
             if ( !StartDirectLevel() )
                 return 0;
+        }
+        else if ( userdata.PlayingCustomLevel )
+        {
+            // As it started: with the prototypes and buddies it changed as
+            // they were
+            if ( !ypaworld->LoadSettings("settings.tmp", userdata.UserName, World::SDF_BUDDY | World::SDF_PROTO | World::SDF_USER, false) )
+                return 0;
+
+            return StartCustomLevel(false);
         }
         else if ( !ypaworld->RestartLevel() )
         {
@@ -759,6 +793,7 @@ static int BackFromNetworkGame()
     if ( ypaworld->PlayingNetworkGame() )
         ypaworld->EndReplay();
 
+    bool toCustomLevels = userdata.netFromCustomLevels;
     userdata.LeaveNetwork();
 
     if ( netStart.Active() )
@@ -767,7 +802,8 @@ static int BackFromNetworkGame()
     if ( !ypaworld->LoadSettings("settings.tmp", userdata.UserName, World::SDF_BUDDY | World::SDF_PROTO | World::SDF_USER, false) )
         return 0;
 
-    userdata.EnvMode = ENVMODE_TITLE;
+    // A custom level watched goes back to their page
+    userdata.EnvMode = toCustomLevels ? ENVMODE_CUSTOMLEVELS : ENVMODE_TITLE;
 
     if ( !ypaworld->OpenGameShell() )
     {
@@ -952,11 +988,17 @@ int ProcessMenuFrame()
     // the game quits where it would go back to the level map
     if ( userdata.DirectStart && ypaworld->GetLevelInfo().State == TLevelInfo::STATE_MENU )
         return 0;
+
+    // A custom level's debriefing over: back to their page
+    if ( userdata.PlayingCustomLevel && ypaworld->GetLevelInfo().State == TLevelInfo::STATE_MENU )
+        userdata.BackToCustomLevels();
     
     if ( userdata.envAction.action == EnvAction::ACTION_QUIT )
         return 0;
     else if ( userdata.envAction.action == EnvAction::ACTION_VIEW_REPLAY )
         return StartReplayViewer();
+    else if ( userdata.envAction.action == EnvAction::ACTION_PLAY_CUSTOM )
+        return StartCustomLevel(true);
     else if ( userdata.envAction.action == EnvAction::ACTION_PLAY )
     {
         userdata.SaveSettings();
@@ -1404,16 +1446,13 @@ static bool ReadNetStart()
 
     if ( System::CmdLine::Get("host", &value) )
     {
-        char *end = NULL;
-        long level = std::strtol(value.c_str(), &end, 10);
-
-        if ( value.empty() || *end || level < 1 || level > 255 )
+        if ( !World::IsLevelIdentifier(value) )
         {
-            System::CmdLine::PrintError("--host " + value + ": not a level number");
+            System::CmdLine::PrintError("--host " + value + ": not a level's name, as main_021_drak");
             return false;
         }
 
-        netStart.HostLevel = level;
+        netStart.HostLevel = value;
     }
 
     if ( System::CmdLine::Get("join", &netStart.JoinAddress) && netStart.JoinAddress.empty() )
@@ -1422,7 +1461,7 @@ static bool ReadNetStart()
         return false;
     }
 
-    if ( netStart.HostLevel && !netStart.JoinAddress.empty() )
+    if ( !netStart.HostLevel.empty() && !netStart.JoinAddress.empty() )
     {
         System::CmdLine::PrintError("--host and --join: give one");
         return false;
@@ -1459,7 +1498,7 @@ static bool ReadNetStart()
         char *end = NULL;
         long port = std::strtol(value.c_str(), &end, 10);
 
-        if ( !netStart.HostLevel || value.empty() || *end || port < 1 || port > 65535 )
+        if ( netStart.HostLevel.empty() || value.empty() || *end || port < 1 || port > 65535 )
         {
             System::CmdLine::PrintError("--port needs --host and a port from 1 to 65535");
             return false;
@@ -1496,20 +1535,15 @@ static bool ReadNetStart()
 // why.
 static void StartNetGame()
 {
-    if ( netStart.HostLevel )
+    if ( !netStart.HostLevel.empty() && ypaworld->LevelByIdentifier(netStart.HostLevel).Description.empty() )
     {
-        const auto &regions = ypaworld->_globalMapRegions.MapRegions;
-
-        if ( netStart.HostLevel >= (int)regions.size() || regions[netStart.HostLevel].Status == TMapRegionInfo::STATUS_NONE )
-        {
-            System::CmdLine::PrintError(fmt::sprintf("there is no level %d", netStart.HostLevel));
-            return;
-        }
+        System::CmdLine::PrintError("there is no level " + netStart.HostLevel);
+        return;
     }
 
     if ( !userdata.StartNetworkGame(netStart.HostLevel, netStart.Port, netStart.JoinAddress, netStart.Callsign, netStart.Faction) )
     {
-        if ( netStart.HostLevel )
+        if ( !netStart.HostLevel.empty() )
             System::CmdLine::PrintError(fmt::sprintf("can't host a game on port %d", (int)netStart.Port));
         else
             System::CmdLine::PrintError("can't join the game at " + netStart.JoinAddress);
@@ -1525,16 +1559,13 @@ static bool ReadDirectStart()
 
     if ( System::CmdLine::Get("level", &value) )
     {
-        char *end = NULL;
-        long level = std::strtol(value.c_str(), &end, 10);
-
-        if ( value.empty() || *end || level < 1 || level > 255 )
+        if ( !World::IsLevelIdentifier(value) )
         {
-            System::CmdLine::PrintError("--level " + value + ": not a level number");
+            System::CmdLine::PrintError("--level " + value + ": not a level's name, as main_021_drak");
             return false;
         }
 
-        directStart.Level = level;
+        directStart.Level = value;
         ways++;
     }
 
@@ -1583,6 +1614,12 @@ static bool ReadDirectStart()
 
     if ( benchmark.IsActive() )
     {
+        if ( !World::IsLevelIdentifier(benchmark.GetLevel()) )
+        {
+            System::CmdLine::PrintError("--bench-level " + benchmark.GetLevel() + ": not a level's name, as main_021_drak");
+            return false;
+        }
+
         directStart.Level = benchmark.GetLevel();
         ways++;
     }
@@ -1732,17 +1769,22 @@ static bool CheckDirectStart()
         return true;
     }
 
-    const auto &regions = ypaworld->_globalMapRegions.MapRegions;
+    directStart.Setup = ypaworld->LevelByIdentifier(directStart.Level);
 
-    if ( directStart.Level < 1 || directStart.Level >= (int)regions.size() || regions[directStart.Level].Status == TMapRegionInfo::STATUS_NONE )
+    if ( directStart.Setup.Description.empty() )
     {
-        System::CmdLine::PrintError(fmt::sprintf("there is no level %d", directStart.Level));
+        System::CmdLine::PrintError("there is no level " + directStart.Level);
         return false;
     }
 
-    if ( regions[directStart.Level].Status == TMapRegionInfo::STATUS_NETWORK )
+    // A level that names no faction to play, as one for network games, is
+    // watched: in a window, hosted as --host hosts it
+    directStart.Watched = !benchmark.IsActive() && !ypaworld->LevelPlayerFaction(directStart.Setup);
+
+    if ( directStart.Watched && !headless && !recordFile.empty() )
     {
-        System::CmdLine::PrintError(fmt::sprintf("level %d is for network games", directStart.Level));
+        System::CmdLine::PrintError("--record: level " + directStart.Level + " names no faction to play, so it's "
+                                    "watched, hosted as --host hosts it; --headless records it");
         return false;
     }
 
@@ -1803,10 +1845,7 @@ static bool StartDirectLevel()
         // The same level whoever's profile it is
         ypaworld->_levelInfo.Buddies.clear();
 
-        TLevelLoadRequest loadRequest;
-        loadRequest.lvlID = directStart.Level;
-
-        started = ypaworld->CreateLevel(&loadRequest) != 0;
+        started = ypaworld->CreateLevel(directStart.Setup) != 0;
     }
 
     if ( !started )
@@ -1816,8 +1855,9 @@ static bool StartDirectLevel()
     }
 
     // A server plays no faction: its clients do, and the AI the rest, also
-    // where a network level gives it no budgets
-    if ( aiOnly || netStart.Server() )
+    // where a network level gives it no budgets. Nor is a level played that
+    // names no faction to play.
+    if ( aiOnly || netStart.Server() || directStart.Watched )
         ypaworld->LeaveFaction(ypaworld->LocalPlayer());
 
     if ( netStart.Server() )
@@ -1857,6 +1897,72 @@ static bool StartDirectLevel()
         Input::Engine.QueryInput(&input_states);
 
     return true;
+}
+
+// Back to the custom levels page from a custom level that couldn't be
+// started, saying so, with the campaign's state as before it. Returns what
+// the frame functions do.
+static int BackFromCustomLevel()
+{
+    ypaworld->_levelInfo.State = TLevelInfo::STATE_MENU;
+    userdata.PlayingCustomLevel = false;
+    userdata.EnvMode = ENVMODE_CUSTOMLEVELS;
+
+    if ( !ypaworld->LoadSettings("settings.tmp", userdata.UserName, World::SDF_BUDDY | World::SDF_PROTO | World::SDF_USER, false) ||
+         !ypaworld->OpenGameShell() )
+    {
+        ypaworld->DeinitGameShell();
+        return 0;
+    }
+
+    userdata.ShowConfirmDialog(4, Locale::Text::Title(Locale::TITLE_CANTSTARTLEVEL), "", 1);
+
+    GameScreenMode = GAME_SCREEN_MODE_MENU;
+    world_update_arg.TimeStamp = 0;
+    Input::Engine.QueryInput(&input_states);
+    return 1;
+}
+
+// A custom level from its page (EnvAction::ACTION_PLAY_CUSTOM), played as
+// --level plays it, but for the menus coming back after it; or started
+// again, for Restart. Returns what the frame functions do.
+static int StartCustomLevel(bool fromMenus)
+{
+    if ( fromMenus )
+    {
+        userdata.SaveSettings();
+        ypaworld->CloseGameShell();
+
+        if ( !userdata.SaveBuildProtoState() )
+            return 0;
+
+        userdata.PlayingCustomLevel = true;
+    }
+
+    GameScreenMode = GAME_SCREEN_MODE_UNKNOWN;
+
+    // The same level whoever's profile it is
+    ypaworld->_levelInfo.Buddies.clear();
+
+    if ( !ypaworld->CreateLevel(userdata.customLevel) )
+    {
+        ypa_log_out("Could not start the custom level %s\n", userdata.customLevel.Identifier.c_str());
+        return BackFromCustomLevel();
+    }
+
+    // What the debriefing compares the end of the level with
+    ypaworld->_lvlPrimevalTypeMap = ypaworld->_lvlTypeMap;
+    ypaworld->_lvlPrimevalOwnMap = ypaworld->_lvlOwnMap;
+
+    // The debriefing after a win has the level's events from its recording,
+    // in a temporary file, not the profile, as a level the command line
+    // starts has
+    if ( !ypaworld->_recorder.Start(ypaworld, TemporaryRecordingPath(), "the custom levels page") )
+        ypa_log_out("The level isn't recorded, so its debriefing has no events\n");
+
+    GameScreenMode = GAME_SCREEN_MODE_GAME;
+    Input::Engine.QueryInput(&input_states);
+    return 1;
 }
 
 // How a headless run has ended, or empty while it goes on
@@ -2177,23 +2283,22 @@ static void RunHeadlessJoin()
 // until it's over. False when it couldn't open or start.
 static bool RunServer()
 {
-    int level = netStart.HostLevel;
-    const auto &regions = ypaworld->_globalMapRegions.MapRegions;
+    World::Level level = ypaworld->LevelByIdentifier(netStart.HostLevel);
 
-    if ( level >= (int)regions.size() || regions[level].Status == TMapRegionInfo::STATUS_NONE )
+    if ( level.Description.empty() )
     {
-        System::CmdLine::PrintError(fmt::sprintf("there is no level %d", level));
+        System::CmdLine::PrintError("there is no level " + netStart.HostLevel);
         return false;
     }
 
-    if ( !server.Open(netStart.Port, regions[level].Identifier, ypaworld->GetLevelName(level), regions[level].FractionsBits & 0xFE,
+    if ( !server.Open(netStart.Port, level.Identifier, ypaworld->LevelName(level), ypaworld->LevelFactions(level) & 0xFE,
                       netStart.LobbyKey) )
     {
         System::CmdLine::PrintError(fmt::sprintf("can't host a game on port %d", (int)netStart.Port));
         return false;
     }
 
-    printf("Hosting level %s on port %d\n", regions[level].Identifier.c_str(), (int)netStart.Port);
+    printf("Hosting level %s on port %d\n", level.Identifier.c_str(), (int)netStart.Port);
     fflush(stdout);
 
     // Its leader joins as soon as it runs, from the window that started it
@@ -2218,7 +2323,8 @@ static bool RunServer()
         server.Start();
     }
 
-    directStart.Level = level;
+    directStart.Level = level.Identifier;
+    directStart.Setup = level;
 
     if ( !StartDirectLevel() )
     {
@@ -2232,6 +2338,51 @@ static bool RunServer()
     RunHeadless();
     server.Close();
     return true;
+}
+
+// --list-levels: the levels --level, --host and --bench-level take, a line
+// each, the name first: the game's own, the campaign's and those for network
+// games, then the profile's custom levels; and whom the player plays, or that
+// it's watched, and the level's title
+static void ListLevels()
+{
+    struct Row
+    {
+        std::string Name;
+        std::string Kind;
+        std::string Plays;
+        std::string Title;
+    };
+
+    std::vector<Row> rows;
+    const auto &regions = ypaworld->_globalMapRegions.MapRegions;
+
+    auto plays = [](int faction) { return faction ? fmt::sprintf("faction %d", faction) : std::string("watched"); };
+
+    for (size_t i = 1; i < regions.size(); i++)
+    {
+        if ( regions[i].Status == TMapRegionInfo::STATUS_NONE )
+            continue;
+
+        World::Level level = ypaworld->ListedLevel(i);
+        rows.push_back({level.Identifier, regions[i].Status == TMapRegionInfo::STATUS_NETWORK ? "network" : "campaign",
+                        plays(ypaworld->LevelPlayerFaction(level)), ypaworld->LevelName(level)});
+    }
+
+    std::sort(rows.begin(), rows.end(), [](const Row &a, const Row &b) { return a.Name < b.Name; });
+
+    for ( const TCustomLevelFile &custom : userdata.ReadCustomLevels() )
+        rows.push_back({custom.Level.Identifier, "custom", plays(custom.Faction), custom.Title});
+
+    size_t nameWidth = 0;
+
+    for ( const Row &row : rows )
+        nameWidth = std::max(nameWidth, row.Name.size());
+
+    for ( const Row &row : rows )
+        printf("%-*s  %-8s  %-9s  %s\n", (int)nameWidth, row.Name.c_str(), row.Kind.c_str(), row.Plays.c_str(), row.Title.c_str());
+
+    fflush(stdout);
 }
 
 int main(int argc, char *argv[])
@@ -2262,6 +2413,21 @@ int main(int argc, char *argv[])
 
     if ( !ReadDirectStart() || !ReadNetStart() )
         return 2;
+
+    // Listing the levels starts nothing; the game is read as a run without
+    // a window reads it, writing nothing to the profile
+    if ( System::CmdLine::Has("list-levels") )
+    {
+        if ( userdata.DirectStart || netStart.Active() || headless )
+        {
+            System::CmdLine::PrintError("--list-levels starts nothing: it goes with --env, --mod and --devmode only");
+            return 2;
+        }
+
+        listLevels = true;
+        headless = true;
+        userdata.DirectStart = true;
+    }
 
     // A network game without a window, the server or a client that shows
     // nothing, writes nothing to the profile either; a server logs apart,
@@ -2302,13 +2468,22 @@ int main(int argc, char *argv[])
 
     System::IniConf::ReadFromNucleusIni();
 
+    if ( listLevels )
+    {
+        ListLevels();
+        ShutdownGame();
+        GFX::Engine.Deinit();
+        System::Deinit();
+        return 0;
+    }
+
     if ( headless && netStart.Active() )
     {
         ypaworld->setYW_dontRender(true);
 
         bool ran = true;
 
-        if ( netStart.HostLevel )
+        if ( !netStart.HostLevel.empty() )
             ran = RunServer();
         else
             RunHeadlessJoin();
@@ -2334,7 +2509,17 @@ int main(int argc, char *argv[])
 
         if ( CheckDirectStart() )
         {
-            started = directStart.ReplayFile.empty() ? StartDirectLevel() : StartDirectReplay();
+            // A level no one plays, in a window: watched as --host has it
+            if ( directStart.Watched && !headless )
+            {
+                netStart.HostLevel = directStart.Level;
+                userdata.DirectStart = false;
+                started = true;
+            }
+            else
+            {
+                started = directStart.ReplayFile.empty() ? StartDirectLevel() : StartDirectReplay();
+            }
         }
 
         if ( !started )
@@ -2347,7 +2532,7 @@ int main(int argc, char *argv[])
 
         // Only the first start: a restart ends the recording, as it ends the
         // level
-        if ( !recordFile.empty() )
+        if ( !recordFile.empty() && userdata.DirectStart )
         {
             bool recording;
 

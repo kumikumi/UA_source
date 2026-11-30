@@ -64,7 +64,7 @@ ServerProcess::~ServerProcess()
     Stop(0);
 }
 
-bool ServerProcess::Start(int level, uint16_t port)
+bool ServerProcess::Start(const std::string &level, uint16_t port)
 {
     if ( Running() )
         Stop(0);
@@ -78,7 +78,7 @@ bool ServerProcess::Start(int level, uint16_t port)
     std::random_device random;
     _key = fmt::sprintf("%08x%08x", random(), random());
 
-    std::vector<std::string> args = {Program, "--host", std::to_string(level), "--headless",
+    std::vector<std::string> args = {Program, "--host", level, "--headless",
                                      "--port", std::to_string(port), "--lobby", _key};
 
     args.insert(args.end(), PassedOn.begin(), PassedOn.end());
@@ -126,7 +126,7 @@ bool ServerProcess::Start(int level, uint16_t port)
     _pid = pid;
 #endif
 
-    ypa_log_out("Hosting: started the server of level %d on port %d\n", level, (int)port);
+    ypa_log_out("Hosting: started the server of level %s on port %d\n", level.c_str(), (int)port);
     return true;
 }
 

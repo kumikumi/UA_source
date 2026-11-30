@@ -116,6 +116,7 @@ uint32_t profiler_end(uint32_t prev);
 FSMgr::FileHandle *uaOpenFileAlloc(const std::string &src_path, const std::string &mode);
 FSMgr::FileHandle uaOpenFile(const std::string &src_path, const std::string &mode);
 FSMgr::DirIter uaOpenDir(const std::string &dir);
+bool uaRescanDir(const std::string &dir); // As it is on the disk now
 
 bool uaDeleteFile(const std::string &path);
 bool uaDeleteDir(const std::string &path);

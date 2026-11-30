@@ -46,7 +46,7 @@ bool Benchmark::ReadCommandLine()
     if ( !System::CmdLine::Has("bench") )
         return false;
 
-    GetOptionNumber("bench-level", 1, &_level);
+    System::CmdLine::Get("bench-level", &_level);
     GetOptionNumber("bench-frames", 1, &_frames);
     System::CmdLine::Get("bench-out", &_outFile);
     System::CmdLine::Get("bench-csv", &_csvFile);
@@ -260,7 +260,7 @@ bool Benchmark::WriteReport(NC_STACK_ypaworld *yw, const std::vector<System::Per
     using PS = System::PerfStats;
 
     std::string report = "Urban Assault benchmark\n";
-    report += fmt::sprintf("Level %d, %dx%d sectors, camera %s\n", _level, yw->_mapSize.x, yw->_mapSize.y, _cameraText);
+    report += fmt::sprintf("Level %s, %dx%d sectors, camera %s\n", _level, yw->_mapSize.x, yw->_mapSize.y, _cameraText);
     report += fmt::sprintf("View distance: %s\n", ViewDistanceText(yw));
     report += GFX::Engine.GetRendererInfo() + "\n";
     report += fmt::sprintf("%d frames measured after %d to warm up\n\n", (int)frames.size(), _warmupFrames);

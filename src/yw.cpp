@@ -2041,7 +2041,7 @@ void NC_STACK_ypaworld::DeleteLevel()
 
     if ( _levelInfo.State == TLevelInfo::STATE_COMPLETED )
     {
-        if ( _GameShell && !_GameShell->DirectStart )
+        if ( _GameShell && !_GameShell->OutsideCampaign() )
         {
             FSMgr::FileHandle *fil = uaOpenFileAlloc(fmt::sprintf("save:%s/sgisold.txt", _GameShell->UserName), "w");
 
@@ -2428,6 +2428,7 @@ void LoadGameShellBkgImages(NC_STACK_ypaworld *yw, int mode)
         case ENVMODE_ABOUT:
         case ENVMODE_SELPLAYER:
         case ENVMODE_REPLAYS:
+        case ENVMODE_CUSTOMLEVELS:
             menu_map  = yw->_globalMapRegions.menu_map[bestSet].PicName;
             rollover_map = yw->_globalMapRegions.settings_map[bestSet].PicName;
             break;
@@ -2678,12 +2679,12 @@ bool NC_STACK_ypaworld::CreateTitleControls(){
             btn_64arg.xpos = _screenSize.x * 0.3328125;
             btn_64arg.ypos = _screenSize.y * 0.4333333333333334;
             btn_64arg.width = _screenSize.x / 3;
-            btn_64arg.caption = Locale::Text::Title(Locale::TITLE_INPUT);
+            btn_64arg.caption = Locale::Text::Title(Locale::TITLE_CUSTOMLEVELS);
             btn_64arg.caption2.clear();
             btn_64arg.pressedCode = 0;
             btn_64arg.downCode = UIWidgets::MAIN_MENU_EVENT_IDS::ALL_DOWN;
-            btn_64arg.button_id = UIWidgets::MAIN_MENU_WIDGET_IDS::BTN_INPUT_SETTINGS;
-            btn_64arg.upCode = UIWidgets::MAIN_MENU_EVENT_IDS::BTN_INPUT_SETTINGS_UP;
+            btn_64arg.button_id = UIWidgets::MAIN_MENU_WIDGET_IDS::BTN_CUSTOM_LEVELS;
+            btn_64arg.upCode = UIWidgets::MAIN_MENU_EVENT_IDS::BTN_CUSTOM_LEVELS_UP;
 
             if ( _GameShell->titel_button->Add(&btn_64arg) )
             {
@@ -4014,6 +4015,31 @@ bool NC_STACK_ypaworld::CreateVideoControls()
             && addSlider(12, 1177, 1178, 1144, 0, UserData::FpsLimits.size() - 1, Locale::Text::Dialogs(Locale::DLG_S_MAXFPS))
             && addSlider(15, 1179, 1180, 1145, 1, AUDIO_CHANNELS, Locale::Text::Dialogs(Locale::DLG_S_CHANNELS))
             && addSlider(16, 1181, 1182, 1146, 1, 30, Locale::Text::Dialogs(Locale::DLG_S_AITIMELINE)); // Minutes
+
+        // Input Settings, which the main menu had: below the sliders, in the
+        // middle of the room above OK
+        int rowHeight = vertMenuSpace + _fontH;
+        int belowSliders = 17 * rowHeight;
+
+        btn_64arg.button_type = NC_STACK_button::TYPE_BUTTON;
+        btn_64arg.tileset_down = 19;
+        btn_64arg.tileset_up = 18;
+        btn_64arg.tileset_disabled = 30;
+        btn_64arg.xpos = 0;
+        btn_64arg.ypos = std::max(belowSliders, (belowSliders + bottomButtonsY - _fontH) / 2);
+        btn_64arg.width = button1LineWidth;
+        btn_64arg.caption = Locale::Text::Title(Locale::TITLE_INPUT);
+        btn_64arg.caption2.clear();
+        btn_64arg.downCode = 0;
+        btn_64arg.upCode = 1147;
+        btn_64arg.pressedCode = 0;
+        btn_64arg.flags = NC_STACK_button::FLAG_BORDER | NC_STACK_button::FLAG_CENTER | NC_STACK_button::FLAG_TEXT;
+        btn_64arg.button_id = 1183;
+        btn_64arg.txt_r = _iniColors[68].r;
+        btn_64arg.txt_g = _iniColors[68].g;
+        btn_64arg.txt_b = _iniColors[68].b;
+
+        allAdded = allAdded && _GameShell->video_button->Add(&btn_64arg);
     }
 
     if ( !allAdded )
@@ -5047,7 +5073,6 @@ bool NC_STACK_ypaworld::CreateNetworkControls()
 }
 bool NC_STACK_ypaworld::OpenGameShell()
 {
-    printf("OpenGameShell\n");
     UpdateScreenSize();
     LoadScreenFonts();
 
@@ -5225,28 +5250,21 @@ bool NC_STACK_ypaworld::CreateGameShellControls()
     bottomSecondBtnPosX = buttonsSpace + button1LineWidth;
     bottomThirdBtnPosX = 2 * buttonsSpace + 2 * button1LineWidth;
 
-    printf("Creating CreateTitleControls\n");
     if (!this->CreateTitleControls()) return false;
-    printf("Creating CreateSubBarControls\n");
     if (!this->CreateSubBarControls()) return false;
-    printf("Creating CreateConfirmControls\n");
     if (!this->CreateConfirmControls()) return false;    
 
 
     menuListWidth = menuWidth - _fontVBScrollW;
 
     
-    printf("Creating CreateInputControls\n");    
     if (!this->CreateInputControls()) return false;
-    printf("Creating CreateVideoControls\n");
     if (!this->CreateVideoControls()) return false;
-    printf("Creating CreateDiskControls\n");
     if (!this->CreateDiskControls()) return false;
-    printf("Creating CreateLocaleControls\n");
     if (!this->CreateLocaleControls()) return false;
-    printf("Creating CreateAboutControls\n");
     if (!this->CreateAboutControls()) return false;
     if (!this->CreateReplaysControls()) return false;
+    if (!this->CreateCustomLevelsControls()) return false;
     
 
     netMenuWidth = menuWidth - _fontVBScrollW;
@@ -5324,6 +5342,7 @@ void NC_STACK_ypaworld::DeleteGameShellControls()
     }
 
     DeleteReplaysControls();
+    DeleteCustomLevelsControls();
 
     if ( _GameShell->about_button )
     {
@@ -5390,6 +5409,9 @@ void NC_STACK_ypaworld::ShowGameShellPage()
         break;
     case ENVMODE_REPLAYS:
         _GameShell->ShowReplays();
+        break;
+    case ENVMODE_CUSTOMLEVELS:
+        _GameShell->ShowCustomLevels();
         break;
     }
 }
@@ -5690,14 +5712,15 @@ void NC_STACK_ypaworld::LogMessage(uint32_t unitId, int priority, int msgId, con
 
 
 // Load Level
-size_t NC_STACK_ypaworld::CreateLevel(TLevelLoadRequest *arg)
+// Sets the level up as it starts
+size_t NC_STACK_ypaworld::CreateLevel(const World::Level &level)
 {
     int ok = 0;
     TLevelDescription mapp;
     
     _particles.Clear();
 
-    if ( LevelCommonLoader(&mapp, ListedLevel(arg->lvlID)) )
+    if ( !level.Description.empty() && LevelCommonLoader(&mapp, level) )
     {
         if ( LoadTypeMap(mapp.TypStr) )
         {
@@ -5947,7 +5970,7 @@ size_t NC_STACK_ypaworld::LoadGame(const std::string &saveFile)
 // The level's recording so far, the step now one to go on from
 size_t NC_STACK_ypaworld::SaveGame(const std::string &saveFile)
 {
-    if ( _GameShell && _GameShell->DirectStart )
+    if ( _GameShell && _GameShell->OutsideCampaign() )
         return 1;
 
     if ( !_recorder.IsRecording() )
@@ -6092,7 +6115,7 @@ bool NC_STACK_ypaworld::EndRewind()
 // station takes its energy into the levels to come
 void NC_STACK_ypaworld::SaveWonState()
 {
-    if ( !_GameShell || _GameShell->DirectStart )
+    if ( !_GameShell || _GameShell->OutsideCampaign() )
         return;
 
     _maxRoboEnergy = UserRobo()->_energy_max;
@@ -6264,7 +6287,7 @@ void NC_STACK_ypaworld::FinishRestore(bool inPlace)
 // Saving game
 bool NC_STACK_ypaworld::SaveSettings(UserData *usr, const std::string &fileName, uint32_t sdfMask)
 {
-    if ( usr->DirectStart )
+    if ( usr->OutsideCampaign() )
         return true;
 
     if ( fileName.empty() )
@@ -6731,12 +6754,12 @@ size_t NC_STACK_ypaworld::AdvancedCreateLevel(TLevelLoadRequest *arg)
             // the prototypes and buddies as before the restoring read some
             ypa_log_out("Warning: won level %d can't start from %s, so it starts as new\n", arg->lvlID, won.c_str());
             LoadSettings("settings.tmp", _GameShell->UserName, World::SDF_BUDDY | World::SDF_PROTO | World::SDF_USER, false);
-            loaded = CreateLevel(arg);
+            loaded = CreateLevel(ListedLevel(arg->lvlID));
         }
     }
     else
     {
-        loaded = CreateLevel(arg);
+        loaded = CreateLevel(ListedLevel(arg->lvlID));
 
         if ( !loaded )
             ypa_log_out("Warning: in YWM_ADVANCEDCREATELEVEL: YWM_CREATELEVEL %d failed!\n", arg->lvlID);

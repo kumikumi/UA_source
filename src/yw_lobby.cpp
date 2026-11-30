@@ -177,7 +177,7 @@ void UserData::CreateServer()
 // started at once) or joins (an address), as if chosen in the menus: to its
 // lobby, which the game leaves as soon as the game runs. False when it
 // can't.
-bool UserData::StartNetworkGame(int hostLevel, uint16_t port, const std::string &address, const std::string &callsign,
+bool UserData::StartNetworkGame(const std::string &hostLevel, uint16_t port, const std::string &address, const std::string &callsign,
                                 int faction)
 {
     GameShellUiOpenNetwork();
@@ -188,11 +188,11 @@ bool UserData::StartNetworkGame(int hostLevel, uint16_t port, const std::string 
     netPort = port;
     netFaction = faction;
 
-    if ( hostLevel )
+    if ( !hostLevel.empty() )
     {
         CreateServer();
-        netLevelID = hostLevel;
-        netLevelName = p_YW->GetLevelName(hostLevel);
+        netLevelIdentifier = hostLevel;
+        netLevelName = p_YW->LevelName(p_YW->LevelByIdentifier(hostLevel));
         netSel = 0;
         netStartAtOnce = true;
         AfterMapChoose();
@@ -250,19 +250,23 @@ void UserData::ConnectToServer(std::string address)
 // starts the game
 void UserData::AfterMapChoose()
 {
-    if ( netSel < 0 || !netLevelID )
+    if ( netSel < 0 || netLevelIdentifier.empty() )
         return;
 
     CloseNetwork();
 
     uint16_t port = netPort ? netPort : Net::DEFAULT_PORT;
 
+    // The server reads the levels of the profile the game was last played
+    // with, its custom levels too: this one's
+    SaveProfileName();
+
     netServer = new Net::ServerProcess;
     netClient = new Net::Client;
 
     bool joined = false;
 
-    if ( netServer->Start(netLevelID, port) )
+    if ( netServer->Start(netLevelIdentifier, port) )
     {
         // It takes its time to load the game
         uint64_t deadline = SDL_GetTicks() + HostJoinWaitMs;
@@ -485,10 +489,11 @@ void UserData::LeaveNetwork()
     nInputMode = 0;
     isHost = false;
     rdyStart = false;
-    netLevelID = 0;
+    netLevelIdentifier.clear();
     netLevelName.clear();
     netFaction = -1;
     netStartAtOnce = false;
+    netFromCustomLevels = false;
 
     msgBuffers.clear();
     lastSender.clear();

@@ -12,9 +12,10 @@ class NC_STACK_ypaworld;
 // Draws the same frame over and over and reports how long the frames took,
 // to compare renderers and to catch slowdowns:
 //
-//   --bench               Level 21, seen from above one corner of the map
-//                         towards its middle, with nothing limiting the view
-//   --bench-level N       Another level
+//   --bench               Level main_021_drak, seen from above one corner of
+//                         the map towards its middle, with nothing limiting
+//                         the view
+//   --bench-level NAME    Another level, as --level names it
 //   --bench-view default  The game's default view distance instead
 //   --bench-frames N      Frames to measure, 600 by default
 //   --bench-out FILE      Where the report goes, benchmark.txt by default
@@ -32,7 +33,7 @@ public:
     bool ReadCommandLine();
 
     bool IsActive() const { return _phase != PHASE_OFF; }
-    int  GetLevel() const { return _level; }
+    const std::string &GetLevel() const { return _level; }
 
     // The simulation stands still and every frame shows the same.
     bool IsFrozen() const { return _phase >= PHASE_WARMUP; }
@@ -59,7 +60,7 @@ protected:
 protected:
     Phase _phase = PHASE_OFF;
 
-    int  _level = 21;
+    std::string _level = "main_021_drak";
     bool _unlimitedView = true;
     int  _warmupFrames = 120;
     int  _frames = 600;

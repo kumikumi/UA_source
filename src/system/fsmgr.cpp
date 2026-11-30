@@ -527,6 +527,23 @@ DirIter iDir::readDir(const std::string &path)
     return DirIter( (iDir *)node );
 }
 
+bool iDir::rescanDir(const std::string &path)
+{
+    std::string leaved;
+    iNode *node = directories._parseNodePath(path, &leaved);
+
+    if ( !node || node->getType() != NTYPE_DIR || !node->parent )
+        return false;
+
+    iDir *dir = (iDir *)node;
+    std::string name = dir->name;
+    std::string diskPath = dir->path;
+    iDir *parent = dir->parent;
+
+    dir->flush();
+    return _scanDir(dir, name, diskPath, parent) != NULL;
+}
+
 void iDir::Override(iDir *nod)
 {
     path = nod->path;

@@ -136,9 +136,9 @@ static void EditTypedText(TInputState *input, std::string &text, int16_t &cursor
 }
 
 // The line as it shows, its cursor in it
-static std::string WithCursor(std::string text, int cursor)
+static std::string WithCursor(std::string text, int cursor, char mark = '_')
 {
-    text.insert(std::max(0, std::min(cursor, (int)text.size())), 1, '_');
+    text.insert(std::max(0, std::min(cursor, (int)text.size())), 1, mark);
     return text;
 }
 
@@ -1303,7 +1303,11 @@ void UserData::ShowToolTip(int id)
         p_YW->SetShowingTooltip(Locale::TIP_MENU_PROFILESCREEN);
         break;
 
-    case UIWidgets::MAIN_MENU_WIDGET_IDS::BTN_INPUT_SETTINGS:
+    case UIWidgets::MAIN_MENU_WIDGET_IDS::BTN_CUSTOM_LEVELS:
+        p_YW->SetShowingTooltip(Locale::TIP_MENU_CUSTOMLEVELS);
+        break;
+
+    case 1183: // The options' Input Settings
         p_YW->SetShowingTooltip(Locale::TIP_MENU_INPUTSCREEN);
         break;
 
@@ -1375,6 +1379,22 @@ void UserData::ShowToolTip(int id)
         break;
 
     case 1403:
+        p_YW->SetShowingTooltip(Locale::TIP_MENU_TOMAIN);
+        break;
+
+    case 1404:
+        p_YW->SetShowingTooltip(Locale::TIP_MENU_SAVELEVEL);
+        break;
+
+    case 1423:
+        p_YW->SetShowingTooltip(Locale::TIP_MENU_CUSTOMPLAY);
+        break;
+
+    case 1424:
+        p_YW->SetShowingTooltip(Locale::TIP_MENU_CUSTOMDELETE);
+        break;
+
+    case 1425:
         p_YW->SetShowingTooltip(Locale::TIP_MENU_TOMAIN);
         break;
 
@@ -1657,15 +1677,30 @@ void UserData::ShowSaveLoadMenu()
     p_YW->GuiWinOpen( &disk_listvw );
 }
 
+// The input settings, a page of the options: what's changed there waits
+// meanwhile for their OK or Cancel
 void UserData::ShowInputSettings()
 {
-    titel_button->HideScreen();
+    video_button->HideScreen();
+
+    if ( d3d_listvw.IsOpen() )
+        p_YW->GuiWinClose( &d3d_listvw );
 
     button_input_button->ShowScreen();
 
     EnvMode = ENVMODE_INPUT;
     p_YW->GuiWinClose( &input_listview );
     p_YW->GuiWinOpen( &input_listview );
+}
+
+// Back to the options from the input settings
+void UserData::CloseInputSettings()
+{
+    button_input_button->HideScreen();
+    p_YW->GuiWinClose( &input_listview );
+
+    video_button->ShowScreen();
+    EnvMode = ENVMODE_SETTINGS;
 }
 
 void PlayChatVoiceSample(NC_STACK_ypaworld *yw, int arg)
@@ -1868,13 +1903,9 @@ void UserData::InputConfCancel()
 
 void UserData::InputPageCancel()
 {
-    EnvMode = ENVMODE_TITLE;
     InputConfCancel();
 
     NC_STACK_button::WidgetState btnState;
-    btnState.butID = UIWidgets::MAIN_MENU_WIDGET_IDS::BTN_INPUT_SETTINGS;
-    btnState.state = 2;
-    sub_bar_button->SetState(&btnState);
 
     inputChangedParts = 0;
 
@@ -1890,11 +1921,7 @@ void UserData::InputPageCancel()
     btnState.state = ((p_YW->_preferences & World::PREF_FFDISABLE) != 0) + 1;
     button_input_button->SetState(&btnState);
 
-    button_input_button->HideScreen();
-
-    p_YW->GuiWinClose( &input_listview );
-
-    titel_button->ShowScreen();
+    CloseInputSettings();
 }
 
 void UserData::InputConfCopyToBackup()
@@ -2296,6 +2323,22 @@ void UserData::ConfirmDialogOk()
     if ( mode == CONFIRM_SERVER_ADDRESS && netAddress.empty() )
         return;
 
+    // A name a level can't have: the box says why instead of what it asks
+    if ( mode == CONFIRM_SAVE_LEVEL )
+    {
+        if ( levelSaveName.empty() )
+            return;
+
+        std::string problem = LevelSaveNameProblem();
+
+        if ( !problem.empty() )
+        {
+            confirmText1 = problem;
+            confirm_button->SetText(1302, problem);
+            return;
+        }
+    }
+
     HideConfirmDialog();
 
     switch ( mode )
@@ -2321,6 +2364,15 @@ void UserData::ConfirmDialogOk()
     case CONFIRM_SERVER_ADDRESS:
         ConnectToTypedAddress();
         break;
+    case CONFIRM_SAVE_LEVEL:
+        SaveLevelAsTyped();
+        break;
+    case CONFIRM_OVERWRITE_LEVEL:
+        SaveLevel();
+        break;
+    case CONFIRM_DELETE_LEVEL:
+        DeleteSelectedCustomLevel();
+        break;
     default:
         break;
     }
@@ -2328,10 +2380,15 @@ void UserData::ConfirmDialogOk()
 
 void UserData::ConfirmDialogCancel()
 {
-    if ( confirmMode == 3 || confirmMode == 6 )
+    int mode = confirmMode;
+
+    if ( mode == 3 || mode == 6 )
         diskScreenMode = 0;
 
     HideConfirmDialog();
+
+    if ( mode == CONFIRM_OVERWRITE_LEVEL )
+        AskLevelSaveNameAgain();
 }
 
 void UserData::GameShellUiHandleInput()
@@ -2366,7 +2423,7 @@ void UserData::GameShellUiHandleInput()
     enableState.butID = 1020;
     sub_bar_button->Disable(&enableState);
 
-    enableState.butID = UIWidgets::MAIN_MENU_WIDGET_IDS::BTN_INPUT_SETTINGS;
+    enableState.butID = UIWidgets::MAIN_MENU_WIDGET_IDS::BTN_CUSTOM_LEVELS;
     titel_button->Disable(&enableState);
     enableState.butID = UIWidgets::MAIN_MENU_WIDGET_IDS::BTN_OPTIONS;
     titel_button->Disable(&enableState);
@@ -2464,15 +2521,18 @@ void UserData::GameShellUiHandleInput()
         network_button->HideScreen();
         replays_button->HideScreen();
 
+        customlevels_button->HideScreen();
+
         p_YW->GuiWinClose( &input_listview );
         p_YW->GuiWinClose( &disk_listvw );
         p_YW->GuiWinClose( &replays_listvw );
+        p_YW->GuiWinClose( &customlevels_listvw );
         p_YW->GuiWinClose( &local_listvw );
         p_YW->GuiWinClose( &network_listvw );
     }
     else if ( EnvMode == ENVMODE_TITLE )
     {
-        enableState.butID = UIWidgets::MAIN_MENU_WIDGET_IDS::BTN_INPUT_SETTINGS;
+        enableState.butID = UIWidgets::MAIN_MENU_WIDGET_IDS::BTN_CUSTOM_LEVELS;
         titel_button->Enable(&enableState);
 
         enableState.butID = UIWidgets::MAIN_MENU_WIDGET_IDS::BTN_OPTIONS;
@@ -2542,6 +2602,23 @@ void UserData::GameShellUiHandleInput()
         confirm_button->SetText(1303, WithCursor(netAddress, netAddressCurPos));
     }
 
+    // The box asking for a level's name takes what a name has: letters
+    // made lowercase, a space or a hyphen as _
+    if ( confirmMode == CONFIRM_SAVE_LEVEL )
+    {
+        uint8_t c = Input->chr;
+
+        if ( c >= 'A' && c <= 'Z' )
+            Input->chr = c - 'A' + 'a';
+        else if ( c == ' ' || c == '-' )
+            Input->chr = '_';
+        else if ( !((c >= 'a' && c <= 'z') || (c >= '0' && c <= '9') || c == '_') )
+            Input->chr = 0;
+
+        EditTypedText(Input, levelSaveName, levelSaveCurPos, World::LevelIdentifierMax);
+        confirm_button->SetText(1303, WithCursor(levelSaveName, levelSaveCurPos, '|'));
+    }
+
     NC_STACK_button::ResCode r = confirm_button->ProcessWidgetsEvents(Input);
 
     if ( r )
@@ -2592,9 +2669,9 @@ void UserData::GameShellUiHandleInput()
         {
             ShowOptionsMenu();
         }
-        else if ( r.code == UIWidgets::MAIN_MENU_EVENT_IDS::BTN_INPUT_SETTINGS_UP )
+        else if ( r.code == UIWidgets::MAIN_MENU_EVENT_IDS::BTN_CUSTOM_LEVELS_UP )
         {
-            ShowInputSettings();
+            ShowCustomLevels();
         }
         else if ( r.code == UIWidgets::MAIN_MENU_EVENT_IDS::BTN_LANGUAGE_UP )
         {
@@ -2793,6 +2870,9 @@ void UserData::GameShellUiHandleInput()
                 else if ( Input->KbdLastHit == Input::KC_ESCAPE )
                 {
                     InputPageCancel();
+
+                    // Back on the options, which Esc would cancel too
+                    Input->KbdLastHit = Input::KC_NONE;
                 }
             }
         }
@@ -2860,12 +2940,7 @@ void UserData::GameShellUiHandleInput()
             ReloadAllInputs();
             InputConfCopyToBackup();
 
-            button_input_button->HideScreen();
-
-            titel_button->ShowScreen();
-
-            p_YW->GuiWinClose( &input_listview );
-            EnvMode = ENVMODE_TITLE;
+            CloseInputSettings();
         }
         else if (r.code == 1053)
         {
@@ -3052,6 +3127,10 @@ void UserData::GameShellUiHandleInput()
         {
             _settingsChangeOptions |= OPT_CHG_AITIMELINE;
         }
+        else if ( r.code == 1147 )
+        {
+            ShowInputSettings();
+        }
         else if ( r.code == 1134 )
         {
             p_YW->GuiWinOpen( &d3d_listvw );
@@ -3126,6 +3205,9 @@ void UserData::GameShellUiHandleInput()
 
     if ( EnvMode == ENVMODE_REPLAYS )
         ReplaysUiHandleInput();
+
+    if ( EnvMode == ENVMODE_CUSTOMLEVELS )
+        CustomLevelsUiHandleInput();
 
     if ( EnvMode == ENVMODE_SELPLAYER ) //Load/Save
     {
@@ -3784,7 +3866,7 @@ void UserData::GameShellUiHandleInput()
                 if ( netSel >= 0 && netSel < (int)mapDescriptions.size() )
                 {
                     netLevelName = mapDescriptions[netSel].pstring;
-                    netLevelID = mapDescriptions[netSel].id;
+                    netLevelIdentifier = p_YW->_globalMapRegions.MapRegions[ mapDescriptions[netSel].id ].Identifier;
                 }
                 break;
 
@@ -4174,7 +4256,13 @@ bool UserData::SaveBuildProtoState()
 void UserData::SaveSettings()
 {
     p_YW->SaveSettings(this, fmt::sprintf("%s/user.txt", UserName), World::SDF_ALL);
+    SaveProfileName();
+}
 
+// The profile as the one the game was last played with, which it starts
+// with next
+void UserData::SaveProfileName()
+{
     FSMgr::FileHandle fil = uaOpenFile("env:user.def", "w");
     if ( fil.OK() )
         fil.write(UserName.c_str(), UserName.size());

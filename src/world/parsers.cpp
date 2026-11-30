@@ -2297,6 +2297,11 @@ int LevelDataParser::Handle(ScriptParser::Parser &parser, const std::string &p1,
     {
         _m.PlayerOwner = parser.stol(p2, NULL, 0);
     }
+    else if ( !StriCmp(p1, "network_rules") )
+    {
+        // Whether it plays by the network game's rules, which the level as
+        // set up has (World::Level), read from its file
+    }
     else if ( !StriCmp(p1, "slow_connection") )
     {
         if ( StrGetBool(p2) )

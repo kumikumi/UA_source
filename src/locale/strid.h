@@ -115,6 +115,21 @@ enum TITLE
     TITLE_REPLAYPAUSED = 16, // The replay viewer's, and its ways to look
     TITLE_REPLAYMANUAL = 18,
     TITLE_REPLAYFREE = 19,
+    TITLE_CUSTOMLEVELS = 20, // The main menu's, where Input Settings was, and its page
+    TITLE_PLAY     = 21,
+    TITLE_NOCUSTOMLEVELS = 22,
+    TITLE_CUSTOMLEVELSWHERE = 23, // %s the folder
+    TITLE_CUSTOMLEVELSREPLAYS = 24,
+    TITLE_SAVELEVEL = 25,    // The replays page's
+    TITLE_SAVELEVELAS = 26,
+    TITLE_LEVELNAMERULES = 27,
+    TITLE_LEVELOFGAME = 28,
+    TITLE_LEVELEXISTS = 29,  // %s the level's name
+    TITLE_OVERWRITE = 30,
+    TITLE_CANTSAVELEVEL = 31,
+    TITLE_RLYDELETELEVEL = 32,
+    TITLE_CANTSTARTLEVEL = 33,
+    TITLE_LEVELSAVED = 34,   // %s the level's name
     
     TITLE_MAX
 };
@@ -446,6 +461,10 @@ enum TIP
     TIP_MENU_NETBACKLIST    = 84,
     
     TIP_MENU_WINDOWED       = 85,
+    TIP_MENU_CUSTOMLEVELS   = 86,
+    TIP_MENU_CUSTOMPLAY     = 87,
+    TIP_MENU_CUSTOMDELETE   = 88,
+    TIP_MENU_SAVELEVEL      = 89,
     
     TIP_ERR_NOTARGET        = 96,
     TIP_ERR_NOROOM          = 97,

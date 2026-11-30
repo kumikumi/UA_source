@@ -68,6 +68,7 @@ int SetupFillerModels(NC_STACK_ypaworld *yw, NC_STACK_base *base);
 
 void DrawGameShellControls(NC_STACK_ypaworld *yw, UserData *usr);
 void DrawReplaysPage(NC_STACK_ypaworld *yw, UserData *usr);
+void DrawCustomLevelsPage(NC_STACK_ypaworld *yw, UserData *usr);
 void FormatListItem(NC_STACK_ypaworld *yw, GuiList *lstvw, CmdStream *out, const std::string &txt);
 std::string FileSizeText(uint64_t bytes);
 
